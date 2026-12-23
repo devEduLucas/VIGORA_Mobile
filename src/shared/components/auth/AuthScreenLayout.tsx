@@ -81,7 +81,9 @@ export function AuthScreenLayout({
               <View pointerEvents="none" style={styles.heroBottomShade} />
 
               <View style={styles.heroContent}>
-                <VigoraLogo />
+                <View style={styles.heroBrand}>
+                  <VigoraLogo />
+                </View>
                 <View style={styles.heroCopy}>
                   <Text style={styles.heroEyebrow}>SUA JORNADA, SEU RITMO</Text>
                   <Text style={styles.heroTitle}>{title}</Text>
@@ -122,27 +124,18 @@ const styles = StyleSheet.create({
   },
   hero: {
     alignSelf: "stretch",
+    width: "100%",
     height: 306,
-    marginTop: 12,
-    marginHorizontal: 15,
     paddingHorizontal: 25,
-    paddingTop: 25,
-    paddingBottom: 28,
+    paddingTop: 24,
+    paddingBottom: 61,
     justifyContent: "space-between",
     overflow: "hidden",
     backgroundColor: "#15251A",
-    borderRadius: 42,
-    borderWidth: 1,
-    borderColor: "rgba(168,242,61,0.20)",
-    shadowColor: "#000000",
-    shadowOffset: { width: 0, height: 12 },
-    shadowOpacity: 0.28,
-    shadowRadius: 22,
-    elevation: 10,
   },
   compactHero: {
-    height: 278,
-    borderRadius: 40,
+    height: 286,
+    paddingBottom: 56,
   },
   heroShade: {
     position: "absolute",
@@ -157,28 +150,29 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: 0,
     right: 0,
-    height: 160,
-    backgroundColor: "rgba(4,10,6,0.55)",
+    height: 172,
+    backgroundColor: "rgba(4,10,6,0.66)",
   },
   heroAccent: {
     position: "absolute",
-    top: -62,
-    right: -46,
-    width: 190,
-    height: 190,
-    borderRadius: 95,
+    top: -78,
+    right: -60,
+    width: 220,
+    height: 220,
+    borderRadius: 110,
     borderWidth: 1,
-    borderColor: "rgba(168,242,61,0.20)",
+    borderColor: "rgba(168,242,61,0.2)",
   },
   heroContent: {
     flex: 1,
     alignItems: "center",
     justifyContent: "space-between",
   },
+  heroBrand: { alignItems: "center", alignSelf: "center" },
   heroCopy: {
     width: "100%",
     alignItems: "center",
-    gap: 8,
+    gap: 7,
   },
   heroEyebrow: {
     color: colors.primary,
@@ -204,10 +198,17 @@ const styles = StyleSheet.create({
   },
   formContent: {
     flexGrow: 1,
+    marginTop: -42,
     paddingHorizontal: 25,
-    paddingTop: 25,
-    paddingBottom: 26,
+    paddingTop: 34,
+    paddingBottom: 28,
     backgroundColor: colors.backgroundElevated,
+    borderTopLeftRadius: 40,
+    borderTopRightRadius: 40,
+    borderTopWidth: 1,
+    borderTopColor: "rgba(168,242,61,0.12)",
+    zIndex: 3,
+    elevation: 6,
   },
   footer: {
     alignItems: "center",
