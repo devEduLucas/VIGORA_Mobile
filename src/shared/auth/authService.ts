@@ -203,6 +203,20 @@ export async function getAccessToken(): Promise<string | null> {
   return readSecret(ACCESS_TOKEN_KEY);
 }
 
+export async function getRefreshToken(): Promise<string | null> {
+  return readSecret(REFRESH_TOKEN_KEY);
+}
+
+/** Checks local credentials only; it never contacts the API. */
+export async function hasStoredSession(): Promise<boolean> {
+  const [accessToken, refreshToken, user] = await Promise.all([
+    getAccessToken(),
+    getRefreshToken(),
+    getStoredUser(),
+  ]);
+  return Boolean((accessToken || refreshToken) && user);
+}
+
 export async function refreshAccessToken(): Promise<string | null> {
   if (refreshInFlight) return refreshInFlight;
 
