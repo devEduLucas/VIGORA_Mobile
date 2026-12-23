@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   AccessibilityInfo,
   Animated,
@@ -17,13 +17,15 @@ import { colors } from "../../theme/colors";
 interface SplashIntroProps {
   ready: boolean;
   onFinish: () => void;
+  onExitStart?: () => void;
 }
 
-// Segura a tela nativa até a intro em React Native estar realmente desenhada.
+// A intro permanece visível por tempo suficiente para a marca ser percebida.
 const MINIMUM_INTRO_MS = 3200;
 const EXIT_MS = 520;
+const NATIVE_SPLASH_FALLBACK_MS = 1500;
 
-export function SplashIntro({ ready, onFinish }: SplashIntroProps) {
+export function SplashIntro({ ready, onFinish, onExitStart }: SplashIntroProps) {
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const [layoutReady, setLayoutReady] = useState(false);
@@ -32,7 +34,9 @@ export function SplashIntro({ ready, onFinish }: SplashIntroProps) {
   const exitStarted = useRef(false);
   const hiddenNativeSplash = useRef(false);
   const finishRef = useRef(onFinish);
+  const exitStartRef = useRef(onExitStart);
   finishRef.current = onFinish;
+  exitStartRef.current = onExitStart;
 
   const opacity = useRef(new Animated.Value(1)).current;
   const logoOpacity = useRef(new Animated.Value(0)).current;
@@ -44,15 +48,23 @@ export function SplashIntro({ ready, onFinish }: SplashIntroProps) {
   const halo = useRef(new Animated.Value(0)).current;
   const progress = useRef(new Animated.Value(0)).current;
 
-  const handleLayout = () => {
-    if (!hiddenNativeSplash.current) {
-      hiddenNativeSplash.current = true;
-      requestAnimationFrame(() => {
-        SplashScreen.hideAsync().catch(() => {});
-      });
-    }
-    setLayoutReady(true);
-  };
+  // Esconde o splash nativo somente depois que o overlay JS já recebeu layout.
+  // A proteção contra chamadas duplicadas também cobre o fallback de segurança.
+  const revealIntro = useCallback(() => {
+    if (hiddenNativeSplash.current) return;
+    hiddenNativeSplash.current = true;
+
+    requestAnimationFrame(() => {
+      SplashScreen.hideAsync()
+        .catch(() => {})
+        .finally(() => setLayoutReady(true));
+    });
+  }, []);
+
+  useEffect(() => {
+    const timeout = setTimeout(revealIntro, NATIVE_SPLASH_FALLBACK_MS);
+    return () => clearTimeout(timeout);
+  }, [revealIntro]);
 
   useEffect(() => {
     let active = true;
@@ -185,6 +197,8 @@ export function SplashIntro({ ready, onFinish }: SplashIntroProps) {
   useEffect(() => {
     if (!minimumReached || !ready || exitStarted.current) return;
     exitStarted.current = true;
+    // Monta a navegação atrás da intro, apenas quando a transição já vai começar.
+    exitStartRef.current?.();
 
     const exit = Animated.parallel([
       Animated.timing(opacity, {
@@ -221,7 +235,7 @@ export function SplashIntro({ ready, onFinish }: SplashIntroProps) {
 
   return (
     <Animated.View
-      onLayout={handleLayout}
+      onLayout={revealIntro}
       accessibilityViewIsModal
       accessibilityLabel="VIGORA. Fitness, nutrição, evolução e treino."
       style={[styles.root, { opacity }]}
