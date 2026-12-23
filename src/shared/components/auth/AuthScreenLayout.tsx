@@ -10,7 +10,7 @@ import {
   Text,
   View,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { VigoraLogo } from "../VigoraLogo";
 import { colors } from "../../theme/colors";
 
@@ -29,6 +29,7 @@ export function AuthScreenLayout({
   footer,
   compactHero = false,
 }: AuthScreenLayoutProps) {
+  const insets = useSafeAreaInsets();
   const opacity = useRef(new Animated.Value(0)).current;
   const translateY = useRef(new Animated.Value(14)).current;
 
@@ -52,8 +53,8 @@ export function AuthScreenLayout({
   }, [opacity, translateY]);
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={["top", "bottom"]}>
-      <StatusBar barStyle="light-content" />
+    <SafeAreaView style={styles.safeArea} edges={["bottom"]}>
+      <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
       <KeyboardAvoidingView
         style={styles.flex}
         behavior={Platform.OS === "ios" ? "padding" : undefined}
@@ -70,7 +71,7 @@ export function AuthScreenLayout({
               { opacity, transform: [{ translateY }] },
             ]}
           >
-            <View style={[styles.hero, compactHero && styles.compactHero]}>
+            <View style={[styles.hero, compactHero && styles.compactHero, { paddingTop: Math.max(insets.top + 14, 28) }]}>
               <Image
                 source={require("../../../../assets/images/vigora-auth-hero.webp")}
                 style={StyleSheet.absoluteFill}
