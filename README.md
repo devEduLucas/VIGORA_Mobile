@@ -15,8 +15,13 @@ A primeira entrega estabelece a base do aplicativo e os fluxos de autenticação
 - Botão de autenticação Google nas telas de login e cadastro, identificado como "Em breve"; o back-end ainda não possui endpoint OAuth.
 - Checkbox obrigatório de aceite dos Termos de Uso e ciência da Política de Privacidade no cadastro.
 - Registro do aceite pelo endpoint autenticado `POST /api/v1/users/me/consents`, com versão provisória `DRAFT-0.1`.
-- Tela provisória após autenticação, a ser substituída pelo dashboard.
-- Layout responsivo, imagem de treino local, animação de entrada e transição entre rotas.
+- Dashboard com saudação, ficha ativa, resumo nutricional e constância.
+- Treinamento: listagem/criação de fichas, dias, exercícios, prescrições e catálogo.
+- Nutrição: resumo diário, metas, refeições e busca de alimentos.
+- Evolução: sessões recentes, medidas corporais e objetivos.
+- Perfil: dados pessoais, atividade, restrições, consentimentos e encerramento de sessão.
+- Navbar flutuante com indicador deslizante e cinco seções principais.
+- Layout responsivo, imagem de treino local, animações de entrada e transições entre rotas.
 
 A interface Google é apenas visual nesta etapa e informa o usuário ao ser pressionada. Não inicia um fluxo OAuth nem simula autenticação. Os links legais exibem um aviso de que os documentos oficiais ainda precisam ser publicados. A versão de aceite `DRAFT-0.1` deve ser substituída pela versão real após revisão e publicação dos documentos.
 
@@ -158,27 +163,36 @@ O serviço interpreta erros RFC 9457 do Spring, priorizando o campo detail e exi
 2. Login e cadastro são as primeiras telas funcionais.
 3. A senha é validada localmente com no mínimo 12 caracteres, de acordo com RegisterRequest do back-end.
 4. A confirmação da senha é uma validação exclusivamente mobile; ela não é enviada ao servidor.
-5. Após autenticação, a rota /home apresenta um estado provisório. O dashboard real será desenvolvido após a definição dos contratos de resumo e perfil.
-6. A foto de academia é um asset local, então as telas de autenticação não dependem de uma requisição externa de imagem.
-7. O botão Google é um placeholder até o back-end implementar validação de credenciais Google e emissão da sessão VIGORA.
-8. O cadastro exige aceite dos Termos de Uso e ciência da Política de Privacidade. A versão registrada é provisória (`DRAFT-0.1`) e precisa ser atualizada após publicação dos documentos oficiais.
-9. O aceite dos documentos legais não é tratado como consentimento genérico para todo tratamento de dados de saúde. Finalidades que dependam de consentimento para dados pessoais sensíveis deverão ter manifestação específica, destacada e versionada.
-10. Os links legais ainda exibem aviso de documento em preparação; não liberar o app ao público antes de publicar e revisar os textos legais e configurar suas versões.
-11. O aplicativo não contém dados de saúde ou progresso fictícios persistidos. Dados demonstrativos serão usados apenas em protótipos identificados como tal.
+5. Após autenticação, /home redireciona para o grupo protegido /(app)/(tabs), que contém Início, Treinos, Nutrição, Evolução e Perfil.
+6. Os dados do dashboard e das seções são consultados somente nos endpoints autenticados disponíveis; falhas em um módulo não devem ser apresentadas como dados zerados reais.
+7. A foto de academia é um asset local, então as telas de autenticação e dashboard não dependem de uma requisição externa de imagem.
+8. O botão Google é um placeholder até o back-end implementar validação de credenciais Google e emissão da sessão VIGORA.
+9. O cadastro exige aceite dos Termos de Uso e ciência da Política de Privacidade. A versão registrada é provisória (`DRAFT-0.1`) e precisa ser atualizada após publicação dos documentos oficiais.
+10. O aceite dos documentos legais não é tratado como consentimento genérico para todo tratamento de dados de saúde. Finalidades que dependam de consentimento para dados pessoais sensíveis deverão ter manifestação específica, destacada e versionada.
+11. Os links legais ainda exibem aviso de documento em preparação; não liberar o app ao público antes de publicar e revisar os textos legais e configurar suas versões.
+12. O aplicativo não contém dados de saúde ou progresso fictícios persistidos. Dados demonstrativos serão usados apenas em protótipos identificados como tal.
+13. A criação de fichas, dias, exercícios, metas, refeições, perfil e medidas utiliza as rotas REST disponíveis; a execução de sessão offline e a entrega de mídia ainda não estão implementadas.
+
+## Integrações mobile desta etapa
+
+| Área | Endpoints consumidos |
+|---|---|
+| Dashboard | `GET /users/me/profile`, `GET /workouts`, `GET /training-sessions`, `GET /nutrition/summary/daily` |
+| Treinamento | `GET/POST /workouts`, `GET /workouts/{id}`, `POST /workouts/{id}/days`, `POST /workout-days/{id}/exercises`, `GET /exercises`, `GET /exercises/{id}` |
+| Nutrição | `GET /nutrition/summary/daily`, `GET/POST /nutrition/meals`, `GET /nutrition/foods`, `GET/POST /nutrition/goals` |
+| Evolução | `GET /training-sessions`, `GET /users/me/measures`, `POST /users/me/measures`, `GET /users/me/objectives` |
+| Perfil | `GET/PUT /users/me/profile`, `GET /users/me/objectives`, `GET /users/me/restrictions`, `GET /users/me/consents` |
 
 ## Próximas etapas prioritárias
 
-1. Publicar e revisar juridicamente os Termos de Uso e a Política de Privacidade; atualizar a versão `DRAFT-0.1` e os links provisórios.
-2. Validar o registro de aceite em `POST /api/v1/users/me/consents` no ambiente real.
-3. Implementar OAuth Google no back-end e só então ativar o botão nas duas telas.
-4. Validar login e cadastro contra o back-end em Android Emulator e aparelho físico.
-5. Revisar o contrato de perfil e decidir como carregar os dados iniciais do usuário.
-6. Projetar e implementar o dashboard com estados de primeiro acesso e usuário ativo.
-7. Implementar navegação principal com barra flutuante e indicador deslizante.
-8. Construir catálogo, fichas e execução de treino conforme a API de treinamento for integrada.
-9. Desenvolver nutrição e persistência offline conforme os contratos forem aprovados.
-10. Adicionar testes automatizados, acessibilidade e revisão visual em diferentes tamanhos de tela.
-11. Evoluir a identidade de marca, ícone e splash screen com os assets oficiais do VIGORA.
+1. Rodar smoke test visual em Android físico/emulador e ajustar telas em resoluções diferentes.
+2. Implementar execução de treino local/offline e sincronização idempotente em `POST /api/v1/training-sessions/sync`.
+3. Definir entrega segura das mídias (URLs acessíveis/temporárias) para animações e demonstrações dos exercícios.
+4. Implementar atualização/exclusão de refeições e CRUD completo de objetivos conforme os endpoints forem disponibilizados.
+5. Publicar e revisar juridicamente os Termos de Uso e a Política de Privacidade; atualizar a versão `DRAFT-0.1`.
+6. Implementar OAuth Google no back-end e só então ativar o botão nas duas telas.
+7. Adicionar testes automatizados, acessibilidade e revisão visual em diferentes tamanhos de tela.
+8. Avaliar uma camada 3D anatômica depois de existir um catálogo de modelos e uma estratégia de mídia compatível com o mobile.
 
 ## Referências
 

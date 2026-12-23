@@ -38,15 +38,13 @@ export class AuthApiError extends Error {
 const ACCESS_TOKEN_KEY = "vigora.accessToken";
 const REFRESH_TOKEN_KEY = "vigora.refreshToken";
 const USER_KEY = "vigora.user";
-
-// Replace this draft version when the official legal documents are approved and published.
 const LEGAL_DOCUMENT_VERSION = "DRAFT-0.1";
-
 const memoryStore: Record<string, string | undefined> = {};
+
+let refreshInFlight: Promise<string | null> | null = null;
 
 async function readSecret(key: string): Promise<string | null> {
   if (Platform.OS === "web") return memoryStore[key] ?? null;
-
   try {
     return await SecureStore.getItemAsync(key);
   } catch {
@@ -57,22 +55,20 @@ async function readSecret(key: string): Promise<string | null> {
 async function writeSecret(key: string, value: string): Promise<void> {
   memoryStore[key] = value;
   if (Platform.OS === "web") return;
-
   try {
     await SecureStore.setItemAsync(key, value);
   } catch {
-    // Keep the current process usable if the native secure store is unavailable.
+    // Native secure storage remains the source of truth on supported devices.
   }
 }
 
 async function removeSecret(key: string): Promise<void> {
   delete memoryStore[key];
   if (Platform.OS === "web") return;
-
   try {
     await SecureStore.deleteItemAsync(key);
   } catch {
-    // Local logout must remain possible even if secure storage fails.
+    // Local sign-out must remain possible if native storage is unavailable.
   }
 }
 
@@ -102,7 +98,6 @@ async function postJson<T>(path: string, body: unknown): Promise<T> {
 
     const raw = await response.text();
     let payload: any = null;
-
     if (raw) {
       try {
         payload = JSON.parse(raw);
@@ -112,22 +107,20 @@ async function postJson<T>(path: string, body: unknown): Promise<T> {
     }
 
     if (!response.ok) {
-      const message =
-        payload?.detail ||
-        payload?.message ||
-        payload?.title ||
-        "Não foi possível concluir a operação. Tente novamente.";
-      throw new AuthApiError(message, response.status, payload?.code);
+      throw new AuthApiError(
+        payload?.detail || payload?.message || payload?.title ||
+          "Não foi possível concluir a operação. Tente novamente.",
+        response.status,
+        payload?.code
+      );
     }
 
     return payload as T;
   } catch (error) {
     if (error instanceof AuthApiError) throw error;
-
     if (controller.signal.aborted) {
       throw new AuthApiError("O servidor demorou para responder. Tente novamente.", 408);
     }
-
     throw new AuthApiError(
       "Não foi possível conectar ao VIGORA. Verifique sua conexão e se o back-end está ativo.",
       0
@@ -161,7 +154,6 @@ async function recordLegalAcceptance(): Promise<boolean> {
       }),
       signal: controller.signal,
     });
-
     return response.ok;
   } catch {
     return false;
@@ -175,7 +167,6 @@ export async function signIn(email: string, senha: string): Promise<VigoraUser> 
     email: email.trim().toLowerCase(),
     senha,
   });
-
   await saveAuthResponse(response);
   return response.usuario;
 }
@@ -190,20 +181,16 @@ export async function signUp(
     email: email.trim().toLowerCase(),
     senha,
   });
-
   await saveAuthResponse(response);
-  const legalAcceptanceRecorded = await recordLegalAcceptance();
-
   return {
     user: response.usuario,
-    legalAcceptanceRecorded,
+    legalAcceptanceRecorded: await recordLegalAcceptance(),
   };
 }
 
 export async function getStoredUser(): Promise<VigoraUser | null> {
   const raw = await readSecret(USER_KEY);
   if (!raw) return null;
-
   try {
     return JSON.parse(raw) as VigoraUser;
   } catch {
@@ -216,36 +203,48 @@ export async function getAccessToken(): Promise<string | null> {
   return readSecret(ACCESS_TOKEN_KEY);
 }
 
+export async function refreshAccessToken(): Promise<string | null> {
+  if (refreshInFlight) return refreshInFlight;
+
+  refreshInFlight = (async () => {
+    const refreshToken = await readSecret(REFRESH_TOKEN_KEY);
+    if (!refreshToken) return null;
+
+    try {
+      const response = await postJson<AuthResponse>("/auth/refresh", { refreshToken });
+      await saveAuthResponse(response);
+      return response.accessToken;
+    } catch (error) {
+      if (error instanceof AuthApiError && (error.status === 400 || error.status === 401)) {
+        await clearSession();
+      }
+      return null;
+    }
+  })();
+
+  try {
+    return await refreshInFlight;
+  } finally {
+    refreshInFlight = null;
+  }
+}
+
 export async function restoreSession(): Promise<boolean> {
   const accessToken = await readSecret(ACCESS_TOKEN_KEY);
   const refreshToken = await readSecret(REFRESH_TOKEN_KEY);
-
   if (!accessToken && !refreshToken) return false;
-
   if (!refreshToken) return Boolean(accessToken);
 
-  try {
-    const refreshed = await postJson<AuthResponse>("/auth/refresh", { refreshToken });
-    await saveAuthResponse(refreshed);
-    return true;
-  } catch (error) {
-    if (error instanceof AuthApiError && (error.status === 400 || error.status === 401)) {
-      await clearSession();
-      return false;
-    }
-
-    // A temporary network failure must not destroy a locally stored session.
-    return Boolean(accessToken);
-  }
+  const renewed = await refreshAccessToken();
+  if (renewed) return true;
+  const remainingAccessToken = await readSecret(ACCESS_TOKEN_KEY);
+  return Boolean(remainingAccessToken);
 }
 
 export async function signOut(): Promise<void> {
   const refreshToken = await readSecret(REFRESH_TOKEN_KEY);
-
   try {
-    if (refreshToken) {
-      await postJson<null>("/auth/logout", { refreshToken });
-    }
+    if (refreshToken) await postJson<null>("/auth/logout", { refreshToken });
   } finally {
     await clearSession();
   }
