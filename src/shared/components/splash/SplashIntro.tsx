@@ -3,7 +3,6 @@ import {
   AccessibilityInfo,
   Animated,
   Easing,
-  Pressable,
   StyleSheet,
   Text,
   View,
@@ -12,8 +11,8 @@ import {
 import * as SplashScreen from "expo-splash-screen";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { VigoraLogo } from "../VigoraLogo";
-import WorkoutScene from "./WorkoutScene";
 import { colors } from "../../theme/colors";
+import { IntroScene, VigoraIntroArtwork } from "./VigoraIntroArtwork";
 
 interface SplashIntroProps {
   ready: boolean;
@@ -21,21 +20,52 @@ interface SplashIntroProps {
   onExitStart?: () => void;
 }
 
-// O movimento principal dura pouco mais de oito segundos, sem contar o fade de saída.
-const MINIMUM_INTRO_MS = 8200;
-const EXIT_MS = 620;
+const INTRO_DURATION_MS = 7200;
+const EXIT_MS = 560;
 const NATIVE_SPLASH_FALLBACK_MS = 1500;
-const SCENE_READY_FALLBACK_MS = 2600;
 const PROGRESS_WIDTH = 218;
+
+const SCENES: Record<IntroScene, {
+  index: string;
+  label: string;
+  eyebrow: string;
+  title: string;
+  accent: string;
+  description: string;
+}> = {
+  training: {
+    index: "01",
+    label: "TREINO",
+    eyebrow: "MAIS FORÇA A CADA DIA",
+    title: "Supere seus",
+    accent: "limites.",
+    description: "Treine com intenção. Evolua a cada repetição.",
+  },
+  nutrition: {
+    index: "02",
+    label: "NUTRIÇÃO",
+    eyebrow: "EQUILÍBRIO QUE NUTRE",
+    title: "Cuide do que",
+    accent: "te move.",
+    description: "Alimente sua rotina com escolhas conscientes.",
+  },
+  progress: {
+    index: "03",
+    label: "EVOLUÇÃO",
+    eyebrow: "SEU CAMINHO, SEU RITMO",
+    title: "Sua evolução",
+    accent: "em foco.",
+    description: "Acompanhe sua jornada, um dia de cada vez.",
+  },
+};
 
 export function SplashIntro({ ready, onFinish, onExitStart }: SplashIntroProps) {
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const [layoutReady, setLayoutReady] = useState(false);
-  const [sceneReady, setSceneReady] = useState(false);
   const [reduceMotion, setReduceMotion] = useState<boolean | null>(null);
   const [minimumReached, setMinimumReached] = useState(false);
-  const [replayKey, setReplayKey] = useState(0);
+  const [scene, setScene] = useState<IntroScene>("training");
   const exitStarted = useRef(false);
   const hiddenNativeSplash = useRef(false);
   const finishRef = useRef(onFinish);
@@ -45,14 +75,14 @@ export function SplashIntro({ ready, onFinish, onExitStart }: SplashIntroProps) 
 
   const opacity = useRef(new Animated.Value(1)).current;
   const brandOpacity = useRef(new Animated.Value(0)).current;
-  const brandY = useRef(new Animated.Value(16)).current;
-  const sceneOpacity = useRef(new Animated.Value(0)).current;
-  const sceneScale = useRef(new Animated.Value(0.94)).current;
-  const headlineOpacity = useRef(new Animated.Value(0)).current;
-  const headlineY = useRef(new Animated.Value(24)).current;
+  const brandY = useRef(new Animated.Value(14)).current;
+  const visualOpacity = useRef(new Animated.Value(0)).current;
+  const visualScale = useRef(new Animated.Value(0.88)).current;
+  const visualY = useRef(new Animated.Value(18)).current;
+  const copyOpacity = useRef(new Animated.Value(0)).current;
+  const copyY = useRef(new Animated.Value(18)).current;
   const halo = useRef(new Animated.Value(0)).current;
   const progress = useRef(new Animated.Value(0)).current;
-  const replayOpacity = useRef(new Animated.Value(0)).current;
 
   const revealIntro = useCallback(() => {
     if (hiddenNativeSplash.current) return;
@@ -65,17 +95,10 @@ export function SplashIntro({ ready, onFinish, onExitStart }: SplashIntroProps) 
     });
   }, []);
 
-  // Se o evento de layout atrasar, o splash nativo não fica preso indefinidamente.
   useEffect(() => {
     const timeout = setTimeout(revealIntro, NATIVE_SPLASH_FALLBACK_MS);
     return () => clearTimeout(timeout);
   }, [revealIntro]);
-
-  // Evita travar a abertura em aparelhos que demorem a inicializar o contexto gráfico.
-  useEffect(() => {
-    const timeout = setTimeout(() => setSceneReady(true), SCENE_READY_FALLBACK_MS);
-    return () => clearTimeout(timeout);
-  }, []);
 
   useEffect(() => {
     let active = true;
@@ -93,136 +116,210 @@ export function SplashIntro({ ready, onFinish, onExitStart }: SplashIntroProps) 
   }, []);
 
   useEffect(() => {
-    if (!layoutReady || !sceneReady || reduceMotion === null) return;
+    if (!layoutReady || reduceMotion === null) return;
 
     if (reduceMotion) {
       brandOpacity.setValue(1);
       brandY.setValue(0);
-      sceneOpacity.setValue(1);
-      sceneScale.setValue(1);
-      headlineOpacity.setValue(1);
-      headlineY.setValue(0);
-      replayOpacity.setValue(1);
+      visualOpacity.setValue(1);
+      visualScale.setValue(1);
+      visualY.setValue(0);
+      copyOpacity.setValue(1);
+      copyY.setValue(0);
       progress.setValue(1);
       setMinimumReached(true);
       return;
     }
 
-    const entrance = Animated.parallel([
+    const initialEntrance = Animated.parallel([
       Animated.sequence([
-        Animated.delay(120),
+        Animated.delay(100),
         Animated.parallel([
-          Animated.spring(brandOpacity, {
+          Animated.timing(brandOpacity, {
             toValue: 1,
-            speed: 16,
-            bounciness: 3,
+            duration: 620,
+            easing: Easing.out(Easing.cubic),
             useNativeDriver: true,
           }),
           Animated.spring(brandY, {
             toValue: 0,
-            speed: 16,
-            bounciness: 3,
-            useNativeDriver: true,
-          }),
-        ]),
-      ]),
-      Animated.sequence([
-        Animated.delay(380),
-        Animated.parallel([
-          Animated.timing(sceneOpacity, {
-            toValue: 1,
-            duration: 1050,
-            easing: Easing.out(Easing.cubic),
-            useNativeDriver: true,
-          }),
-          Animated.spring(sceneScale, {
-            toValue: 1,
-            speed: 10,
+            speed: 15,
             bounciness: 2,
             useNativeDriver: true,
           }),
         ]),
       ]),
       Animated.sequence([
-        Animated.delay(1450),
+        Animated.delay(360),
         Animated.parallel([
-          Animated.timing(headlineOpacity, {
+          Animated.timing(visualOpacity, {
             toValue: 1,
             duration: 720,
             easing: Easing.out(Easing.cubic),
             useNativeDriver: true,
           }),
-          Animated.spring(headlineY, {
+          Animated.spring(visualScale, {
+            toValue: 1,
+            speed: 11,
+            bounciness: 3,
+            useNativeDriver: true,
+          }),
+          Animated.timing(visualY, {
             toValue: 0,
-            speed: 13,
-            bounciness: 2,
+            duration: 760,
+            easing: Easing.out(Easing.cubic),
             useNativeDriver: true,
           }),
         ]),
       ]),
       Animated.sequence([
-        Animated.delay(2200),
-        Animated.timing(replayOpacity, {
-          toValue: 1,
-          duration: 520,
-          easing: Easing.out(Easing.cubic),
-          useNativeDriver: true,
-        }),
+        Animated.delay(560),
+        Animated.parallel([
+          Animated.timing(copyOpacity, {
+            toValue: 1,
+            duration: 620,
+            easing: Easing.out(Easing.cubic),
+            useNativeDriver: true,
+          }),
+          Animated.spring(copyY, {
+            toValue: 0,
+            speed: 14,
+            bounciness: 2,
+            useNativeDriver: true,
+          }),
+        ]),
       ]),
-      Animated.timing(progress, {
-        toValue: 0.93,
-        duration: MINIMUM_INTRO_MS,
-        easing: Easing.inOut(Easing.cubic),
-        useNativeDriver: false,
-      }),
     ]);
 
-    const haloPulse = Animated.loop(
+    const pulse = Animated.loop(
       Animated.sequence([
         Animated.timing(halo, {
           toValue: 1,
-          duration: 1650,
+          duration: 1800,
           easing: Easing.inOut(Easing.sin),
           useNativeDriver: true,
         }),
         Animated.timing(halo, {
           toValue: 0,
-          duration: 1650,
+          duration: 1800,
           easing: Easing.inOut(Easing.sin),
           useNativeDriver: true,
         }),
       ])
     );
 
-    entrance.start(({ finished }) => {
+    const transitionTo = (nextScene: IntroScene) => {
+      Animated.parallel([
+        Animated.timing(visualOpacity, {
+          toValue: 0,
+          duration: 280,
+          easing: Easing.in(Easing.cubic),
+          useNativeDriver: true,
+        }),
+        Animated.timing(visualScale, {
+          toValue: 0.91,
+          duration: 320,
+          easing: Easing.in(Easing.cubic),
+          useNativeDriver: true,
+        }),
+        Animated.timing(copyOpacity, {
+          toValue: 0,
+          duration: 220,
+          easing: Easing.in(Easing.cubic),
+          useNativeDriver: true,
+        }),
+        Animated.timing(copyY, {
+          toValue: 10,
+          duration: 260,
+          easing: Easing.in(Easing.cubic),
+          useNativeDriver: true,
+        }),
+      ]).start(({ finished }) => {
+        if (!finished) return;
+        setScene(nextScene);
+        visualY.setValue(15);
+        copyY.setValue(12);
+        Animated.parallel([
+          Animated.spring(visualScale, {
+            toValue: 1,
+            speed: 12,
+            bounciness: 2,
+            useNativeDriver: true,
+          }),
+          Animated.timing(visualOpacity, {
+            toValue: 1,
+            duration: 520,
+            easing: Easing.out(Easing.cubic),
+            useNativeDriver: true,
+          }),
+          Animated.timing(visualY, {
+            toValue: 0,
+            duration: 540,
+            easing: Easing.out(Easing.cubic),
+            useNativeDriver: true,
+          }),
+          Animated.timing(copyOpacity, {
+            toValue: 1,
+            duration: 430,
+            delay: 100,
+            easing: Easing.out(Easing.cubic),
+            useNativeDriver: true,
+          }),
+          Animated.timing(copyY, {
+            toValue: 0,
+            duration: 470,
+            easing: Easing.out(Easing.cubic),
+            useNativeDriver: true,
+          }),
+        ]).start();
+      });
+    };
+
+    const firstTransition = setTimeout(() => transitionTo("nutrition"), 2360);
+    const secondTransition = setTimeout(() => transitionTo("progress"), 4660);
+    const progressAnimation = Animated.timing(progress, {
+      toValue: 0.94,
+      duration: INTRO_DURATION_MS,
+      easing: Easing.inOut(Easing.cubic),
+      useNativeDriver: false,
+    });
+
+    initialEntrance.start();
+    pulse.start();
+    progressAnimation.start(({ finished }) => {
       if (finished) setMinimumReached(true);
     });
-    haloPulse.start();
 
     return () => {
-      entrance.stop();
-      haloPulse.stop();
+      clearTimeout(firstTransition);
+      clearTimeout(secondTransition);
+      initialEntrance.stop();
+      pulse.stop();
+      progressAnimation.stop();
+      visualOpacity.stopAnimation();
+      visualScale.stopAnimation();
+      visualY.stopAnimation();
+      copyOpacity.stopAnimation();
+      copyY.stopAnimation();
     };
   }, [
     layoutReady,
-    sceneReady,
     reduceMotion,
     brandOpacity,
     brandY,
-    sceneOpacity,
-    sceneScale,
-    headlineOpacity,
-    headlineY,
-    replayOpacity,
-    progress,
+    visualOpacity,
+    visualScale,
+    visualY,
+    copyOpacity,
+    copyY,
     halo,
+    progress,
   ]);
 
   useEffect(() => {
     if (!minimumReached || !ready || exitStarted.current) return;
     exitStarted.current = true;
 
-    // Revela o navegador por baixo enquanto a intro começa a desaparecer.
     exitStartRef.current?.();
 
     const exit = Animated.parallel([
@@ -254,28 +351,30 @@ export function SplashIntro({ ready, onFinish, onExitStart }: SplashIntroProps) 
   });
   const haloScale = halo.interpolate({
     inputRange: [0, 1],
-    outputRange: [0.86, 1.16],
+    outputRange: [0.92, 1.08],
   });
-  const sceneTop = Math.max(insets.top, 24) + 74;
-  const sceneHeight = Math.min(height * 0.59, 520);
+  const activeCopy = SCENES[scene];
+  const artworkTop = Math.max(insets.top, 22) + 94;
+  const artworkHeight = Math.min(height * 0.43, 350);
 
   return (
     <Animated.View
       onLayout={revealIntro}
       accessibilityViewIsModal
-      accessibilityLabel="VIGORA. Uma experiência de treino em três dimensões."
+      accessibilityLabel="VIGORA. Treino, nutrição e evolução em movimento."
       style={[styles.root, { opacity }]}
     >
       <View pointerEvents="none" style={styles.backgroundBase} />
-      <View pointerEvents="none" style={styles.ambientGlow} />
+      <View pointerEvents="none" style={styles.ambientGlowTop} />
+      <View pointerEvents="none" style={styles.ambientGlowBottom} />
 
       <Animated.View
         pointerEvents="none"
         style={[
           styles.halo,
           {
-            top: sceneTop + 34,
-            left: (width - 310) / 2,
+            top: artworkTop + 22,
+            left: (width - 292) / 2,
             transform: [{ scale: haloScale }],
           },
         ]}
@@ -285,9 +384,9 @@ export function SplashIntro({ ready, onFinish, onExitStart }: SplashIntroProps) 
         style={[
           styles.orbit,
           {
-            top: sceneTop + sceneHeight * 0.22,
-            left: (width - 284) / 2,
-            transform: [{ rotate: "-18deg" }, { scale: haloScale }],
+            top: artworkTop + 18,
+            left: (width - 278) / 2,
+            transform: [{ rotate: "-16deg" }, { scale: haloScale }],
           },
         ]}
       />
@@ -305,71 +404,46 @@ export function SplashIntro({ ready, onFinish, onExitStart }: SplashIntroProps) 
         <VigoraLogo />
       </Animated.View>
 
+      <View
+        style={[
+          styles.stageBadge,
+          { top: artworkTop - 12 },
+        ]}
+      >
+        <View style={styles.stageLiveDot} />
+        <Text style={styles.stageNumber}>{activeCopy.index}</Text>
+        <View style={styles.stageDivider} />
+        <Text style={styles.stageLabel}>{activeCopy.label}</Text>
+      </View>
+
       <Animated.View
         style={[
-          styles.sceneFrame,
+          styles.artworkFrame,
           {
-            top: sceneTop,
-            height: sceneHeight,
-            opacity: sceneOpacity,
-            transform: [{ scale: sceneScale }],
+            top: artworkTop,
+            height: artworkHeight,
+            opacity: visualOpacity,
+            transform: [{ scale: visualScale }, { translateY: visualY }],
           },
         ]}
       >
-        <WorkoutScene
-          replayKey={replayKey}
-          onReady={() => setSceneReady(true)}
-        />
+        <VigoraIntroArtwork scene={scene} />
       </Animated.View>
-
-      <View style={[styles.movementBadge, { top: sceneTop + 4 }]}>
-        <View style={styles.liveDot} />
-        <Text style={styles.movementBadgeText}>MOVIMENTO 01</Text>
-        <View style={styles.badgeDivider} />
-        <Text style={styles.movementBadgeAccent}>AGACHAMENTO</Text>
-      </View>
 
       <Animated.View
         style={[
           styles.message,
           {
             bottom: Math.max(insets.bottom, 18) + 139,
-            opacity: headlineOpacity,
-            transform: [{ translateY: headlineY }],
+            opacity: copyOpacity,
+            transform: [{ translateY: copyY }],
           },
         ]}
       >
-        <Text style={styles.eyebrow}>FORÇA EM MOVIMENTO</Text>
-        <Text style={styles.headline}>O próximo nível</Text>
-        <Text style={styles.headlineAccent}>começa agora.</Text>
-        <Text style={styles.description}>
-          Cada repetição constrói a sua evolução.
-        </Text>
-      </Animated.View>
-
-      <Animated.View
-        style={[
-          styles.replayContainer,
-          {
-            bottom: Math.max(insets.bottom, 18) + 83,
-            opacity: replayOpacity,
-          },
-        ]}
-      >
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Repetir animação do agachamento"
-          onPress={() => setReplayKey((value) => value + 1)}
-          style={({ pressed }) => [
-            styles.replayButton,
-            pressed && styles.replayButtonPressed,
-          ]}
-        >
-          <View style={styles.replayIcon}>
-            <Text style={styles.replayIconText}>↻</Text>
-          </View>
-          <Text style={styles.replayText}>REPETIR MOVIMENTO</Text>
-        </Pressable>
+        <Text style={styles.eyebrow}>{activeCopy.eyebrow}</Text>
+        <Text style={styles.headline}>{activeCopy.title}</Text>
+        <Text style={styles.headlineAccent}>{activeCopy.accent}</Text>
+        <Text style={styles.description}>{activeCopy.description}</Text>
       </Animated.View>
 
       <View
@@ -411,29 +485,38 @@ const styles = StyleSheet.create({
     ...StyleSheet.absoluteFill,
     backgroundColor: "#07100B",
   },
-  ambientGlow: {
+  ambientGlowTop: {
     position: "absolute",
-    top: "16%",
-    left: "-28%",
-    width: 430,
-    height: 430,
-    borderRadius: 215,
-    backgroundColor: "rgba(72,137,76,0.11)",
+    top: "10%",
+    left: "-38%",
+    width: 440,
+    height: 440,
+    borderRadius: 220,
+    backgroundColor: "rgba(72,137,76,0.12)",
+  },
+  ambientGlowBottom: {
+    position: "absolute",
+    bottom: "-18%",
+    right: "-35%",
+    width: 360,
+    height: 360,
+    borderRadius: 180,
+    backgroundColor: "rgba(168,242,61,0.055)",
   },
   halo: {
     position: "absolute",
-    width: 310,
-    height: 310,
-    borderRadius: 155,
-    backgroundColor: "rgba(168,242,61,0.075)",
+    width: 292,
+    height: 292,
+    borderRadius: 146,
+    backgroundColor: "rgba(168,242,61,0.055)",
   },
   orbit: {
     position: "absolute",
-    width: 284,
-    height: 284,
-    borderRadius: 142,
+    width: 278,
+    height: 278,
+    borderRadius: 139,
     borderWidth: 1,
-    borderColor: "rgba(168,242,61,0.15)",
+    borderColor: "rgba(168,242,61,0.16)",
   },
   brand: {
     position: "absolute",
@@ -441,48 +524,46 @@ const styles = StyleSheet.create({
     zIndex: 5,
     alignItems: "center",
   },
-  sceneFrame: {
+  stageBadge: {
     position: "absolute",
-    left: 0,
-    right: 0,
-    zIndex: 2,
-  },
-  movementBadge: {
-    position: "absolute",
-    left: 24,
+    alignSelf: "center",
     zIndex: 6,
-    height: 31,
-    borderRadius: 17,
+    height: 29,
+    borderRadius: 16,
     paddingHorizontal: 12,
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "rgba(17,31,21,0.86)",
+    backgroundColor: "rgba(17,31,21,0.9)",
     borderWidth: 1,
-    borderColor: "rgba(168,242,61,0.24)",
-    gap: 7,
+    borderColor: "rgba(168,242,61,0.22)",
+    gap: 8,
   },
-  liveDot: {
+  stageLiveDot: {
     width: 6,
     height: 6,
     borderRadius: 3,
     backgroundColor: colors.primary,
   },
-  movementBadgeText: {
-    color: "rgba(244,247,242,0.62)",
+  stageNumber: {
+    color: "rgba(244,247,242,0.52)",
     fontSize: 8,
     fontWeight: "900",
-    letterSpacing: 1.05,
+    letterSpacing: 1.2,
   },
-  badgeDivider: {
-    width: 1,
-    height: 12,
-    backgroundColor: "rgba(244,247,242,0.22)",
-  },
-  movementBadgeAccent: {
+  stageDivider: { width: 1, height: 11, backgroundColor: "rgba(244,247,242,0.2)" },
+  stageLabel: {
     color: colors.primary,
     fontSize: 8,
     fontWeight: "900",
-    letterSpacing: 1.05,
+    letterSpacing: 1.25,
+  },
+  artworkFrame: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    zIndex: 3,
+    alignItems: "center",
+    justifyContent: "center",
   },
   message: {
     position: "absolute",
@@ -495,16 +576,16 @@ const styles = StyleSheet.create({
     color: colors.primary,
     fontSize: 9,
     fontWeight: "900",
-    letterSpacing: 2.6,
+    letterSpacing: 2.4,
     textAlign: "center",
     marginBottom: 8,
   },
   headline: {
     color: colors.white,
-    fontSize: 32,
+    fontSize: 31,
     lineHeight: 37,
     fontWeight: "900",
-    letterSpacing: -1.05,
+    letterSpacing: -1.1,
     textAlign: "center",
   },
   headlineAccent: {
@@ -512,58 +593,15 @@ const styles = StyleSheet.create({
     fontSize: 34,
     lineHeight: 39,
     fontWeight: "900",
-    letterSpacing: -1.2,
+    letterSpacing: -1.25,
     textAlign: "center",
   },
   description: {
-    color: "rgba(244,247,242,0.76)",
-    fontSize: 12,
-    lineHeight: 18,
+    color: "rgba(244,247,242,0.74)",
+    fontSize: 11,
+    lineHeight: 17,
     textAlign: "center",
     marginTop: 9,
-  },
-  replayContainer: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    zIndex: 8,
-    alignItems: "center",
-  },
-  replayButton: {
-    minHeight: 35,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
-    paddingHorizontal: 14,
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: "rgba(168,242,61,0.28)",
-    backgroundColor: "rgba(168,242,61,0.07)",
-  },
-  replayButtonPressed: {
-    backgroundColor: "rgba(168,242,61,0.18)",
-    transform: [{ scale: 0.97 }],
-  },
-  replayIcon: {
-    width: 17,
-    height: 17,
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: 9,
-    backgroundColor: "rgba(168,242,61,0.14)",
-  },
-  replayIconText: {
-    color: colors.primary,
-    fontSize: 15,
-    lineHeight: 17,
-    fontWeight: "900",
-  },
-  replayText: {
-    color: colors.white,
-    fontSize: 8,
-    fontWeight: "900",
-    letterSpacing: 1.25,
   },
   footer: {
     position: "absolute",
@@ -598,11 +636,7 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(244,247,242,0.16)",
     overflow: "hidden",
   },
-  progressFill: {
-    height: 3,
-    borderRadius: 3,
-    backgroundColor: colors.primary,
-  },
+  progressFill: { height: 3, borderRadius: 3, backgroundColor: colors.primary },
   footerTagline: {
     color: "rgba(244,247,242,0.38)",
     fontSize: 7,
