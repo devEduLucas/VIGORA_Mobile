@@ -199,7 +199,7 @@ O serviço interpreta erros RFC 9457 do Spring, priorizando o campo detail e exi
 
 - Splash nativo configurado pelo `expo-splash-screen`, com fundo verde profundo e o símbolo VIGORA.
 - Intro cinematográfica de pelo menos 8,2 segundos para usuários sem a preferência de reduzir movimento.
-- Cena 3D em tempo real com personagem articulado, roupa fitness, barra e anilhas, executando agachamentos em ciclos.
+- Cena 3D em tempo real com personagem articulado, roupa fitness, barra e anilhas, executando agachamentos em ciclos, com tronco e barra acompanhando a descida e os pés permanecendo apoiados.
 - Botão acessível para repetir o movimento durante a intro.
 - Renderização multiplataforma por React Three Fiber: renderer nativo para Android/iOS e renderer web para navegador.
 - Brilho ambiental, anéis de luz, entrada sequencial da marca e headline, indicador de progresso e fade de saída.
