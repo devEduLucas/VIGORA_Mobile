@@ -315,7 +315,11 @@ export function SplashIntro({ ready, onFinish }: SplashIntroProps) {
 
 const styles = StyleSheet.create({
   root: {
-    ...StyleSheet.absoluteFill,
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
     zIndex: 1000,
     elevation: 1000,
     backgroundColor: colors.background,
@@ -341,7 +345,11 @@ const styles = StyleSheet.create({
     backgroundColor: "#132219",
   },
   heroShade: {
-    ...StyleSheet.absoluteFill,
+    position: "absolute",
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
     backgroundColor: "rgba(4,12,7,0.40)",
   },
   heroBottomShade: {
