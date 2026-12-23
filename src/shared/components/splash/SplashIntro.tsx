@@ -9,7 +9,6 @@ import {
   View,
   useWindowDimensions,
 } from "react-native";
-import { StatusBar } from "expo-status-bar";
 import * as SplashScreen from "expo-splash-screen";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { VigoraLogo } from "../VigoraLogo";
@@ -21,8 +20,6 @@ interface SplashIntroProps {
 }
 
 // Segura a tela nativa até a intro em React Native estar realmente desenhada.
-SplashScreen.preventAutoHideAsync().catch(() => {});
-
 const MINIMUM_INTRO_MS = 3200;
 const EXIT_MS = 520;
 
@@ -229,8 +226,6 @@ export function SplashIntro({ ready, onFinish }: SplashIntroProps) {
       accessibilityLabel="VIGORA. Fitness, nutrição, evolução e treino."
       style={[styles.root, { opacity }]}
     >
-      <StatusBar style="light" />
-
       <View pointerEvents="none" style={styles.base} />
       <Animated.View
         pointerEvents="none"
