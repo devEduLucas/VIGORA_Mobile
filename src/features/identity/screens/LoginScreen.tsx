@@ -99,11 +99,6 @@ export function LoginScreen() {
         disabled={!email.trim() || !senha}
         style={styles.submit}
       />
-
-      <View style={styles.secureNote}>
-        <View style={styles.secureDot} />
-        <Text style={styles.secureText}>Sua jornada, protegida do início ao fim.</Text>
-      </View>
     </AuthScreenLayout>
   );
 }
@@ -129,13 +124,4 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   errorText: { color: colors.danger, fontSize: 12, lineHeight: 18 },
-  secureNote: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 7,
-    marginTop: 16,
-  },
-  secureDot: { width: 6, height: 6, borderRadius: 6, backgroundColor: colors.primary },
-  secureText: { color: colors.textSubtle, fontSize: 10 },
 });

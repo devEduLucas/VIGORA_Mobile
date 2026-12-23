@@ -30,7 +30,7 @@ export function AuthScreenLayout({
   compactHero = false,
 }: AuthScreenLayoutProps) {
   const opacity = useRef(new Animated.Value(0)).current;
-  const translateY = useRef(new Animated.Value(16)).current;
+  const translateY = useRef(new Animated.Value(14)).current;
 
   useEffect(() => {
     const entrance = Animated.parallel([
@@ -42,7 +42,7 @@ export function AuthScreenLayout({
       Animated.spring(translateY, {
         toValue: 0,
         speed: 18,
-        bounciness: 4,
+        bounciness: 3,
         useNativeDriver: true,
       }),
     ]);
@@ -53,10 +53,7 @@ export function AuthScreenLayout({
 
   return (
     <SafeAreaView style={styles.safeArea} edges={["top", "bottom"]}>
-      <StatusBar style="light" />
-      <View pointerEvents="none" style={styles.glowTop} />
-      <View pointerEvents="none" style={styles.glowBottom} />
-
+      <StatusBar style="light" backgroundColor={colors.background} />
       <KeyboardAvoidingView
         style={styles.flex}
         behavior={Platform.OS === "ios" ? "padding" : undefined}
@@ -65,11 +62,11 @@ export function AuthScreenLayout({
           contentContainerStyle={styles.scrollContent}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
+          bounces={false}
         >
           <Animated.View
             style={[
-              styles.card,
-              compactHero && styles.compactCard,
+              styles.screen,
               { opacity, transform: [{ translateY }] },
             ]}
           >
@@ -78,10 +75,10 @@ export function AuthScreenLayout({
                 source={require("../../../../assets/images/vigora-auth-hero.webp")}
                 style={StyleSheet.absoluteFill}
                 resizeMode="cover"
-                accessibilityLabel="Atleta treinando em uma academia"
+                accessibilityLabel="Atleta treinando com halteres em uma academia"
               />
-              <View style={styles.heroShade} />
-              <View style={styles.heroBottomShade} />
+              <View pointerEvents="none" style={styles.heroShade} />
+              <View pointerEvents="none" style={styles.heroBottomShade} />
 
               <View style={styles.heroContent}>
                 <VigoraLogo />
@@ -96,7 +93,9 @@ export function AuthScreenLayout({
             <View style={styles.formContent}>
               {children}
               {footer ? <View style={styles.footer}>{footer}</View> : null}
-              <Text style={styles.brandLine}>FORÇA PARA COMEÇAR. CONSISTÊNCIA PARA EVOLUIR.</Text>
+              <Text style={styles.brandLine}>
+                FORÇA PARA COMEÇAR. CONSISTÊNCIA PARA EVOLUIR.
+              </Text>
             </View>
           </Animated.View>
         </ScrollView>
@@ -113,98 +112,83 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     flexGrow: 1,
-    justifyContent: "center",
-    paddingHorizontal: 17,
-    paddingTop: 12,
-    paddingBottom: 24,
+    padding: 0,
   },
-  glowTop: {
-    position: "absolute",
-    width: 280,
-    height: 280,
-    borderRadius: 280,
-    top: -150,
-    right: -120,
-    backgroundColor: "#285A24",
-    opacity: 0.20,
-  },
-  glowBottom: {
-    position: "absolute",
-    width: 260,
-    height: 260,
-    borderRadius: 260,
-    bottom: -160,
-    left: -130,
-    backgroundColor: "#244B2E",
-    opacity: 0.18,
-  },
-  card: {
+  screen: {
+    flexGrow: 1,
     width: "100%",
-    maxWidth: 470,
-    alignSelf: "center",
-    overflow: "hidden",
     backgroundColor: colors.backgroundElevated,
-    borderRadius: 30,
-    borderWidth: 1,
-    borderColor: "rgba(168,242,61,0.12)",
-    shadowColor: "#000000",
-    shadowOpacity: 0.34,
-    shadowRadius: 28,
-    shadowOffset: { width: 0, height: 18 },
-    elevation: 12,
   },
-  compactCard: { maxWidth: 440 },
   hero: {
-    height: 236,
-    padding: 22,
+    width: "100%",
+    height: 252,
+    paddingHorizontal: 25,
+    paddingTop: 22,
+    paddingBottom: 23,
     justifyContent: "space-between",
     overflow: "hidden",
     backgroundColor: "#15251A",
+    borderTopLeftRadius: 27,
+    borderTopRightRadius: 27,
+    borderBottomLeftRadius: 22,
+    borderBottomRightRadius: 22,
   },
-  compactHero: { height: 208 },
+  compactHero: {
+    height: 224,
+  },
   heroShade: {
     position: "absolute",
     top: 0,
     right: 0,
     bottom: 0,
     left: 0,
-    backgroundColor: "rgba(3,10,5,0.34)",
+    backgroundColor: "rgba(3,10,5,0.10)",
   },
   heroBottomShade: {
     position: "absolute",
     bottom: 0,
     left: 0,
     right: 0,
-    height: 130,
-    backgroundColor: "rgba(4,10,6,0.52)",
+    height: 118,
+    backgroundColor: "rgba(4,10,6,0.25)",
   },
   heroContent: {
     flex: 1,
+    alignItems: "center",
     justifyContent: "space-between",
   },
-  heroCopy: { gap: 6 },
+  heroCopy: {
+    width: "100%",
+    alignItems: "center",
+    gap: 6,
+  },
   heroEyebrow: {
     color: colors.primary,
     fontSize: 9,
     fontWeight: "900",
     letterSpacing: 2.1,
+    textAlign: "center",
   },
   heroTitle: {
     color: colors.white,
-    fontSize: 27,
+    fontSize: 28,
     fontWeight: "900",
-    letterSpacing: -0.6,
+    letterSpacing: -0.7,
+    textAlign: "center",
   },
   heroSubtitle: {
-    maxWidth: 270,
-    color: "rgba(244,247,242,0.84)",
+    maxWidth: 310,
+    color: "rgba(244,247,242,0.90)",
     fontSize: 13,
     lineHeight: 19,
+    textAlign: "center",
   },
   formContent: {
-    paddingHorizontal: 22,
-    paddingTop: 23,
-    paddingBottom: 20,
+    flexGrow: 1,
+    paddingHorizontal: 25,
+    paddingTop: 25,
+    paddingBottom: 26,
+    backgroundColor: colors.backgroundElevated,
   },
   footer: {
     alignItems: "center",

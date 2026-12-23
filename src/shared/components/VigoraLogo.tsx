@@ -16,7 +16,9 @@ export function VigoraLogo({ compact = false }: VigoraLogoProps) {
       {!compact ? (
         <View>
           <Text style={styles.wordmark}>VIGORA</Text>
-          <Text style={styles.tagline}>FITNESS · NUTRIÇÃO · EVOLUÇÃO</Text>
+          <Text style={styles.tagline}>
+            FITNESS · NUTRIÇÃO · EVOLUÇÃO · TREINO
+          </Text>
         </View>
       ) : null}
     </View>
@@ -58,10 +60,10 @@ const styles = StyleSheet.create({
     letterSpacing: 3.2,
   },
   tagline: {
-    color: "rgba(244,247,242,0.66)",
-    fontSize: 7,
-    fontWeight: "700",
-    letterSpacing: 1.25,
-    marginTop: 2,
+    color: "rgba(244,247,242,0.76)",
+    fontSize: 6.5,
+    fontWeight: "800",
+    letterSpacing: 0.75,
+    marginTop: 3,
   },
 });
