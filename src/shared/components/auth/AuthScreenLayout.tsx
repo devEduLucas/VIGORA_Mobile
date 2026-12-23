@@ -88,6 +88,7 @@ export function AuthScreenLayout({
                   <Text style={styles.heroSubtitle}>{subtitle}</Text>
                 </View>
               </View>
+              <View pointerEvents="none" style={styles.heroAccent} />
             </View>
 
             <View style={styles.formContent}>
@@ -120,21 +121,28 @@ const styles = StyleSheet.create({
     backgroundColor: colors.backgroundElevated,
   },
   hero: {
-    width: "100%",
-    height: 252,
+    alignSelf: "stretch",
+    height: 306,
+    marginTop: 12,
+    marginHorizontal: 15,
     paddingHorizontal: 25,
-    paddingTop: 22,
-    paddingBottom: 23,
+    paddingTop: 25,
+    paddingBottom: 28,
     justifyContent: "space-between",
     overflow: "hidden",
     backgroundColor: "#15251A",
-    borderTopLeftRadius: 27,
-    borderTopRightRadius: 27,
-    borderBottomLeftRadius: 22,
-    borderBottomRightRadius: 22,
+    borderRadius: 42,
+    borderWidth: 1,
+    borderColor: "rgba(168,242,61,0.20)",
+    shadowColor: "#000000",
+    shadowOffset: { width: 0, height: 12 },
+    shadowOpacity: 0.28,
+    shadowRadius: 22,
+    elevation: 10,
   },
   compactHero: {
-    height: 224,
+    height: 278,
+    borderRadius: 40,
   },
   heroShade: {
     position: "absolute",
@@ -142,15 +150,25 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     left: 0,
-    backgroundColor: "rgba(3,10,5,0.10)",
+    backgroundColor: "rgba(3,10,5,0.20)",
   },
   heroBottomShade: {
     position: "absolute",
     bottom: 0,
     left: 0,
     right: 0,
-    height: 118,
-    backgroundColor: "rgba(4,10,6,0.25)",
+    height: 160,
+    backgroundColor: "rgba(4,10,6,0.55)",
+  },
+  heroAccent: {
+    position: "absolute",
+    top: -62,
+    right: -46,
+    width: 190,
+    height: 190,
+    borderRadius: 95,
+    borderWidth: 1,
+    borderColor: "rgba(168,242,61,0.20)",
   },
   heroContent: {
     flex: 1,
@@ -160,7 +178,7 @@ const styles = StyleSheet.create({
   heroCopy: {
     width: "100%",
     alignItems: "center",
-    gap: 6,
+    gap: 8,
   },
   heroEyebrow: {
     color: colors.primary,
@@ -171,16 +189,17 @@ const styles = StyleSheet.create({
   },
   heroTitle: {
     color: colors.white,
-    fontSize: 28,
+    fontSize: 30,
+    lineHeight: 36,
     fontWeight: "900",
-    letterSpacing: -0.7,
+    letterSpacing: -0.85,
     textAlign: "center",
   },
   heroSubtitle: {
     maxWidth: 310,
-    color: "rgba(244,247,242,0.90)",
+    color: "rgba(244,247,242,0.92)",
     fontSize: 13,
-    lineHeight: 19,
+    lineHeight: 20,
     textAlign: "center",
   },
   formContent: {
