@@ -198,11 +198,26 @@ O serviço interpreta erros RFC 9457 do Spring, priorizando o campo detail e exi
 ## Abertura do aplicativo
 
 - Splash nativo configurado pelo `expo-splash-screen`, com fundo verde profundo e o símbolo VIGORA.
-- Intro animada própria com identidade fitness, imagem local já incluída no app, entrada da marca, headline, progresso e fade de saída.
-- O app restaura somente o estado local do SecureStore antes de revelar a navegação; a abertura não aguarda o back-end ficar disponível.
-- Com sessão local, a navegação segue para o dashboard; sem sessão, segue para o login.
+- Intro cinematográfica de pelo menos 8,2 segundos para usuários sem a preferência de reduzir movimento.
+- Cena 3D em tempo real com personagem articulado, roupa fitness, barra e anilhas, executando agachamentos em ciclos.
+- Botão acessível para repetir o movimento durante a intro.
+- Renderização multiplataforma por React Three Fiber: renderer nativo para Android/iOS e renderer web para navegador.
+- Brilho ambiental, anéis de luz, entrada sequencial da marca e headline, indicador de progresso e fade de saída.
 - A animação respeita a preferência de reduzir movimento do sistema.
-- Alterações visuais do splash nativo exigem novo build Android/iOS; atualizar apenas o JavaScript não altera o launch screen instalado.
+- A abertura restaura a sessão somente pelo SecureStore e não depende do back-end.
+- Com sessão local, segue para o dashboard; sem sessão, segue para o login.
+- Alterações no splash nativo em `app.json` exigem novo build Android/iOS. A cena 3D e a intro JavaScript podem ser testadas no Expo Go com o SDK compatível.
+
+### Testar no navegador
+
+Instale as dependências (incluindo suporte web já declarado no `package.json`) e execute:
+
+    npm install
+    npx expo start --web -c
+
+### Renderização 3D
+
+A cena usa `@react-three/fiber`, `three`, `expo-gl` e `expo-asset`. O `expo-gl` é disponibilizado no Expo Go para o SDK 58. O CI exporta os bundles Android e web para detectar problemas de compatibilidade.
 
 ## Referências
 
