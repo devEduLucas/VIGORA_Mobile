@@ -408,7 +408,7 @@ const styles = StyleSheet.create({
     overflow: "hidden",
   },
   backgroundBase: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     backgroundColor: "#07100B",
   },
   ambientGlow: {
