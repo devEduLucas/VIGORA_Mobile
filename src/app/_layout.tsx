@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Stack, router } from "expo-router";
 import { SafeAreaProvider } from "react-native-safe-area-context";
-import { StatusBar } from "expo-status-bar";
-import { StyleSheet, View } from "react-native";
+import { StatusBar, StyleSheet, View } from "react-native";
 import * as SplashScreen from "expo-splash-screen";
 import { hasStoredSession } from "../shared/auth/authService";
 import { SplashIntro } from "../shared/components/splash/SplashIntro";
@@ -49,7 +48,7 @@ function AppStartup() {
   return (
     <SafeAreaProvider>
       <View style={styles.root}>
-        <StatusBar style="light" />
+        <StatusBar barStyle="light-content" />
         {/* Expo Router exige o navegador raiz montado desde a primeira renderização. */}
         <View
           style={[
