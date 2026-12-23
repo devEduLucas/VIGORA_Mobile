@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Stack, router } from "expo-router";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
+import { StyleSheet, View } from "react-native";
 import * as SplashScreen from "expo-splash-screen";
 import { getAccessToken, getStoredUser } from "../shared/auth/authService";
 import { SplashIntro } from "../shared/components/splash/SplashIntro";
@@ -13,6 +14,7 @@ function AppStartup() {
   const [startupReady, setStartupReady] = useState(false);
   const [hasLocalSession, setHasLocalSession] = useState(false);
   const [introFinished, setIntroFinished] = useState(false);
+  const [navigationRevealed, setNavigationRevealed] = useState(false);
   const redirected = useRef(false);
 
   useEffect(() => {
@@ -45,26 +47,32 @@ function AppStartup() {
     if (!startupReady || !introFinished || redirected.current) return;
 
     redirected.current = true;
-    router.replace(hasLocalSession ? "/home" : "/");
+    if (hasLocalSession) router.replace("/home");
+    // Sem sessão, a rota inicial "/" já é a tela de login.
   }, [startupReady, introFinished, hasLocalSession]);
 
   return (
     <SafeAreaProvider>
-      <StatusBar style="light" />
-      <Stack
-        screenOptions={{
-          headerShown: false,
-          contentStyle: { backgroundColor: colors.background },
-          animation: "slide_from_right",
-          animationDuration: 260,
-        }}
-      />
-      {!introFinished ? (
-        <SplashIntro
-          ready={startupReady}
-          onFinish={() => setIntroFinished(true)}
-        />
-      ) : null}
+      <View style={styles.root}>
+        <StatusBar style="light" />
+        {navigationRevealed ? (
+          <Stack
+            screenOptions={{
+              headerShown: false,
+              contentStyle: { backgroundColor: colors.background },
+              animation: "slide_from_right",
+              animationDuration: 260,
+            }}
+          />
+        ) : null}
+        {!introFinished ? (
+          <SplashIntro
+            ready={startupReady}
+            onExitStart={() => setNavigationRevealed(true)}
+            onFinish={() => setIntroFinished(true)}
+          />
+        ) : null}
+      </View>
     </SafeAreaProvider>
   );
 }
@@ -72,3 +80,10 @@ function AppStartup() {
 export default function RootLayout() {
   return <AppStartup />;
 }
+
+const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+    backgroundColor: colors.background,
+  },
+});
