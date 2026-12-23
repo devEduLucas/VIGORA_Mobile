@@ -1,9 +1,11 @@
 import { useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
 import { router } from "expo-router";
 import { AuthApiError, signUp } from "../../../shared/auth/authService";
 import { AuthField } from "../../../shared/components/auth/AuthField";
 import { AuthScreenLayout } from "../../../shared/components/auth/AuthScreenLayout";
+import { GoogleAuthButton } from "../../../shared/components/auth/GoogleAuthButton";
+import { LegalAcceptance } from "../../../shared/components/auth/LegalAcceptance";
 import { PrimaryButton } from "../../../shared/components/PrimaryButton";
 import { colors } from "../../../shared/theme/colors";
 
@@ -16,8 +18,10 @@ export function RegisterScreen() {
   const [email, setEmail] = useState("");
   const [senha, setSenha] = useState("");
   const [confirmacao, setConfirmacao] = useState("");
+  const [legalAccepted, setLegalAccepted] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [legalError, setLegalError] = useState("");
 
   async function handleSignUp() {
     if (nomeCompleto.trim().length < 2) {
@@ -36,13 +40,27 @@ export function RegisterScreen() {
       setError("As senhas não coincidem.");
       return;
     }
+    if (!legalAccepted) {
+      setLegalError("Aceite os documentos para continuar com o cadastro.");
+      return;
+    }
 
     setError("");
+    setLegalError("");
     setLoading(true);
 
     try {
-      await signUp(nomeCompleto, email, senha);
-      router.replace("/home");
+      const result = await signUp(nomeCompleto, email, senha);
+
+      if (result.legalAcceptanceRecorded) {
+        router.replace("/home");
+      } else {
+        Alert.alert(
+          "Conta criada",
+          "Sua conta foi criada e a sessão está ativa, mas o servidor não confirmou o registro do aceite dos documentos. Antes do lançamento, essa etapa precisa ser validada.",
+          [{ text: "Continuar", onPress: () => router.replace("/home") }]
+        );
+      }
     } catch (reason) {
       setError(
         reason instanceof AuthApiError
@@ -151,6 +169,15 @@ export function RegisterScreen() {
         onSubmitEditing={handleSignUp}
       />
 
+      <LegalAcceptance
+        checked={legalAccepted}
+        onChange={(checked) => {
+          setLegalAccepted(checked);
+          if (checked) setLegalError("");
+        }}
+        error={legalError}
+      />
+
       <PrimaryButton
         title="Criar minha conta"
         onPress={handleSignUp}
@@ -159,10 +186,13 @@ export function RegisterScreen() {
           !nomeCompleto.trim() ||
           !email.trim() ||
           senha.length < 12 ||
-          !confirmacao
+          !confirmacao ||
+          !legalAccepted
         }
         style={styles.submit}
       />
+
+      <GoogleAuthButton />
     </AuthScreenLayout>
   );
 }

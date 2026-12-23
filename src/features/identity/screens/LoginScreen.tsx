@@ -4,6 +4,7 @@ import { router } from "expo-router";
 import { AuthApiError, signIn } from "../../../shared/auth/authService";
 import { AuthField } from "../../../shared/components/auth/AuthField";
 import { AuthScreenLayout } from "../../../shared/components/auth/AuthScreenLayout";
+import { GoogleAuthButton } from "../../../shared/components/auth/GoogleAuthButton";
 import { PrimaryButton } from "../../../shared/components/PrimaryButton";
 import { colors } from "../../../shared/theme/colors";
 
@@ -99,6 +100,8 @@ export function LoginScreen() {
         disabled={!email.trim() || !senha}
         style={styles.submit}
       />
+
+      <GoogleAuthButton />
     </AuthScreenLayout>
   );
 }

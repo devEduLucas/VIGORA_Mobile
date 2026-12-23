@@ -18,6 +18,11 @@ interface AuthResponse {
   usuario: VigoraUser;
 }
 
+export interface SignUpResult {
+  user: VigoraUser;
+  legalAcceptanceRecorded: boolean;
+}
+
 export class AuthApiError extends Error {
   readonly status: number;
   readonly code?: string;
@@ -33,6 +38,9 @@ export class AuthApiError extends Error {
 const ACCESS_TOKEN_KEY = "vigora.accessToken";
 const REFRESH_TOKEN_KEY = "vigora.refreshToken";
 const USER_KEY = "vigora.user";
+
+// Replace this draft version when the official legal documents are approved and published.
+const LEGAL_DOCUMENT_VERSION = "DRAFT-0.1";
 
 const memoryStore: Record<string, string | undefined> = {};
 
@@ -129,6 +137,39 @@ async function postJson<T>(path: string, body: unknown): Promise<T> {
   }
 }
 
+async function recordLegalAcceptance(): Promise<boolean> {
+  const accessToken = await readSecret(ACCESS_TOKEN_KEY);
+  if (!accessToken) return false;
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 12000);
+
+  try {
+    const response = await fetch(API_BASE_URL + "/users/me/consents", {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer " + accessToken,
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify({
+        type: "ACEITE_TERMOS_E_PRIVACIDADE",
+        termsVersion: LEGAL_DOCUMENT_VERSION,
+        purpose: "Aceite dos Termos de Uso e ciência da Política de Privacidade do VIGORA.",
+        accepted: true,
+        source: "APP_MOBILE",
+      }),
+      signal: controller.signal,
+    });
+
+    return response.ok;
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
 export async function signIn(email: string, senha: string): Promise<VigoraUser> {
   const response = await postJson<AuthResponse>("/auth/login", {
     email: email.trim().toLowerCase(),
@@ -143,7 +184,7 @@ export async function signUp(
   nomeCompleto: string,
   email: string,
   senha: string
-): Promise<VigoraUser> {
+): Promise<SignUpResult> {
   const response = await postJson<AuthResponse>("/auth/register", {
     nomeCompleto: nomeCompleto.trim(),
     email: email.trim().toLowerCase(),
@@ -151,7 +192,12 @@ export async function signUp(
   });
 
   await saveAuthResponse(response);
-  return response.usuario;
+  const legalAcceptanceRecorded = await recordLegalAcceptance();
+
+  return {
+    user: response.usuario,
+    legalAcceptanceRecorded,
+  };
 }
 
 export async function getStoredUser(): Promise<VigoraUser | null> {
