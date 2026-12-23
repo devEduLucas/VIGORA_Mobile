@@ -20,6 +20,8 @@ function Athlete({ replayKey }: { replayKey: number }) {
   const rightThigh = useRef<THREE.Group>(null);
   const leftShin = useRef<THREE.Group>(null);
   const rightShin = useRef<THREE.Group>(null);
+  const leftFoot = useRef<THREE.Group>(null);
+  const rightFoot = useRef<THREE.Group>(null);
   const barbell = useRef<THREE.Group>(null);
   const startedAt = useRef<number | null>(null);
 
@@ -42,17 +44,20 @@ function Athlete({ replayKey }: { replayKey: number }) {
     }
 
     if (hips.current) {
-      hips.current.position.y = 1.04 - squat * 0.27;
+      hips.current.position.y = 1.12 - squat * 0.27;
       hips.current.rotation.x = squat * 0.035;
     }
     if (torso.current) {
+      torso.current.position.y = -squat * 0.27;
       torso.current.rotation.x = 0.11 + squat * 0.19;
       torso.current.rotation.z = Math.sin(elapsed * 1.1) * 0.012;
     }
-    if (leftThigh.current) leftThigh.current.rotation.x = -squat * 0.5;
-    if (rightThigh.current) rightThigh.current.rotation.x = -squat * 0.5;
-    if (leftShin.current) leftShin.current.rotation.x = squat * 0.78;
-    if (rightShin.current) rightShin.current.rotation.x = squat * 0.78;
+    if (leftThigh.current) leftThigh.current.rotation.x = -squat * 0.85;
+    if (rightThigh.current) rightThigh.current.rotation.x = -squat * 0.85;
+    if (leftShin.current) leftShin.current.rotation.x = squat * 1.55;
+    if (leftFoot.current) leftFoot.current.rotation.x = -squat * 0.70;
+    if (rightShin.current) rightShin.current.rotation.x = squat * 1.55;
+    if (rightFoot.current) rightFoot.current.rotation.x = -squat * 0.70;
     if (barbell.current) {
       barbell.current.position.y = 1.92 - squat * 0.27;
       barbell.current.rotation.x = squat * 0.08;
@@ -115,7 +120,7 @@ function Athlete({ replayKey }: { replayKey: number }) {
       </group>
 
       {/* Shorts and articulated lower body */}
-      <group ref={hips} position={[0, 1.04, 0]}>
+      <group ref={hips} position={[0, 1.12, 0]}>
         <mesh position={[0, -0.025, 0]}>
           <boxGeometry args={[0.56, 0.29, 0.36]} />
           <meshStandardMaterial color="#17251C" roughness={0.86} />
@@ -123,6 +128,7 @@ function Athlete({ replayKey }: { replayKey: number }) {
         {([-1, 1] as const).map((side) => {
           const thighRef = side < 0 ? leftThigh : rightThigh;
           const shinRef = side < 0 ? leftShin : rightShin;
+          const footRef = side < 0 ? leftFoot : rightFoot;
           return (
             <group key={side} ref={thighRef} position={[side * 0.185, -0.105, 0]}>
               <mesh position={[0, -0.255, 0]} castShadow>
@@ -134,14 +140,16 @@ function Athlete({ replayKey }: { replayKey: number }) {
                   <capsuleGeometry args={[0.105, 0.33, 6, 12]} />
                   <meshStandardMaterial color="#C98B61" roughness={0.82} />
                 </mesh>
-                <mesh position={[0, -0.49, 0.105]}>
-                  <boxGeometry args={[0.255, 0.12, 0.39]} />
-                  <meshStandardMaterial color="#E5E9E1" roughness={0.54} />
-                </mesh>
-                <mesh position={[0, -0.425, 0.12]}>
-                  <boxGeometry args={[0.26, 0.035, 0.31]} />
-                  <meshStandardMaterial color="#A8F23D" roughness={0.5} />
-                </mesh>
+                <group ref={footRef} position={[0, -0.505, 0]}>
+                  <mesh position={[0, -0.02, 0.12]}>
+                    <boxGeometry args={[0.255, 0.12, 0.39]} />
+                    <meshStandardMaterial color="#E5E9E1" roughness={0.54} />
+                  </mesh>
+                  <mesh position={[0, 0.045, 0.15]}>
+                    <boxGeometry args={[0.26, 0.035, 0.31]} />
+                    <meshStandardMaterial color="#A8F23D" roughness={0.5} />
+                  </mesh>
+                </group>
               </group>
             </group>
           );
