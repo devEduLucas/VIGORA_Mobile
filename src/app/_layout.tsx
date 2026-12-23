@@ -4,7 +4,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import { StyleSheet, View } from "react-native";
 import * as SplashScreen from "expo-splash-screen";
-import { getAccessToken, getStoredUser } from "../shared/auth/authService";
+import { hasStoredSession } from "../shared/auth/authService";
 import { SplashIntro } from "../shared/components/splash/SplashIntro";
 import { colors } from "../shared/theme/colors";
 
@@ -22,14 +22,9 @@ function AppStartup() {
 
     async function restoreLocalState() {
       try {
-        // Só acessa o SecureStore. Não depende do back-end para abrir o aplicativo.
-        const [accessToken, storedUser] = await Promise.all([
-          getAccessToken(),
-          getStoredUser(),
-        ]);
-
-        if (!active) return;
-        setHasLocalSession(Boolean(accessToken && storedUser));
+        // Apenas leitura local: a abertura não depende da disponibilidade do back-end.
+        const hasSession = await hasStoredSession();
+        if (active) setHasLocalSession(hasSession);
       } catch {
         if (active) setHasLocalSession(false);
       } finally {
@@ -55,7 +50,14 @@ function AppStartup() {
     <SafeAreaProvider>
       <View style={styles.root}>
         <StatusBar style="light" />
-        {navigationRevealed ? (
+        {/* Expo Router exige o navegador raiz montado desde a primeira renderização. */}
+        <View
+          style={[
+            styles.navigationLayer,
+            !navigationRevealed && styles.navigationHidden,
+          ]}
+          pointerEvents={navigationRevealed ? "auto" : "none"}
+        >
           <Stack
             screenOptions={{
               headerShown: false,
@@ -64,7 +66,7 @@ function AppStartup() {
               animationDuration: 260,
             }}
           />
-        ) : null}
+        </View>
         {!introFinished ? (
           <SplashIntro
             ready={startupReady}
@@ -85,5 +87,11 @@ const styles = StyleSheet.create({
   root: {
     flex: 1,
     backgroundColor: colors.background,
+  },
+  navigationLayer: {
+    flex: 1,
+  },
+  navigationHidden: {
+    opacity: 0,
   },
 });
