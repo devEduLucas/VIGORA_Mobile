@@ -210,7 +210,6 @@ export default function WorkoutScene({ replayKey, onReady }: WorkoutSceneProps) 
   return (
     <Canvas
       camera={{ position: [3.35, 2.45, 7.1], fov: 34, near: 0.1, far: 40 }}
-      dpr={[1, 1.5]}
       gl={{ alpha: true, antialias: true }}
       onCreated={({ camera, gl }) => {
         camera.lookAt(0, 1.03, 0);
