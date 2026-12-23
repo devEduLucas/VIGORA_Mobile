@@ -33,7 +33,7 @@ A interface Google é apenas visual nesta etapa e informa o usuário ao ser pres
 - TypeScript
 - Expo Router para navegação baseada em arquivos
 - Expo SecureStore para armazenar credenciais
-- React Native Animated para a animação de entrada
+- React Native Animated para as transições de abertura e interface
 - React Native Safe Area Context para áreas seguras
 
 A versão do Expo SDK existente no repositório foi preservada. O SDK 58 corresponde ao React Native 0.88 e requer Node.js 22.13 ou superior.
@@ -192,21 +192,19 @@ O serviço interpreta erros RFC 9457 do Spring, priorizando o campo detail e exi
 5. Publicar e revisar juridicamente os Termos de Uso e a Política de Privacidade; atualizar a versão `DRAFT-0.1`.
 6. Implementar OAuth Google no back-end e só então ativar o botão nas duas telas.
 7. Adicionar testes automatizados, acessibilidade e revisão visual em diferentes tamanhos de tela.
-8. Avaliar uma camada 3D anatômica depois de existir um catálogo de modelos e uma estratégia de mídia compatível com o mobile.
+8. Realizar revisão visual e de acessibilidade das transições de abertura em aparelhos de diferentes dimensões.
 
 
 ## Abertura do aplicativo
 
 - Splash nativo configurado pelo `expo-splash-screen`, com fundo verde profundo e o símbolo VIGORA.
-- Intro cinematográfica de pelo menos 8,2 segundos para usuários sem a preferência de reduzir movimento.
-- Cena 3D em tempo real com personagem articulado, roupa fitness, barra e anilhas, executando agachamentos em ciclos, com tronco e barra acompanhando a descida e os pés permanecendo apoiados.
-- Botão acessível para repetir o movimento durante a intro.
-- Renderização multiplataforma por React Three Fiber: renderer nativo para Android/iOS e renderer web para navegador.
-- Brilho ambiental, anéis de luz, entrada sequencial da marca e headline, indicador de progresso e fade de saída.
+- Intro animada de aproximadamente 7,2 segundos para usuários sem a preferência de reduzir movimento.
+- Sequência ilustrada em três atos: halteres e força, prato equilibrado e nutrição, painel de indicadores e evolução.
+- Composições desenhadas com componentes nativos do React Native, sem renderer 3D ou dependência de contexto gráfico.- Transições suaves entre os três atos, entrada sequencial da marca e dos textos, brilho ambiental, indicador de progresso e fade de saída.
 - A animação respeita a preferência de reduzir movimento do sistema.
 - A abertura restaura a sessão somente pelo SecureStore e não depende do back-end.
 - Com sessão local, segue para o dashboard; sem sessão, segue para o login.
-- Alterações no splash nativo em `app.json` exigem novo build Android/iOS. A cena 3D e a intro JavaScript podem ser testadas no Expo Go com o SDK compatível.
+- Alterações no splash nativo em `app.json` exigem novo build Android/iOS. A intro JavaScript pode ser testada no Expo Go com o SDK compatível.
 
 ### Testar no navegador
 
@@ -215,9 +213,9 @@ Instale as dependências (incluindo suporte web já declarado no `package.json`)
     npm install
     npx expo start --web -c
 
-### Renderização 3D
+### Intro animada
 
-A cena usa `@react-three/fiber`, `three`, `expo-gl` e `expo-asset`. O `expo-gl` é disponibilizado no Expo Go para o SDK 58. O CI exporta os bundles Android e web para detectar problemas de compatibilidade.
+As cenas são compostas com Views e animações do React Native. Não há dependência de Three.js, React Three Fiber ou Expo GL para a abertura. O CI exporta os bundles Android e web para detectar problemas de compatibilidade.
 
 ## Referências
 
