@@ -54,7 +54,7 @@ export function AuthScreenLayout({
 
   return (
     <SafeAreaView style={styles.safeArea} edges={["bottom"]}>
-      <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
+      <StatusBar barStyle="light-content" />
       <KeyboardAvoidingView
         style={styles.flex}
         behavior={Platform.OS === "ios" ? "padding" : undefined}
@@ -71,7 +71,7 @@ export function AuthScreenLayout({
               { opacity, transform: [{ translateY }] },
             ]}
           >
-            <View style={[styles.hero, compactHero && styles.compactHero, { paddingTop: Math.max(insets.top + 14, 28) }]}>
+            <View style={[styles.hero, compactHero && styles.compactHero, { paddingTop: Platform.OS === "ios" ? Math.max(insets.top + 14, 28) : 24 }]}>
               <Image
                 source={require("../../../../assets/images/vigora-auth-hero.webp")}
                 style={StyleSheet.absoluteFill}
