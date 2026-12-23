@@ -194,6 +194,16 @@ O serviço interpreta erros RFC 9457 do Spring, priorizando o campo detail e exi
 7. Adicionar testes automatizados, acessibilidade e revisão visual em diferentes tamanhos de tela.
 8. Avaliar uma camada 3D anatômica depois de existir um catálogo de modelos e uma estratégia de mídia compatível com o mobile.
 
+
+## Abertura do aplicativo
+
+- Splash nativo configurado pelo `expo-splash-screen`, com fundo verde profundo e o símbolo VIGORA.
+- Intro animada própria com identidade fitness, imagem local já incluída no app, entrada da marca, headline, progresso e fade de saída.
+- O app restaura somente o estado local do SecureStore antes de revelar a navegação; a abertura não aguarda o back-end ficar disponível.
+- Com sessão local, a navegação segue para o dashboard; sem sessão, segue para o login.
+- A animação respeita a preferência de reduzir movimento do sistema.
+- Alterações visuais do splash nativo exigem novo build Android/iOS; atualizar apenas o JavaScript não altera o launch screen instalado.
+
 ## Referências
 
 - Back-end: https://github.com/devEduLucas/VIGORA_Backend
