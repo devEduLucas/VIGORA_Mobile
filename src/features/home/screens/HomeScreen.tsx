@@ -41,8 +41,8 @@ function greeting(): string {
 export function HomeScreen() {
   const [user, setUser] = useState<VigoraUser | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
-  const [workouts, setWorkouts] = useState<WorkoutSummary[]>([]);
-  const [sessions, setSessions] = useState<SessionSummary[]>([]);
+  const [workouts, setWorkouts] = useState<WorkoutSummary[] | null>(null);
+  const [sessions, setSessions] = useState<SessionSummary[] | null>(null);
   const [nutrition, setNutrition] = useState<NutritionDailySummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -65,10 +65,10 @@ export function HomeScreen() {
     else setProfile(null);
 
     if (results[1].status === "fulfilled") setWorkouts(results[1].value.content || []);
-    else setWorkouts([]);
+    else setWorkouts(null);
 
     if (results[2].status === "fulfilled") setSessions(results[2].value.content || []);
-    else setSessions([]);
+    else setSessions(null);
 
     if (results[3].status === "fulfilled") setNutrition(results[3].value);
     else setNutrition(null);
@@ -88,7 +88,7 @@ export function HomeScreen() {
     load();
   }, [load]);
 
-  const activeWorkout = workouts.find((workout) => workout.active);
+  const activeWorkout = workouts?.find((workout) => workout.active) || workouts?.[0];
   const displayName = firstName(profile?.fullName || user?.nomeCompleto);
   const calorieGoal = nutrition?.goal?.caloriesKcal ?? null;
   const calories = nutrition?.caloriesKcal ?? 0;
@@ -134,11 +134,13 @@ export function HomeScreen() {
         <SectionHeading title="Seu treinamento" action="Ver tudo" onAction={() => router.navigate("/(app)/(tabs)/training")} />
         {loading ? (
           <LoadingState label="Buscando suas fichas..." />
+        ) : workouts === null ? (
+          <ErrorNotice message="Não foi possível consultar suas fichas agora." onRetry={load} />
         ) : activeWorkout ? (
-          <Pressable onPress={() => router.push("/(app)/workout/" + activeWorkout.id)}>
+          <Pressable onPress={() => router.push({ pathname: "/(app)/workout/[id]", params: { id: activeWorkout.id } })}>
             <AppCard style={styles.workoutCard}>
               <View style={styles.workoutBadge}>
-                <Text style={styles.workoutBadgeText}>FICHA ATIVA</Text>
+                <Text style={styles.workoutBadgeText}>{activeWorkout.active ? "FICHA ATIVA" : "FICHA DISPONÍVEL"}</Text>
               </View>
               <Text style={styles.workoutName}>{activeWorkout.name}</Text>
               <Text style={styles.workoutDescription}>
@@ -190,6 +192,8 @@ export function HomeScreen() {
               <Text style={styles.noGoal}>Defina uma meta na seção Nutrição para acompanhar seus indicadores.</Text>
             ) : null}
           </AppCard>
+        ) : nutrition === null ? (
+          <ErrorNotice message="Não foi possível carregar o resumo nutricional agora." onRetry={load} />
         ) : (
           <AppCard>
             <EmptyState
@@ -208,14 +212,16 @@ export function HomeScreen() {
           <View style={styles.consistencyTop}>
             <View>
               <Text style={styles.cardEyebrow}>SESSÕES REGISTRADAS</Text>
-              <Text style={styles.consistencyValue}>{sessions.length}</Text>
+              <Text style={styles.consistencyValue}>{sessions === null ? "—" : sessions.length}</Text>
               <Text style={styles.consistencyCaption}>registros recentes carregados</Text>
             </View>
             <View style={styles.consistencyIcon}>
               <Text style={styles.consistencyGlyph}>↗</Text>
             </View>
           </View>
-          {sessions.length > 0 ? (
+          {sessions === null ? (
+            <Text style={styles.noGoal}>Não foi possível carregar o histórico de sessões.</Text>
+          ) : sessions.length > 0 ? (
             <View style={styles.sessionLine}>
               <Text style={styles.sessionName}>{sessions[0].workoutName || "Sessão de treino"}</Text>
               <Text style={styles.sessionDate}>{formatDate(sessions[0].startedAt)}</Text>
@@ -238,7 +244,7 @@ const styles = StyleSheet.create({
   greetingSubtitle: { color: colors.textMuted, fontSize: 11, lineHeight: 17 },
   hero: { minHeight: 195, borderRadius: 23, overflow: "hidden", justifyContent: "center", backgroundColor: "#18291D" },
   heroImage: { borderRadius: 23 },
-  heroOverlay: { ...StyleSheet.absoluteFillObject, backgroundColor: "rgba(3,10,5,0.55)" },
+  heroOverlay: { ...StyleSheet.absoluteFill, backgroundColor: "rgba(3,10,5,0.55)" },
   heroContent: { padding: 20, gap: 8, maxWidth: 310 },
   heroEyebrow: { color: colors.primary, fontSize: 9, fontWeight: "900", letterSpacing: 1.7 },
   heroTitle: { color: colors.white, fontSize: 25, lineHeight: 29, fontWeight: "900", letterSpacing: -0.7 },

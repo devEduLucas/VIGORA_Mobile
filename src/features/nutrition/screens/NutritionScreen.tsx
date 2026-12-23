@@ -44,6 +44,8 @@ export function NutritionScreen() {
   const [meals, setMeals] = useState<MealSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [dailyUnavailable, setDailyUnavailable] = useState(false);
+  const [mealsUnavailable, setMealsUnavailable] = useState(false);
   const [mealModal, setMealModal] = useState(false);
   const [goalModal, setGoalModal] = useState(false);
   const [mealName, setMealName] = useState("");
@@ -67,9 +69,11 @@ export function NutritionScreen() {
       api.get<ApiPage<MealSummary>>("/nutrition/meals" + toQuery({ page: 0, size: 30 })),
     ]);
 
+    setDailyUnavailable(daily.status === "rejected");
     if (daily.status === "fulfilled") setSummary(daily.value);
     else setSummary(null);
 
+    setMealsUnavailable(mealPage.status === "rejected");
     if (mealPage.status === "fulfilled") setMeals(mealPage.value.content || []);
     else setMeals([]);
 
@@ -192,6 +196,8 @@ export function NutritionScreen() {
 
       {loading ? (
         <LoadingState label="Carregando seu diário nutricional..." />
+      ) : dailyUnavailable ? (
+        <ErrorNotice message="Não foi possível consultar o resumo nutricional. Tente novamente." onRetry={load} />
       ) : (
         <>
           <AppCard style={styles.calorieCard}>
@@ -244,7 +250,9 @@ export function NutritionScreen() {
 
           <View>
             <SectionHeading title="Diário alimentar" action="Adicionar +" onAction={() => setMealModal(true)} />
-            {meals.length ? (
+            {mealsUnavailable ? (
+              <ErrorNotice message="Não foi possível carregar as refeições registradas." onRetry={load} />
+            ) : meals.length ? (
               <View style={{ gap: 9 }}>
                 {meals.map((meal) => (
                   <AppCard key={meal.id} style={styles.mealCard}>

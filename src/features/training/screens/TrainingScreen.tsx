@@ -34,6 +34,8 @@ export function TrainingScreen() {
   const [loading, setLoading] = useState(true);
   const [searching, setSearching] = useState(false);
   const [error, setError] = useState("");
+  const [workoutsUnavailable, setWorkoutsUnavailable] = useState(false);
+  const [catalogUnavailable, setCatalogUnavailable] = useState(false);
   const [createVisible, setCreateVisible] = useState(false);
   const [workoutName, setWorkoutName] = useState("");
   const [description, setDescription] = useState("");
@@ -42,10 +44,12 @@ export function TrainingScreen() {
   const loadWorkouts = useCallback(async () => {
     setLoading(true);
     setError("");
+    setWorkoutsUnavailable(false);
     try {
       const page = await api.get<ApiPage<WorkoutSummary>>("/workouts" + toQuery({ page: 0, size: 50 }));
       setWorkouts(page.content || []);
     } catch (reason) {
+      setWorkoutsUnavailable(true);
       setError(reason instanceof ApiError ? reason.message : "Não foi possível carregar suas fichas.");
     } finally {
       setLoading(false);
@@ -55,12 +59,14 @@ export function TrainingScreen() {
   const loadExercises = useCallback(async (query = "") => {
     setSearching(true);
     setError("");
+    setCatalogUnavailable(false);
     try {
       const page = await api.get<ApiPage<ExerciseSummary>>(
         "/exercises" + toQuery({ q: query.trim(), page: 0, size: 30 })
       );
       setExercises(page.content || []);
     } catch (reason) {
+      setCatalogUnavailable(true);
       setError(reason instanceof ApiError ? reason.message : "Não foi possível carregar o catálogo.");
     } finally {
       setSearching(false);
@@ -140,6 +146,15 @@ export function TrainingScreen() {
             />
             {loading ? (
               <LoadingState label="Carregando suas fichas..." />
+            ) : workoutsUnavailable ? (
+              <AppCard>
+                <EmptyState
+                  title="Fichas indisponíveis"
+                  description="Não foi possível consultar suas fichas agora."
+                  action="Tentar novamente"
+                  onAction={loadWorkouts}
+                />
+              </AppCard>
             ) : workouts.length === 0 ? (
               <AppCard>
                 <EmptyState
@@ -203,6 +218,15 @@ export function TrainingScreen() {
           <SectionHeading title="Catálogo de exercícios" />
           {searching ? (
             <LoadingState label="Pesquisando exercícios..." />
+          ) : catalogUnavailable ? (
+            <AppCard>
+              <EmptyState
+                title="Catálogo indisponível"
+                description="Não foi possível carregar os exercícios agora."
+                action="Tentar novamente"
+                onAction={() => loadExercises(search)}
+              />
+            </AppCard>
           ) : exercises.length === 0 ? (
             <AppCard>
               <EmptyState

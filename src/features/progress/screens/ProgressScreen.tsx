@@ -30,6 +30,9 @@ export function ProgressScreen() {
   const [objectives, setObjectives] = useState<UserObjective[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [sessionsUnavailable, setSessionsUnavailable] = useState(false);
+  const [measuresUnavailable, setMeasuresUnavailable] = useState(false);
+  const [objectivesUnavailable, setObjectivesUnavailable] = useState(false);
   const [measureModal, setMeasureModal] = useState(false);
   const [weight, setWeight] = useState("");
   const [bodyFat, setBodyFat] = useState("");
@@ -45,8 +48,11 @@ export function ProgressScreen() {
       api.get<UserObjective[]>("/users/me/objectives"),
     ]);
 
+    setSessionsUnavailable(results[0].status === "rejected");
     setSessions(results[0].status === "fulfilled" ? results[0].value.content || [] : []);
+    setMeasuresUnavailable(results[1].status === "rejected");
     setMeasures(results[1].status === "fulfilled" ? results[1].value.content || [] : []);
+    setObjectivesUnavailable(results[2].status === "rejected");
     setObjectives(results[2].status === "fulfilled" ? results[2].value : []);
 
     if (results.every((result) => result.status === "rejected")) {
@@ -146,7 +152,7 @@ export function ProgressScreen() {
                 </View>
                 <View style={styles.weekBadge}><Text style={styles.weekGlyph}>✦</Text></View>
               </View>
-              <View style={styles.barChart}>
+              {sessionsUnavailable ? <Text style={styles.emptyCaption}>Não foi possível consultar as sessões deste período.</Text> : <View style={styles.barChart}>
                 {lastSevenDays.map((day, index) => (
                   <View key={index} style={styles.barColumn}>
                     <Text style={styles.barValue}>{day.count || ""}</Text>
@@ -156,8 +162,8 @@ export function ProgressScreen() {
                     <Text style={styles.barLabel}>{day.label}</Text>
                   </View>
                 ))}
-              </View>
-              {sessions.length === 0 ? (
+              </View>}
+              {!sessionsUnavailable && sessions.length === 0 ? (
                 <Text style={styles.emptyCaption}>Quando você sincronizar seus primeiros treinos, eles aparecerão aqui.</Text>
               ) : null}
             </AppCard>
@@ -165,7 +171,9 @@ export function ProgressScreen() {
 
           <View>
             <SectionHeading title="Medidas corporais" action="Registrar +" onAction={() => setMeasureModal(true)} />
-            {measures.length ? (
+            {measuresUnavailable ? (
+              <ErrorNotice message="Não foi possível consultar suas medidas corporais." onRetry={load} />
+            ) : measures.length ? (
               <AppCard style={styles.measureCard}>
                 <View style={styles.measureFeatured}>
                   <View>
@@ -207,7 +215,9 @@ export function ProgressScreen() {
 
           <View>
             <SectionHeading title="Objetivos" />
-            {objectives.length ? (
+            {objectivesUnavailable ? (
+              <ErrorNotice message="Não foi possível consultar seus objetivos." onRetry={load} />
+            ) : objectives.length ? (
               <View style={{ gap: 9 }}>
                 {objectives.map((objective) => (
                   <AppCard key={objective.id} style={styles.objectiveCard}>
@@ -234,7 +244,9 @@ export function ProgressScreen() {
 
           <View>
             <SectionHeading title="Treinos recentes" />
-            {sessions.length ? (
+            {sessionsUnavailable ? (
+              <ErrorNotice message="Não foi possível carregar o histórico de sessões." onRetry={load} />
+            ) : sessions.length ? (
               <View style={{ gap: 9 }}>
                 {sessions.slice(0, 6).map((session) => (
                   <AppCard key={session.id} style={styles.sessionCard}>

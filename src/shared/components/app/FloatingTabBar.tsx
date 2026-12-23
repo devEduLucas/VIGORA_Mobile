@@ -1,22 +1,22 @@
 import { useEffect, useRef, useState } from "react";
 import { Animated, LayoutChangeEvent, Pressable, StyleSheet, Text, View } from "react-native";
 import type { ComponentProps } from "react";
-import { Tabs } from "expo-router";
+import { router, Tabs } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colors } from "../../theme/colors";
 
 type TabsProps = ComponentProps<typeof Tabs>;
 type TabBarProps = Parameters<NonNullable<TabsProps["tabBar"]>>[0];
 
-const TAB_META: Record<string, { label: string; glyph: string }> = {
-  index: { label: "Início", glyph: "⌂" },
-  training: { label: "Treinos", glyph: "✣" },
-  nutrition: { label: "Nutrição", glyph: "◉" },
-  progress: { label: "Evolução", glyph: "↗" },
-  profile: { label: "Perfil", glyph: "○" },
+const TAB_META: Record<string, { label: string; glyph: string; href: string }> = {
+  index: { label: "Início", glyph: "⌂", href: "/(app)/(tabs)" },
+  training: { label: "Treinos", glyph: "✣", href: "/(app)/(tabs)/training" },
+  nutrition: { label: "Nutrição", glyph: "◉", href: "/(app)/(tabs)/nutrition" },
+  progress: { label: "Evolução", glyph: "↗", href: "/(app)/(tabs)/progress" },
+  profile: { label: "Perfil", glyph: "○", href: "/(app)/(tabs)/profile" },
 };
 
-export function FloatingTabBar({ state, descriptors, navigation }: TabBarProps) {
+export function FloatingTabBar({ state, descriptors }: TabBarProps) {
   const insets = useSafeAreaInsets();
   const [barWidth, setBarWidth] = useState(0);
   const animatedIndex = useRef(new Animated.Value(state.index)).current;
@@ -57,7 +57,7 @@ export function FloatingTabBar({ state, descriptors, navigation }: TabBarProps) 
 
         {state.routes.map((route, index) => {
           const focused = state.index === index;
-          const meta = TAB_META[route.name] || { label: route.name, glyph: "·" };
+          const meta = TAB_META[route.name] || { label: route.name, glyph: "·", href: "/(app)/(tabs)" };
           const options = descriptors[route.key]?.options;
           const accessibilityLabel = options?.tabBarAccessibilityLabel || meta.label;
 
@@ -68,14 +68,8 @@ export function FloatingTabBar({ state, descriptors, navigation }: TabBarProps) 
               accessibilityState={focused ? { selected: true } : {}}
               accessibilityLabel={accessibilityLabel}
               onPress={() => {
-                const event = navigation.emit({
-                  type: "tabPress",
-                  target: route.key,
-                  canPreventDefault: true,
-                });
-                if (!focused && !event.defaultPrevented) navigation.navigate(route.name);
+                if (!focused) router.navigate(meta.href);
               }}
-              onLongPress={() => navigation.emit({ type: "tabLongPress", target: route.key })}
               style={styles.tab}
             >
               <Animated.Text style={[styles.glyph, focused && styles.glyphFocused]}>{meta.glyph}</Animated.Text>

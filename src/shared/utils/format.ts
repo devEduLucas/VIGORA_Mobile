@@ -4,7 +4,10 @@ export function firstName(fullName?: string | null): string {
 
 export function formatDate(dateValue?: string | null): string {
   if (!dateValue) return "—";
-  const date = new Date(dateValue);
+  const parts = dateValue.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  const date = parts
+    ? new Date(Number(parts[1]), Number(parts[2]) - 1, Number(parts[3]))
+    : new Date(dateValue);
   if (Number.isNaN(date.getTime())) return "—";
   return date.toLocaleDateString("pt-BR", { day: "2-digit", month: "short" });
 }

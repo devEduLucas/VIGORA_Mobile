@@ -66,6 +66,11 @@ export function ProfileScreen() {
   const [consents, setConsents] = useState<Consent[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [profileUnavailable, setProfileUnavailable] = useState(false);
+  const [objectivesUnavailable, setObjectivesUnavailable] = useState(false);
+  const [measuresUnavailable, setMeasuresUnavailable] = useState(false);
+  const [restrictionsUnavailable, setRestrictionsUnavailable] = useState(false);
+  const [consentsUnavailable, setConsentsUnavailable] = useState(false);
   const [editVisible, setEditVisible] = useState(false);
   const [saving, setSaving] = useState(false);
   const [birthDate, setBirthDate] = useState("");
@@ -86,6 +91,12 @@ export function ProfileScreen() {
       api.get<Restriction[]>("/users/me/restrictions"),
       api.get<Consent[]>("/users/me/consents"),
     ]);
+
+    setProfileUnavailable(results[0].status === "rejected");
+    setObjectivesUnavailable(results[1].status === "rejected");
+    setMeasuresUnavailable(results[2].status === "rejected");
+    setRestrictionsUnavailable(results[3].status === "rejected");
+    setConsentsUnavailable(results[4].status === "rejected");
 
     if (results[0].status === "fulfilled") {
       setProfile(results[0].value);
@@ -189,9 +200,9 @@ export function ProfileScreen() {
           <View>
             <SectionHeading title="Informações pessoais" action="Editar" onAction={() => setEditVisible(true)} />
             <AppCard style={styles.infoCard}>
-              <InfoRow label="Data de nascimento" value={profile?.dateOfBirth ? formatDate(profile.dateOfBirth) : "Não informada"} />
-              <InfoRow label="Altura" value={profile?.heightCm ? profile.heightCm + " cm" : "Não informada"} />
-              <InfoRow label="Nível de atividade" value={formatActivityLevel(profile?.activityLevel)} last />
+              <InfoRow label="Data de nascimento" value={profileUnavailable ? "Indisponível" : profile?.dateOfBirth ? formatDate(profile.dateOfBirth) : "Não informada"} />
+              <InfoRow label="Altura" value={profileUnavailable ? "Indisponível" : profile?.heightCm ? profile.heightCm + " cm" : "Não informada"} />
+              <InfoRow label="Nível de atividade" value={profileUnavailable ? "Indisponível" : formatActivityLevel(profile?.activityLevel)} last />
             </AppCard>
           </View>
 
@@ -199,15 +210,15 @@ export function ProfileScreen() {
             <SectionHeading title="Seu acompanhamento" />
             <View style={styles.summaryGrid}>
               <AppCard style={styles.summaryTile}>
-                <Text style={styles.summaryValue}>{objectives.length}</Text>
+                <Text style={styles.summaryValue}>{objectivesUnavailable ? "—" : objectives.length}</Text>
                 <Text style={styles.summaryLabel}>OBJETIVOS</Text>
               </AppCard>
               <AppCard style={styles.summaryTile}>
-                <Text style={styles.summaryValue}>{measures.length}</Text>
+                <Text style={styles.summaryValue}>{measuresUnavailable ? "—" : measures.length}</Text>
                 <Text style={styles.summaryLabel}>MEDIDAS RECENTES</Text>
               </AppCard>
               <AppCard style={styles.summaryTile}>
-                <Text style={styles.summaryValue}>{restrictions.length}</Text>
+                <Text style={styles.summaryValue}>{restrictionsUnavailable ? "—" : restrictions.length}</Text>
                 <Text style={styles.summaryLabel}>RESTRIÇÕES</Text>
               </AppCard>
             </View>
@@ -220,10 +231,12 @@ export function ProfileScreen() {
                 <View style={styles.privacyIcon}><Text style={styles.privacyGlyph}>⌑</Text></View>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.privacyTitle}>Consentimentos registrados</Text>
-                  <Text style={styles.privacyDescription}>{consents.length} registros associados à sua conta</Text>
+                  <Text style={styles.privacyDescription}>{consentsUnavailable ? "Não foi possível carregar os registros" : consents.length + " registros associados à sua conta"}</Text>
                 </View>
               </View>
-              {consents.slice(0, 3).map((consent) => (
+              {consentsUnavailable ? (
+                <Text style={styles.privacyFootnote}>Registros de consentimento temporariamente indisponíveis.</Text>
+              ) : consents.slice(0, 3).map((consent) => (
                 <View key={consent.id} style={styles.consentRow}>
                   <Text style={styles.consentName}>{consent.type}</Text>
                   <Text style={styles.consentStatus}>{consent.accepted && !consent.revokedAt ? "ATIVO" : "REVOGADO"}</Text>
