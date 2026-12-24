@@ -10,7 +10,7 @@ A primeira entrega estabelece a base do aplicativo e os fluxos de autenticação
 - Cadastro com nome completo, e-mail, senha e confirmação local.
 - Validação de senha com mínimo de 12 caracteres, alinhada ao contrato do back-end.
 - Persistência segura de access token e refresh token.
-- Renovação de sessão ao abrir o aplicativo.
+- Verificação local de sessão na abertura; o access token é renovado pelo endpoint de refresh quando uma chamada autenticada precisa.
 - Encerramento de sessão pelo endpoint de logout.
 - Botão de autenticação Google nas telas de login e cadastro, identificado como "Em breve"; o back-end ainda não possui endpoint OAuth.
 - Checkbox obrigatório de aceite dos Termos de Uso e ciência da Política de Privacidade no cadastro.
@@ -216,6 +216,40 @@ Instale as dependências (incluindo suporte web já declarado no `package.json`)
 ### Intro animada
 
 As cenas são compostas com Views e animações do React Native. Não há dependência de Three.js, React Three Fiber ou Expo GL para a abertura. O CI exporta os bundles Android e web para detectar problemas de compatibilidade.
+
+## Estado da integração com o backend
+
+As rotas consumidas pelo aplicativo foram comparadas com os controllers e DTOs do repositório `VIGORA_Backend` (módulos `identity`, `training` e `nutrition`). Os caminhos, métodos HTTP e nomes dos campos enviados/recebidos atualmente utilizados pelo mobile correspondem ao contrato documentado e implementado no backend.
+
+### Fluxos ligados ao aplicativo
+
+| Área | Endpoints utilizados | Estado |
+|---|---|---|
+| Autenticação | `POST /auth/register`, `POST /auth/login`, `POST /auth/refresh`, `POST /auth/logout` | Integrado |
+| Aceite legal | `POST /users/me/consents`, `GET /users/me/consents` | Integrado; versão `DRAFT-0.1` ainda provisória |
+| Perfil | `GET/PUT /users/me/profile`, `GET /users/me/measures`, `POST /users/me/measures`, `GET /users/me/objectives`, `GET /users/me/restrictions` | Integrado para as operações usadas nas telas |
+| Treinamento | `GET/POST /workouts`, `GET /workouts/{id}`, `POST /workouts/{id}/days`, `POST /workout-days/{id}/exercises`, `GET /exercises`, `GET /exercises/{id}`, `GET /training-sessions` | Integrado para consulta e montagem de fichas |
+| Nutrição | `GET /nutrition/summary/daily`, `GET /nutrition/meals`, `POST /nutrition/meals`, `GET /nutrition/foods`, `POST /nutrition/goals` | Integrado para as operações usadas nas telas |
+
+### Recursos do backend ainda sem fluxo completo no mobile
+
+- Recuperação de senha: o backend disponibiliza `POST /auth/password/forgot` e `POST /auth/password/reset`, mas ainda não há telas de solicitação e redefinição no app. A ativação também depende de SMTP e `PASSWORD_RESET_URL` configurados no backend.
+- Execução e sincronização de treino: `POST /training-sessions/sync`, `POST /training-sessions/{id}/complete` e `POST /training-sessions/{id}/cancel` ainda não estão ligados a uma experiência de execução de treino no mobile.
+- Exportação e exclusão da conta: `GET /users/me/export` e `DELETE /users/me` existem no backend, mas ainda não têm ações correspondentes no aplicativo.
+- Operações complementares de edição/exclusão de fichas, refeições, alimentos, metas, objetivos e restrições ainda não estão todas expostas pela interface.
+- Login Google permanece indisponível: o backend ainda não implementa OAuth Google.
+
+### URL da API e conectividade
+
+O app utiliza `EXPO_PUBLIC_API_URL` como URL base e acrescenta os caminhos a partir de `/api/v1`. Configure a variável com o prefixo completo, por exemplo `https://SEU-HOST-DO-BACKEND/api/v1` quando usar um backend publicado.
+
+- Android Emulator: `http://10.0.2.2:8080/api/v1`.
+- Android físico com backend local: `http://IP-DO-COMPUTADOR-NA-REDE:8080/api/v1` (o endereço `10.0.2.2` não representa o computador em um aparelho físico).
+- Backend publicado: URL HTTPS pública do serviço, terminando em `/api/v1`.
+
+Para testar no navegador, configure `CORS_ALLOWED_ORIGINS` no backend com a origem exata do Expo Web. O CORS não é aplicado da mesma forma às chamadas nativas do Android/iOS. Reinicie o Metro após alterar `.env` para que `EXPO_PUBLIC_API_URL` seja carregada novamente.
+
+**Importante:** TypeScript e exportação de bundles verificam a compatibilidade do cliente, mas não substituem uma chamada real contra um backend acessível. O teste ponta a ponta de login/cadastro ainda precisa ser feito com a URL e o ambiente corretos.
 
 ## Referências
 
