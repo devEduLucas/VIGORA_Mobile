@@ -8,7 +8,7 @@ A primeira entrega estabelece a base do aplicativo e os fluxos de autenticação
 
 - Login com e-mail e senha.
 - Cadastro com nome completo, e-mail, senha e confirmação local.
-- Validação de senha com mínimo de 12 caracteres, alinhada ao contrato do back-end.
+- Validação de senha com mínimo de 8 caracteres, alinhada ao contrato do back-end.
 - Persistência segura de access token e refresh token.
 - Verificação local de sessão na abertura; o access token é renovado pelo endpoint de refresh quando uma chamada autenticada precisa.
 - Encerramento de sessão pelo endpoint de logout.
@@ -121,6 +121,22 @@ Para abrir no iOS Simulator:
 
 O iOS Simulator exige macOS com Xcode. Também é possível gerar builds iOS remotamente com EAS Build.
 
+### Preview web com Docker
+
+O Docker disponibiliza um preview web do aplicativo Expo, servido pelo Nginx. Ele não substitui o emulador Android nem gera um APK/AAB; os builds nativos continuam usando Expo/EAS.
+
+1. Copie docker.env.example para docker.env e ajuste EXPO_PUBLIC_API_URL se necessário.
+2. Para abrir o preview no próprio computador, mantenha http://localhost:8080/api/v1. No backend, inclua http://localhost:8081 em CORS_ALLOWED_ORIGINS.
+3. Execute:
+
+    docker compose --env-file docker.env up --build -d
+
+4. Abra http://localhost:8081. Para parar:
+
+    docker compose --env-file docker.env down
+
+EXPO_PUBLIC_API_URL é incorporada ao bundle durante o build. Sempre reconstrua o container depois de alterar essa URL. Para acessar o preview a partir de outro dispositivo na rede, use o IPv4 do computador na URL da API e permita a origem do preview no CORS do backend.
+
 ### Verificações
 
     npx expo install --check
@@ -143,7 +159,7 @@ Cadastro envia:
     {
       "nomeCompleto": "Nome da pessoa",
       "email": "pessoa@example.com",
-      "senha": "senha-com-pelo-menos-12"
+      "senha": "senha-com-pelo-menos-8"
     }
 
 Login envia:
@@ -161,7 +177,7 @@ O serviço interpreta erros RFC 9457 do Spring, priorizando o campo detail e exi
 
 1. O aplicativo é Android-first, mas a estrutura Expo permanece compatível com iOS.
 2. Login e cadastro são as primeiras telas funcionais.
-3. A senha é validada localmente com no mínimo 12 caracteres, de acordo com RegisterRequest do back-end.
+3. A senha é validada localmente com no mínimo 8 caracteres, de acordo com RegisterRequest do back-end.
 4. A confirmação da senha é uma validação exclusivamente mobile; ela não é enviada ao servidor.
 5. Após autenticação, /home redireciona para o grupo protegido /(app)/(tabs), que contém Início, Treinos, Nutrição, Evolução e Perfil.
 6. Os dados do dashboard e das seções são consultados somente nos endpoints autenticados disponíveis; falhas em um módulo não devem ser apresentadas como dados zerados reais.

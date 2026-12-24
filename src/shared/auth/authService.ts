@@ -26,12 +26,19 @@ export interface SignUpResult {
 export class AuthApiError extends Error {
   readonly status: number;
   readonly code?: string;
+  readonly fieldErrors?: Record<string, string>;
 
-  constructor(message: string, status: number, code?: string) {
+  constructor(
+    message: string,
+    status: number,
+    code?: string,
+    fieldErrors?: Record<string, string>
+  ) {
     super(message);
     this.name = "AuthApiError";
     this.status = status;
     this.code = code;
+    this.fieldErrors = fieldErrors;
   }
 }
 
@@ -107,11 +114,20 @@ async function postJson<T>(path: string, body: unknown): Promise<T> {
     }
 
     if (!response.ok) {
+      const fieldErrors =
+        payload?.errors && typeof payload.errors === "object" && !Array.isArray(payload.errors)
+          ? Object.entries(payload.errors).reduce<Record<string, string>>((result, [field, message]) => {
+              if (typeof message === "string") result[field] = message;
+              return result;
+            }, {})
+          : undefined;
+
       throw new AuthApiError(
         payload?.detail || payload?.message || payload?.title ||
           "Não foi possível concluir a operação. Tente novamente.",
         response.status,
-        payload?.code
+        payload?.code,
+        fieldErrors
       );
     }
 

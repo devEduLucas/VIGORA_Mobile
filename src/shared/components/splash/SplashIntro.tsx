@@ -26,32 +26,24 @@ const NATIVE_SPLASH_FALLBACK_MS = 1500;
 const PROGRESS_WIDTH = 218;
 
 const SCENES: Record<IntroScene, {
-  index: string;
-  label: string;
   eyebrow: string;
   title: string;
   accent: string;
   description: string;
 }> = {
   training: {
-    index: "01",
-    label: "TREINO",
     eyebrow: "MAIS FORÇA A CADA DIA",
     title: "Supere seus",
     accent: "limites.",
     description: "Treine com intenção. Evolua a cada repetição.",
   },
   nutrition: {
-    index: "02",
-    label: "NUTRIÇÃO",
     eyebrow: "EQUILÍBRIO QUE NUTRE",
     title: "Cuide do que",
     accent: "te move.",
     description: "Alimente sua rotina com escolhas conscientes.",
   },
   progress: {
-    index: "03",
-    label: "EVOLUÇÃO",
     eyebrow: "SEU CAMINHO, SEU RITMO",
     title: "Sua evolução",
     accent: "em foco.",
@@ -354,8 +346,9 @@ export function SplashIntro({ ready, onFinish, onExitStart }: SplashIntroProps) 
     outputRange: [0.92, 1.08],
   });
   const activeCopy = SCENES[scene];
-  const artworkTop = Math.max(insets.top, 22) + 94;
-  const artworkHeight = Math.min(height * 0.43, 350);
+  const artworkTop = Math.max(Math.max(insets.top, 22) + 76, height * 0.22);
+  const artworkHeight = Math.min(height * 0.35, 280);
+  const artworkScale = Math.min(1, (width - 48) / 320, artworkHeight / 290);
 
   return (
     <Animated.View
@@ -404,18 +397,6 @@ export function SplashIntro({ ready, onFinish, onExitStart }: SplashIntroProps) 
         <VigoraLogo />
       </Animated.View>
 
-      <View
-        style={[
-          styles.stageBadge,
-          { top: artworkTop - 12 },
-        ]}
-      >
-        <View style={styles.stageLiveDot} />
-        <Text style={styles.stageNumber}>{activeCopy.index}</Text>
-        <View style={styles.stageDivider} />
-        <Text style={styles.stageLabel}>{activeCopy.label}</Text>
-      </View>
-
       <Animated.View
         style={[
           styles.artworkFrame,
@@ -427,7 +408,7 @@ export function SplashIntro({ ready, onFinish, onExitStart }: SplashIntroProps) 
           },
         ]}
       >
-        <VigoraIntroArtwork scene={scene} />
+        <VigoraIntroArtwork scene={scene} scale={artworkScale} />
       </Animated.View>
 
       <Animated.View

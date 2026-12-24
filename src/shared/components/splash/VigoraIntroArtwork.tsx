@@ -5,11 +5,12 @@ export type IntroScene = "training" | "nutrition" | "progress";
 
 interface VigoraIntroArtworkProps {
   scene: IntroScene;
+  scale?: number;
 }
 
-export function VigoraIntroArtwork({ scene }: VigoraIntroArtworkProps) {
+export function VigoraIntroArtwork({ scene, scale = 1 }: VigoraIntroArtworkProps) {
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { transform: [{ scale }] }]}>
       <View pointerEvents="none" style={styles.orbitOuter} />
       <View pointerEvents="none" style={styles.orbitInner} />
       {scene === "training" ? <TrainingArtwork /> : null}
@@ -40,17 +41,9 @@ function TrainingArtwork() {
         </View>
         <View style={styles.dumbbellGrip} />
       </View>
-      <View style={styles.weightTag}>
-        <View style={styles.tagDot} />
-        <Text style={styles.weightTagText}>12 KG</Text>
-      </View>
       <View style={[styles.spark, styles.sparkOne]} />
       <View style={[styles.spark, styles.sparkTwo]} />
       <View style={[styles.spark, styles.sparkThree]} />
-      <View style={styles.trainingCaption}>
-        <Text style={styles.artworkOverline}>TREINO</Text>
-        <Text style={styles.artworkCaption}>FORÇA EM MOVIMENTO</Text>
-      </View>
     </View>
   );
 }
@@ -71,17 +64,6 @@ function NutritionArtwork() {
           </View>
         </View>
       </View>
-      <View style={styles.nutritionBadge}>
-        <View style={styles.nutritionBadgeMark}>
-          <View style={styles.leafStem} />
-          <View style={styles.leafLeft} />
-          <View style={styles.leafRight} />
-        </View>
-        <View>
-          <Text style={styles.nutritionBadgeTitle}>EQUILÍBRIO</Text>
-          <Text style={styles.nutritionBadgeText}>UM PRATO DE CADA VEZ</Text>
-        </View>
-      </View>
       <View style={[styles.spark, styles.nutritionSparkOne]} />
       <View style={[styles.spark, styles.nutritionSparkTwo]} />
     </View>
@@ -92,17 +74,6 @@ function ProgressArtwork() {
   return (
     <View style={styles.progressCanvas}>
       <View style={styles.progressCard}>
-        <View style={styles.progressCardHeader}>
-          <View>
-            <Text style={styles.progressEyebrow}>SEU DESEMPENHO</Text>
-            <Text style={styles.progressHeading}>Evolução semanal</Text>
-          </View>
-          <View style={styles.progressIndicator}>
-            <View style={styles.progressIndicatorDot} />
-            <Text style={styles.progressIndicatorText}>ATIVO</Text>
-          </View>
-        </View>
-
         <View style={styles.progressValueRow}>
           <Text style={styles.progressValue}>82<Text style={styles.progressPercent}>%</Text></Text>
           <View style={styles.progressChange}>
@@ -132,15 +103,6 @@ function ProgressArtwork() {
           {["S", "T", "Q", "Q", "S", "S", "D"].map((day, index) => (
             <Text key={index} style={styles.chartLabel}>{day}</Text>
           ))}
-        </View>
-      </View>
-      <View style={styles.progressFloatingCard}>
-        <View style={styles.progressFloatingMark}>
-          <Text style={styles.progressFloatingIcon}>↗</Text>
-        </View>
-        <View>
-          <Text style={styles.progressFloatingValue}>+12%</Text>
-          <Text style={styles.progressFloatingCaption}>CONSISTÊNCIA</Text>
         </View>
       </View>
     </View>

@@ -9,6 +9,9 @@ import { LegalAcceptance } from "../../../shared/components/auth/LegalAcceptance
 import { PrimaryButton } from "../../../shared/components/PrimaryButton";
 import { colors } from "../../../shared/theme/colors";
 
+type RegisterField = "nomeCompleto" | "email" | "senha" | "confirmacao";
+type RegisterFieldErrors = Partial<Record<RegisterField, string>>;
+
 function isValidEmail(value: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
 }
@@ -20,24 +23,35 @@ export function RegisterScreen() {
   const [confirmacao, setConfirmacao] = useState("");
   const [legalAccepted, setLegalAccepted] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<RegisterFieldErrors>({});
+  const [formError, setFormError] = useState("");
   const [legalError, setLegalError] = useState("");
 
+  function clearFieldError(field: RegisterField) {
+    setFieldErrors((current) => ({ ...current, [field]: undefined }));
+    setFormError("");
+  }
+
   async function handleSignUp() {
+    const nextErrors: RegisterFieldErrors = {};
     if (nomeCompleto.trim().length < 2) {
-      setError("Informe seu nome completo.");
-      return;
+      nextErrors.nomeCompleto = "Informe seu nome completo.";
     }
     if (!isValidEmail(email)) {
-      setError("Digite um endereço de e-mail válido.");
-      return;
+      nextErrors.email = "Digite um endereço de e-mail válido.";
     }
-    if (senha.length < 12) {
-      setError("Sua senha precisa ter pelo menos 12 caracteres.");
-      return;
+    if (senha.length < 8) {
+      nextErrors.senha = "Sua senha precisa ter pelo menos 8 caracteres.";
     }
-    if (senha !== confirmacao) {
-      setError("As senhas não coincidem.");
+    if (!confirmacao) {
+      nextErrors.confirmacao = "Confirme sua senha.";
+    } else if (senha !== confirmacao) {
+      nextErrors.confirmacao = "As senhas não coincidem.";
+    }
+
+    if (Object.keys(nextErrors).length > 0) {
+      setFieldErrors(nextErrors);
+      setFormError("");
       return;
     }
     if (!legalAccepted) {
@@ -45,7 +59,8 @@ export function RegisterScreen() {
       return;
     }
 
-    setError("");
+    setFieldErrors({});
+    setFormError("");
     setLegalError("");
     setLoading(true);
 
@@ -62,11 +77,26 @@ export function RegisterScreen() {
         );
       }
     } catch (reason) {
-      setError(
-        reason instanceof AuthApiError
-          ? reason.message
-          : "Não foi possível criar sua conta. Tente novamente."
-      );
+      const next: RegisterFieldErrors = {};
+      if (reason instanceof AuthApiError) {
+        const errors = reason.fieldErrors;
+        if (errors?.nomeCompleto) next.nomeCompleto = errors.nomeCompleto;
+        if (errors?.email) next.email = errors.email;
+        if (errors?.senha) next.senha = errors.senha;
+        if (reason.code === "EMAIL_ALREADY_REGISTERED" && !next.email) {
+          next.email = reason.message;
+        }
+      }
+
+      if (Object.keys(next).length > 0) {
+        setFieldErrors(next);
+      } else {
+        setFormError(
+          reason instanceof AuthApiError
+            ? reason.message
+            : "Não foi possível criar sua conta. Tente novamente."
+        );
+      }
     } finally {
       setLoading(false);
     }
@@ -90,19 +120,14 @@ export function RegisterScreen() {
         </View>
       }
     >
-      {error ? (
-        <View accessibilityRole="alert" style={styles.errorBox}>
-          <Text style={styles.errorText}>{error}</Text>
-        </View>
-      ) : null}
-
       <AuthField
         label="Nome completo"
         icon="user"
         value={nomeCompleto}
+        error={fieldErrors.nomeCompleto}
         onChangeText={(value) => {
           setNomeCompleto(value);
-          if (error) setError("");
+          clearFieldError("nomeCompleto");
         }}
         placeholder="Como podemos te chamar?"
         autoCapitalize="words"
@@ -115,9 +140,10 @@ export function RegisterScreen() {
         label="E-mail"
         icon="mail"
         value={email}
+        error={fieldErrors.email}
         onChangeText={(value) => {
           setEmail(value);
-          if (error) setError("");
+          clearFieldError("email");
         }}
         placeholder="seu@email.com"
         keyboardType="email-address"
@@ -132,34 +158,34 @@ export function RegisterScreen() {
         icon="lock"
         password
         value={senha}
+        error={fieldErrors.senha}
         onChangeText={(value) => {
           setSenha(value);
-          if (error) setError("");
+          clearFieldError("senha");
+          if (fieldErrors.confirmacao) clearFieldError("confirmacao");
         }}
-        placeholder="Mínimo de 12 caracteres"
+        placeholder="Mínimo de 8 caracteres"
         autoCapitalize="none"
         autoComplete="new-password"
         textContentType="newPassword"
         returnKeyType="next"
       />
 
-      <View style={styles.passwordHint}>
-        <View style={[styles.passwordDot, senha.length >= 12 && styles.passwordDotActive]} />
-        <Text style={styles.passwordHintText}>
-          {senha.length >= 12
-            ? "Senha com tamanho mínimo atingido"
-            : "Use pelo menos 12 caracteres"}
-        </Text>
-      </View>
+      <Text style={styles.passwordHint}>
+        {senha.length >= 8
+          ? "Tamanho mínimo atingido"
+          : "Use pelo menos 8 caracteres"}
+      </Text>
 
       <AuthField
         label="Confirmar senha"
         icon="lock"
         password
         value={confirmacao}
+        error={fieldErrors.confirmacao}
         onChangeText={(value) => {
           setConfirmacao(value);
-          if (error) setError("");
+          clearFieldError("confirmacao");
         }}
         placeholder="Digite sua senha novamente"
         autoCapitalize="none"
@@ -178,17 +204,13 @@ export function RegisterScreen() {
         error={legalError}
       />
 
+      {formError ? <Text accessibilityRole="alert" style={styles.formError}>{formError}</Text> : null}
+
       <PrimaryButton
         title="Criar minha conta"
         onPress={handleSignUp}
         loading={loading}
-        disabled={
-          !nomeCompleto.trim() ||
-          !email.trim() ||
-          senha.length < 12 ||
-          !confirmacao ||
-          !legalAccepted
-        }
+        disabled={loading}
         style={styles.submit}
       />
 
@@ -208,25 +230,18 @@ const styles = StyleSheet.create({
   },
   footerText: { color: colors.textMuted, fontSize: 13 },
   footerLink: { color: colors.primary, fontSize: 13, fontWeight: "900" },
-  errorBox: {
-    backgroundColor: colors.dangerBackground,
-    borderColor: "rgba(255,119,119,0.24)",
-    borderWidth: 1,
-    borderRadius: 13,
-    paddingHorizontal: 13,
-    paddingVertical: 11,
-    marginBottom: 16,
-  },
-  errorText: { color: colors.danger, fontSize: 12, lineHeight: 18 },
   passwordHint: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 7,
+    color: colors.textSubtle,
+    fontSize: 10,
     marginTop: -8,
     marginBottom: 16,
     marginLeft: 3,
   },
-  passwordDot: { width: 6, height: 6, borderRadius: 6, backgroundColor: colors.textSubtle },
-  passwordDotActive: { backgroundColor: colors.primary },
-  passwordHintText: { color: colors.textSubtle, fontSize: 10 },
+  formError: {
+    color: colors.danger,
+    fontSize: 12,
+    lineHeight: 18,
+    marginTop: -5,
+    marginBottom: 10,
+  },
 });
