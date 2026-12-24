@@ -346,8 +346,8 @@ export function SplashIntro({ ready, onFinish, onExitStart }: SplashIntroProps) 
     outputRange: [0.92, 1.08],
   });
   const activeCopy = SCENES[scene];
-  const artworkTop = Math.max(Math.max(insets.top, 22) + 76, height * 0.22);
-  const artworkHeight = Math.min(height * 0.35, 280);
+  const artworkTop = Math.max(Math.max(insets.top, 22) + 76, height * 0.2);
+  const artworkHeight = Math.min(height * 0.33, 270);
   const artworkScale = Math.min(1, (width - 48) / 320, artworkHeight / 290);
 
   return (
@@ -504,39 +504,6 @@ const styles = StyleSheet.create({
     alignSelf: "center",
     zIndex: 5,
     alignItems: "center",
-  },
-  stageBadge: {
-    position: "absolute",
-    alignSelf: "center",
-    zIndex: 6,
-    height: 29,
-    borderRadius: 16,
-    paddingHorizontal: 12,
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: "rgba(17,31,21,0.9)",
-    borderWidth: 1,
-    borderColor: "rgba(168,242,61,0.22)",
-    gap: 8,
-  },
-  stageLiveDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: colors.primary,
-  },
-  stageNumber: {
-    color: "rgba(244,247,242,0.52)",
-    fontSize: 8,
-    fontWeight: "900",
-    letterSpacing: 1.2,
-  },
-  stageDivider: { width: 1, height: 11, backgroundColor: "rgba(244,247,242,0.2)" },
-  stageLabel: {
-    color: colors.primary,
-    fontSize: 8,
-    fontWeight: "900",
-    letterSpacing: 1.25,
   },
   artworkFrame: {
     position: "absolute",
