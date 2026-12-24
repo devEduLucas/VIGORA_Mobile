@@ -9,7 +9,7 @@ import {
 } from "react-native";
 import { router } from "expo-router";
 import { api, ApiError, toQuery } from "../../../shared/api/apiClient";
-import { ApiPage, ExerciseSummary, WorkoutSummary } from "../../../shared/api/models";
+import { ApiPage, ExerciseSummary, WorkoutDetail, WorkoutSummary } from "../../../shared/api/models";
 import {
   ActionButton,
   AppCard,
@@ -92,7 +92,7 @@ export function TrainingScreen() {
     setSaving(true);
     setError("");
     try {
-      const created = await api.post<WorkoutSummary>("/workouts", {
+      const created = await api.post<WorkoutDetail>("/workouts", {
         name,
         description: description.trim() || null,
       });
