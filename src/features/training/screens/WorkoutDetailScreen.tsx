@@ -205,6 +205,12 @@ export function WorkoutDetailScreen() {
                     ) : (
                       <EmptyState title="Dia sem exercícios" description="Adicione exercícios para completar esta divisão." />
                     )}
+                    {day.exercises?.length ? (
+                      <ActionButton
+                        title="Iniciar treino"
+                        onPress={() => router.push({ pathname: "/(app)/session/[id]", params: { id: workout.id, dayId: day.id } })}
+                      />
+                    ) : null}
                     <ActionButton
                       title="Adicionar exercício"
                       variant="secondary"
@@ -224,7 +230,7 @@ export function WorkoutDetailScreen() {
                 />
               </AppCard>
             )}
-            <InfoPill text="Execução e sincronização offline serão a próxima etapa" />
+            <InfoPill text="A sincronização dos treinos será a próxima etapa" />
           </>
         ) : null}
       </ScreenEntrance>
