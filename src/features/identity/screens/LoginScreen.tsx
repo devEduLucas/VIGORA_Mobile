@@ -8,30 +8,55 @@ import { GoogleAuthButton } from "../../../shared/components/auth/GoogleAuthButt
 import { PrimaryButton } from "../../../shared/components/PrimaryButton";
 import { colors } from "../../../shared/theme/colors";
 
+function isValidEmail(value: string): boolean {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
+}
+
 export function LoginScreen() {
   const [email, setEmail] = useState("");
   const [senha, setSenha] = useState("");
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<{ email?: string; senha?: string }>({});
+  const [formError, setFormError] = useState("");
 
   async function handleSignIn() {
-    if (!email.trim() || !senha) {
-      setError("Informe seu e-mail e sua senha para continuar.");
+    const nextErrors: { email?: string; senha?: string } = {};
+    if (!email.trim()) nextErrors.email = "Informe seu e-mail.";
+    else if (!isValidEmail(email)) nextErrors.email = "Digite um endereço de e-mail válido.";
+    if (!senha) nextErrors.senha = "Informe sua senha.";
+
+    if (Object.keys(nextErrors).length > 0) {
+      setFieldErrors(nextErrors);
+      setFormError("");
       return;
     }
 
-    setError("");
+    setFieldErrors({});
+    setFormError("");
     setLoading(true);
 
     try {
       await signIn(email, senha);
       router.replace("/home");
     } catch (reason) {
-      setError(
-        reason instanceof AuthApiError
-          ? reason.message
-          : "Não foi possível entrar. Tente novamente."
-      );
+      const next: { email?: string; senha?: string } = {};
+      if (reason instanceof AuthApiError) {
+        if (reason.fieldErrors?.email) next.email = reason.fieldErrors.email;
+        if (reason.fieldErrors?.senha) next.senha = reason.fieldErrors.senha;
+        if (reason.code === "INVALID_CREDENTIALS" && !next.email && !next.senha) {
+          next.senha = reason.message;
+        }
+      }
+
+      if (Object.keys(next).length > 0) {
+        setFieldErrors(next);
+      } else {
+        setFormError(
+          reason instanceof AuthApiError
+            ? reason.message
+            : "Não foi possível entrar. Tente novamente."
+        );
+      }
     } finally {
       setLoading(false);
     }
@@ -54,19 +79,15 @@ export function LoginScreen() {
         </View>
       }
     >
-      {error ? (
-        <View accessibilityRole="alert" style={styles.errorBox}>
-          <Text style={styles.errorText}>{error}</Text>
-        </View>
-      ) : null}
-
       <AuthField
         label="E-mail"
         icon="mail"
         value={email}
+        error={fieldErrors.email}
         onChangeText={(value) => {
           setEmail(value);
-          if (error) setError("");
+          setFieldErrors((current) => ({ ...current, email: undefined }));
+          setFormError("");
         }}
         placeholder="seu@email.com"
         keyboardType="email-address"
@@ -81,9 +102,11 @@ export function LoginScreen() {
         icon="lock"
         password
         value={senha}
+        error={fieldErrors.senha}
         onChangeText={(value) => {
           setSenha(value);
-          if (error) setError("");
+          setFieldErrors((current) => ({ ...current, senha: undefined }));
+          setFormError("");
         }}
         placeholder="Digite sua senha"
         autoCapitalize="none"
@@ -93,11 +116,13 @@ export function LoginScreen() {
         onSubmitEditing={handleSignIn}
       />
 
+      {formError ? <Text accessibilityRole="alert" style={styles.formError}>{formError}</Text> : null}
+
       <PrimaryButton
         title="Entrar no VIGORA"
         onPress={handleSignIn}
         loading={loading}
-        disabled={!email.trim() || !senha}
+        disabled={loading}
         style={styles.submit}
       />
 
@@ -108,6 +133,13 @@ export function LoginScreen() {
 
 const styles = StyleSheet.create({
   submit: { marginTop: 8 },
+  formError: {
+    color: colors.danger,
+    fontSize: 12,
+    lineHeight: 18,
+    marginTop: -5,
+    marginBottom: 10,
+  },
   footerRow: {
     flexDirection: "row",
     flexWrap: "wrap",
@@ -117,14 +149,4 @@ const styles = StyleSheet.create({
   },
   footerText: { color: colors.textMuted, fontSize: 13 },
   footerLink: { color: colors.primary, fontSize: 13, fontWeight: "900" },
-  errorBox: {
-    backgroundColor: colors.dangerBackground,
-    borderColor: "rgba(255,119,119,0.24)",
-    borderWidth: 1,
-    borderRadius: 13,
-    paddingHorizontal: 13,
-    paddingVertical: 11,
-    marginBottom: 16,
-  },
-  errorText: { color: colors.danger, fontSize: 12, lineHeight: 18 },
 });

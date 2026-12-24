@@ -5,12 +5,12 @@ import {
   KeyboardAvoidingView,
   Platform,
   ScrollView,
+  StatusBar,
   StyleSheet,
   Text,
   View,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
-import { StatusBar } from "expo-status-bar";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { VigoraLogo } from "../VigoraLogo";
 import { colors } from "../../theme/colors";
 
@@ -29,6 +29,7 @@ export function AuthScreenLayout({
   footer,
   compactHero = false,
 }: AuthScreenLayoutProps) {
+  const insets = useSafeAreaInsets();
   const opacity = useRef(new Animated.Value(0)).current;
   const translateY = useRef(new Animated.Value(14)).current;
 
@@ -52,8 +53,8 @@ export function AuthScreenLayout({
   }, [opacity, translateY]);
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={["top", "bottom"]}>
-      <StatusBar style="light" />
+    <SafeAreaView style={styles.safeArea} edges={["bottom"]}>
+      <StatusBar barStyle="light-content" />
       <KeyboardAvoidingView
         style={styles.flex}
         behavior={Platform.OS === "ios" ? "padding" : undefined}
@@ -70,7 +71,7 @@ export function AuthScreenLayout({
               { opacity, transform: [{ translateY }] },
             ]}
           >
-            <View style={[styles.hero, compactHero && styles.compactHero]}>
+            <View style={[styles.hero, compactHero && styles.compactHero, { paddingTop: Platform.OS === "ios" ? Math.max(insets.top + 14, 28) : 24 }]}>
               <Image
                 source={require("../../../../assets/images/vigora-auth-hero.webp")}
                 style={StyleSheet.absoluteFill}
@@ -81,13 +82,16 @@ export function AuthScreenLayout({
               <View pointerEvents="none" style={styles.heroBottomShade} />
 
               <View style={styles.heroContent}>
-                <VigoraLogo />
+                <View style={styles.heroBrand}>
+                  <VigoraLogo />
+                </View>
                 <View style={styles.heroCopy}>
                   <Text style={styles.heroEyebrow}>SUA JORNADA, SEU RITMO</Text>
                   <Text style={styles.heroTitle}>{title}</Text>
                   <Text style={styles.heroSubtitle}>{subtitle}</Text>
                 </View>
               </View>
+              <View pointerEvents="none" style={styles.heroAccent} />
             </View>
 
             <View style={styles.formContent}>
@@ -120,21 +124,19 @@ const styles = StyleSheet.create({
     backgroundColor: colors.backgroundElevated,
   },
   hero: {
+    alignSelf: "stretch",
     width: "100%",
-    height: 252,
+    height: 306,
     paddingHorizontal: 25,
-    paddingTop: 22,
-    paddingBottom: 23,
+    paddingTop: 24,
+    paddingBottom: 61,
     justifyContent: "space-between",
     overflow: "hidden",
     backgroundColor: "#15251A",
-    borderTopLeftRadius: 27,
-    borderTopRightRadius: 27,
-    borderBottomLeftRadius: 22,
-    borderBottomRightRadius: 22,
   },
   compactHero: {
-    height: 224,
+    height: 286,
+    paddingBottom: 56,
   },
   heroShade: {
     position: "absolute",
@@ -142,25 +144,36 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     left: 0,
-    backgroundColor: "rgba(3,10,5,0.10)",
+    backgroundColor: "rgba(3,10,5,0.20)",
   },
   heroBottomShade: {
     position: "absolute",
     bottom: 0,
     left: 0,
     right: 0,
-    height: 118,
-    backgroundColor: "rgba(4,10,6,0.25)",
+    height: 172,
+    backgroundColor: "rgba(4,10,6,0.66)",
+  },
+  heroAccent: {
+    position: "absolute",
+    top: -78,
+    right: -60,
+    width: 220,
+    height: 220,
+    borderRadius: 110,
+    borderWidth: 1,
+    borderColor: "rgba(168,242,61,0.2)",
   },
   heroContent: {
     flex: 1,
     alignItems: "center",
     justifyContent: "space-between",
   },
+  heroBrand: { alignItems: "center", alignSelf: "center" },
   heroCopy: {
     width: "100%",
     alignItems: "center",
-    gap: 6,
+    gap: 7,
   },
   heroEyebrow: {
     color: colors.primary,
@@ -171,24 +184,32 @@ const styles = StyleSheet.create({
   },
   heroTitle: {
     color: colors.white,
-    fontSize: 28,
+    fontSize: 30,
+    lineHeight: 36,
     fontWeight: "900",
-    letterSpacing: -0.7,
+    letterSpacing: -0.85,
     textAlign: "center",
   },
   heroSubtitle: {
     maxWidth: 310,
-    color: "rgba(244,247,242,0.90)",
+    color: "rgba(244,247,242,0.92)",
     fontSize: 13,
-    lineHeight: 19,
+    lineHeight: 20,
     textAlign: "center",
   },
   formContent: {
     flexGrow: 1,
+    marginTop: -42,
     paddingHorizontal: 25,
-    paddingTop: 25,
-    paddingBottom: 26,
+    paddingTop: 34,
+    paddingBottom: 28,
     backgroundColor: colors.backgroundElevated,
+    borderTopLeftRadius: 40,
+    borderTopRightRadius: 40,
+    borderTopWidth: 1,
+    borderTopColor: "rgba(168,242,61,0.12)",
+    zIndex: 3,
+    elevation: 6,
   },
   footer: {
     alignItems: "center",

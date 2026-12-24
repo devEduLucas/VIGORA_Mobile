@@ -31,6 +31,19 @@
         {
           "configureAndroidBackup": true
         }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 176,
+          "resizeMode": "contain",
+          "backgroundColor": "#07100B",
+          "dark": {
+            "image": "./assets/splash-icon.png",
+            "backgroundColor": "#07100B"
+          }
+        }
       ]
     ]
   }
