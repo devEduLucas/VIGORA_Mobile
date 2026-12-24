@@ -155,7 +155,7 @@ const styles = StyleSheet.create({
   greeting: { color: colors.text, fontSize: 26, fontWeight: "900", marginTop: 4 },
   hero: { minHeight: 260, borderRadius: 24, overflow: "hidden", justifyContent: "flex-end", backgroundColor: "#18291D" },
   heroImage: { borderRadius: 24 },
-  heroOverlay: { ...StyleSheet.absoluteFillObject, backgroundColor: "rgba(3,10,5,0.62)" },
+  heroOverlay: { ...StyleSheet.absoluteFill, backgroundColor: "rgba(3,10,5,0.62)" },
   heroContent: { padding: 20, gap: 10 },
   eyebrow: { color: colors.primary, fontSize: 12, fontWeight: "900", letterSpacing: 1.5 },
   heroTitle: { color: colors.white, fontSize: 28, lineHeight: 33, fontWeight: "900" },
