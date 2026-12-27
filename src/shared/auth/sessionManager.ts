@@ -70,17 +70,10 @@ export class SessionManager {
       return false;
     }
 
-    // Older sessions may have an access token but no refresh token. Keep the
-    // access token until the API rejects it; that rejection will invalidate it.
-    if (!refreshToken) return Boolean(accessToken);
-
-    try {
-      return Boolean(await this.refreshAccessToken());
-    } catch {
-      // A timeout, offline device, rate limit or 5xx is not proof that the
-      // user's credentials were revoked. Keep the local session for retry.
-      return Boolean(await storage.getAccessToken());
-    }
+    // Local restoration must not rotate a valid refresh token just because the
+    // app was reopened. The first protected API call validates the access token;
+    // a 401 then enters the single-flight refresh flow below.
+    return true;
   }
 
   async refreshAccessToken(rejectedAccessToken?: string): Promise<string | null> {
