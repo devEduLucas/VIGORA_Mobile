@@ -12,6 +12,7 @@ export function MuscleTargetMap() {
           source={squatMuscleTargets}
           style={styles.image}
           resizeMode="contain"
+          resizeMethod="scale"
           accessible
           accessibilityLabel="Mapa anatômico do agachamento em vistas frontal e posterior. Quadríceps destacado como músculo principal e glúteos com destaque secundário."
         />

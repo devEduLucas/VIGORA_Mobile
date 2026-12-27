@@ -45,13 +45,14 @@ export function ExerciseDetailScreen() {
   return (
     <AppPage>
       <ScreenEntrance>
+        <View style={styles.content}>
         <Pressable onPress={() => router.back()} style={styles.backButton}>
           <Text style={styles.backText}>‹  Catálogo de exercícios</Text>
         </Pressable>
         {loading ? <LoadingState label="Carregando exercício..." /> : null}
         {error ? <ErrorNotice message={error} /> : null}
         {exercise ? (
-          <>
+          <View style={styles.exerciseContent}>
             <PageHeading
               eyebrow={exercise.category}
               title={exercise.name}
@@ -73,8 +74,9 @@ export function ExerciseDetailScreen() {
                 <Text style={styles.tileLabel}>NÍVEL</Text>
               </AppCard>
             </View>
-            <Text style={styles.sectionTitle}>Variações disponíveis</Text>
-            {exercise.variations?.length ? exercise.variations.map((variation, index) => (
+            <View style={styles.variationsSection}>
+              <Text style={styles.sectionTitle}>Variações disponíveis</Text>
+              {exercise.variations?.length ? exercise.variations.map((variation, index) => (
               <AppCard key={variation.id} style={styles.variationCard}>
                 <View style={styles.variationTop}>
                   <View style={styles.variationIndex}><Text style={styles.variationIndexText}>{String(index + 1).padStart(2, "0")}</Text></View>
@@ -97,25 +99,30 @@ export function ExerciseDetailScreen() {
                   </View>
                 ) : null}
               </AppCard>
-            )) : (
-              <AppCard><EmptyState title="Sem variações cadastradas" description="Este exercício ainda não possui variações disponíveis." /></AppCard>
-            )}
-          </>
+              )) : (
+                <AppCard><EmptyState title="Sem variações cadastradas" description="Este exercício ainda não possui variações disponíveis." /></AppCard>
+              )}
+            </View>
+          </View>
         ) : null}
+        </View>
       </ScreenEntrance>
     </AppPage>
   );
 }
 
 const styles = StyleSheet.create({
-  demoSection: { gap: 18, marginTop: 8, marginBottom: 8 },
+  content: { width: "100%", gap: 20 },
+  exerciseContent: { width: "100%", gap: 18 },
+  demoSection: { width: "100%", gap: 18 },
+  variationsSection: { width: "100%", gap: 14, marginTop: 4 },
   backButton: { alignSelf: "flex-start", paddingVertical: 5 },
   backText: { color: colors.primary, fontSize: 12, fontWeight: "800" },
-  detailGrid: { flexDirection: "row", gap: 9 },
+  detailGrid: { flexDirection: "row", gap: 12, marginTop: 2 },
   detailTile: { flex: 1, alignItems: "center", padding: 13 },
   tileValue: { color: colors.text, fontSize: 16, fontWeight: "900" },
   tileLabel: { color: colors.textSubtle, fontSize: 7, fontWeight: "900", letterSpacing: 1, marginTop: 4 },
-  sectionTitle: { color: colors.text, fontSize: 16, fontWeight: "900" },
+  sectionTitle: { color: colors.text, fontSize: 16, fontWeight: "900", lineHeight: 22 },
   variationCard: { gap: 12 },
   variationTop: { flexDirection: "row", alignItems: "center", gap: 10 },
   variationIndex: { width: 34, height: 34, borderRadius: 11, backgroundColor: colors.primaryMuted, justifyContent: "center", alignItems: "center" },
