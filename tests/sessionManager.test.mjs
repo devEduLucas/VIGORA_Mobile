@@ -43,30 +43,64 @@ function invalidRefreshError() {
   });
 }
 
-test("restoreSession rotates tokens before opening an existing session", async () => {
+test("restoreSession reads a stored session without rotating a valid refresh token", async () => {
   const storage = new MemoryStorage();
-  let receivedRefreshToken;
+  let refreshCalls = 0;
 
   const manager = new SessionManager({
     storage,
-    transport: {
-      async refresh(token) {
-        receivedRefreshToken = token;
-        return authResponse();
-      },
-    },
+    transport: { async refresh() { refreshCalls += 1; return authResponse(); } },
   });
 
   assert.equal(await manager.restoreSession(), true);
-  assert.equal(receivedRefreshToken, "refresh-old");
-  assert.equal(storage.accessToken, "access-new");
-  assert.equal(storage.refreshToken, "refresh-new");
-  assert.equal(storage.saveCount, 1);
+  assert.equal(refreshCalls, 0);
+  assert.equal(storage.accessToken, "access-old");
+  assert.equal(storage.refreshToken, "refresh-old");
+  assert.equal(storage.saveCount, 0);
+});
+
+test("restoreSession allows refresh-only local sessions; first protected request will renew", async () => {
+  const storage = new MemoryStorage({ accessToken: null, refreshToken: "refresh-old" });
+  const manager = new SessionManager({
+    storage,
+    transport: { async refresh() { throw new Error("Must be deferred to API request"); } },
+  });
+
+  assert.equal(await manager.restoreSession(), true);
+  assert.equal(storage.refreshToken, "refresh-old");
   assert.equal(storage.clearCount, 0);
 });
 
+test("orphaned user data is cleared when no credentials remain", async () => {
+  const storage = new MemoryStorage({ accessToken: null, refreshToken: null, hasUser: true });
+  const manager = new SessionManager({
+    storage,
+    transport: { async refresh() { throw new Error("Must not be called"); } },
+  });
+
+  assert.equal(await manager.restoreSession(), false);
+  assert.equal(storage.userExists, false);
+  assert.equal(storage.clearCount, 1);
+});
+
+test("credentials without a stored user are invalidated", async () => {
+  const storage = new MemoryStorage({ hasUser: false });
+  let expiryEvents = 0;
+  const manager = new SessionManager({
+    storage,
+    transport: { async refresh() { throw new Error("Must not be called"); } },
+    onSessionExpired: () => { expiryEvents += 1; },
+  });
+
+  assert.equal(await manager.restoreSession(), false);
+  assert.equal(storage.accessToken, null);
+  assert.equal(storage.refreshToken, null);
+  assert.equal(storage.clearCount, 1);
+  assert.equal(expiryEvents, 1);
+});
+
 test("definitive 401 from refresh clears every credential and emits expiry once", async () => {
-  const storage = new MemoryStorage();
+  const storage = new MemoryStorage({ accessToken: null });
   let expiryEvents = 0;
 
   const manager = new SessionManager({
@@ -75,7 +109,7 @@ test("definitive 401 from refresh clears every credential and emits expiry once"
     onSessionExpired: () => { expiryEvents += 1; },
   });
 
-  assert.equal(await manager.restoreSession(), false);
+  assert.equal(await manager.refreshAccessToken(), null);
   assert.equal(storage.accessToken, null);
   assert.equal(storage.refreshToken, null);
   assert.equal(storage.userExists, false);
@@ -83,7 +117,7 @@ test("definitive 401 from refresh clears every credential and emits expiry once"
   assert.equal(expiryEvents, 1);
 });
 
-test("temporary network failure preserves local credentials and does not log out", async () => {
+test("temporary network failure preserves credentials and propagates to the caller", async () => {
   const storage = new MemoryStorage();
   let expiryEvents = 0;
 
@@ -97,7 +131,10 @@ test("temporary network failure preserves local credentials and does not log out
     onSessionExpired: () => { expiryEvents += 1; },
   });
 
-  assert.equal(await manager.restoreSession(), true);
+  await assert.rejects(
+    manager.refreshAccessToken("access-old"),
+    (error) => error.status === 0,
+  );
   assert.equal(storage.accessToken, "access-old");
   assert.equal(storage.refreshToken, "refresh-old");
   assert.equal(storage.clearCount, 0);
@@ -166,7 +203,7 @@ test("missing refresh token invalidates the session instead of sending anonymous
   assert.equal(expiryEvents, 1);
 });
 
-test("malformed refresh response is treated as a server protocol error, not as logout", async () => {
+test("malformed refresh response is a protocol error, not a logout", async () => {
   const storage = new MemoryStorage();
   const manager = new SessionManager({
     storage,
