@@ -127,7 +127,7 @@ function sessionExpiredError(): ApiError {
  * rotation. A second 401 is definitive: local credentials are removed and
  * navigation is notified. 403 never triggers a refresh or logout.
  */
-export async function authenticatedRequest<T>(
+async function executeAuthenticatedRequest<T>(
   options: AuthenticatedRequestOptions,
 ): Promise<T> {
   const {
@@ -185,4 +185,37 @@ export async function authenticatedRequest<T>(
   }
 
   return result.payload as T;
+}
+
+
+/**
+ * Development-only diagnostics deliberately omit credentials and response
+ * bodies. They make transport/authentication failures visible in the Expo
+ * terminal without leaking access or refresh tokens.
+ */
+export async function authenticatedRequest<T>(
+  options: AuthenticatedRequestOptions,
+): Promise<T> {
+  try {
+    return await executeAuthenticatedRequest<T>(options);
+  } catch (error) {
+    const apiError = errorFromUnknown(error, "Não foi possível concluir esta operação.");
+    if (typeof __DEV__ !== "undefined" && __DEV__) {
+      const endpoint = options.path.split("?")[0].replace(
+        /\/[0-9a-f-]{36}(?=\/|$)/gi,
+        "/:id",
+      );
+      const statusLabel = apiError.status === 0 ? "NETWORK" : "HTTP " + apiError.status;
+      console.warn(
+        "[VIGORA API] " +
+          (options.method ?? "GET") +
+          " " +
+          endpoint +
+          " -> " +
+          statusLabel +
+          (apiError.code ? " (" + apiError.code + ")" : ""),
+      );
+    }
+    throw apiError;
+  }
 }
