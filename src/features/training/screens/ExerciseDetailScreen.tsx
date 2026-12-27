@@ -3,8 +3,29 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { api, ApiError } from "../../../shared/api/apiClient";
 import { ExerciseDetail } from "../../../shared/api/models";
+import { MuscleTargetMap } from "../components/MuscleTargetMap";
+import { Squat3DViewer } from "../components/Squat3DViewer";
 import { AppCard, AppPage, EmptyState, ErrorNotice, LoadingState, PageHeading, ScreenEntrance } from "../../../shared/components/app/AppUi";
 import { colors } from "../../../shared/theme/colors";
+
+function supportsSquatDemo(exercise: ExerciseDetail): boolean {
+  const terms = [
+    exercise.name,
+    exercise.slug,
+    exercise.category,
+    ...(exercise.variations ?? []).flatMap((variation) => [
+      variation.name,
+      variation.slug,
+      variation.description ?? "",
+    ]),
+  ]
+    .join(" ")
+    .normalize("NFD")
+    .replace(/[\\u0300-\\u036f]/g, "")
+    .toLowerCase();
+
+  return terms.includes("agachamento") || terms.includes("squat");
+}
 
 export function ExerciseDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -38,6 +59,19 @@ export function ExerciseDetailScreen() {
               title={exercise.name}
               description={exercise.description || "Consulte as variações e escolha a opção adequada para sua ficha."}
             />
+            {supportsSquatDemo(exercise) ? (
+              <View style={styles.demoSection}>
+                <View style={styles.demoIntro}>
+                  <Text style={styles.demoEyebrow}>TÉCNICA EM MOVIMENTO</Text>
+                  <Text style={styles.demoTitle}>Veja a execução em 3D</Text>
+                  <Text style={styles.demoDescription}>
+                    Acompanhe a descida, a posição inferior e o retorno do agachamento com barra.
+                  </Text>
+                </View>
+                <Squat3DViewer />
+                <MuscleTargetMap />
+              </View>
+            ) : null}
             <View style={styles.detailGrid}>
               <AppCard style={styles.detailTile}>
                 <Text style={styles.tileValue}>{exercise.variations?.length || 0}</Text>
@@ -74,7 +108,9 @@ export function ExerciseDetailScreen() {
                 <Text style={styles.mediaNote}>
                   {variation.media?.length
                     ? "Demonstração cadastrada; o serviço de entrega de mídia será integrado em uma próxima etapa."
-                    : "Demonstração visual ainda não cadastrada para esta variação."}
+                    : supportsSquatDemo(exercise)
+                      ? "Demonstração 3D do agachamento disponível nesta tela."
+                      : "Demonstração visual ainda não cadastrada para esta variação."}
                 </Text>
               </AppCard>
             )) : (
@@ -88,6 +124,11 @@ export function ExerciseDetailScreen() {
 }
 
 const styles = StyleSheet.create({
+  demoSection: { gap: 12 },
+  demoIntro: { gap: 5, marginTop: 3 },
+  demoEyebrow: { color: colors.primary, fontSize: 8, fontWeight: "900", letterSpacing: 1.4 },
+  demoTitle: { color: colors.text, fontSize: 17, fontWeight: "900" },
+  demoDescription: { color: colors.textMuted, fontSize: 10, lineHeight: 15 },
   backButton: { alignSelf: "flex-start", paddingVertical: 5 },
   backText: { color: colors.primary, fontSize: 12, fontWeight: "800" },
   detailGrid: { flexDirection: "row", gap: 9 },
