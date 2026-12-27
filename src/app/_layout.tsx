@@ -16,6 +16,7 @@ function AppStartup() {
   const [introFinished, setIntroFinished] = useState(false);
   const [navigationRevealed, setNavigationRevealed] = useState(false);
   const redirected = useRef(false);
+  const handledSessionExpiry = useRef(0);
   const [sessionExpiryCount, setSessionExpiryCount] = useState(0);
 
   useEffect(() => {
@@ -48,7 +49,8 @@ function AppStartup() {
   useEffect(() => {
     if (!startupReady || !introFinished) return;
 
-    if (sessionExpiryCount > 0) {
+    if (sessionExpiryCount > handledSessionExpiry.current) {
+      handledSessionExpiry.current = sessionExpiryCount;
       redirected.current = false;
       router.replace("/");
       return;
