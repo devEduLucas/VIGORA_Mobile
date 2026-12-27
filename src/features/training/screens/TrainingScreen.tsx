@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Modal,
   Pressable,
@@ -40,23 +40,29 @@ export function TrainingScreen() {
   const [workoutName, setWorkoutName] = useState("");
   const [description, setDescription] = useState("");
   const [saving, setSaving] = useState(false);
+  const workoutsRequest = useRef(0);
+  const catalogRequest = useRef(0);
 
   const loadWorkouts = useCallback(async () => {
+    const requestId = ++workoutsRequest.current;
     setLoading(true);
     setError("");
     setWorkoutsUnavailable(false);
     try {
       const page = await api.get<ApiPage<WorkoutSummary>>("/workouts" + toQuery({ page: 0, size: 50 }));
-      setWorkouts(page.content || []);
+      if (requestId === workoutsRequest.current) setWorkouts(page.content || []);
     } catch (reason) {
-      setWorkoutsUnavailable(true);
-      setError(reason instanceof ApiError ? reason.message : "Não foi possível carregar suas fichas.");
+      if (requestId === workoutsRequest.current) {
+        setWorkoutsUnavailable(true);
+        setError(reason instanceof ApiError ? reason.message : "Não foi possível carregar suas fichas.");
+      }
     } finally {
-      setLoading(false);
+      if (requestId === workoutsRequest.current) setLoading(false);
     }
   }, []);
 
   const loadExercises = useCallback(async (query = "") => {
+    const requestId = ++catalogRequest.current;
     setSearching(true);
     setError("");
     setCatalogUnavailable(false);
@@ -64,12 +70,14 @@ export function TrainingScreen() {
       const page = await api.get<ApiPage<ExerciseSummary>>(
         "/exercises" + toQuery({ q: query.trim(), page: 0, size: 30 })
       );
-      setExercises(page.content || []);
+      if (requestId === catalogRequest.current) setExercises(page.content || []);
     } catch (reason) {
-      setCatalogUnavailable(true);
-      setError(reason instanceof ApiError ? reason.message : "Não foi possível carregar o catálogo.");
+      if (requestId === catalogRequest.current) {
+        setCatalogUnavailable(true);
+        setError(reason instanceof ApiError ? reason.message : "Não foi possível carregar o catálogo.");
+      }
     } finally {
-      setSearching(false);
+      if (requestId === catalogRequest.current) setSearching(false);
     }
   }, []);
 

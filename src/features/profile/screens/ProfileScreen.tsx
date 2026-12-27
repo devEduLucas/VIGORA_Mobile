@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Alert,
   Modal,
@@ -77,44 +77,58 @@ export function ProfileScreen() {
   const [height, setHeight] = useState("");
   const [activityLevel, setActivityLevel] = useState<ProfileUpdate["activityLevel"]>("MODERADO");
   const [signingOut, setSigningOut] = useState(false);
+  const loadSequence = useRef(0);
 
   const load = useCallback(async () => {
+    const requestId = ++loadSequence.current;
     setLoading(true);
     setError("");
-    const localUser = await getStoredUser();
-    setUser(localUser);
 
-    const results = await Promise.allSettled([
-      api.get<UserProfile>("/users/me/profile"),
-      api.get<UserObjective[]>("/users/me/objectives"),
-      api.get<{ content: BodyMeasure[] }>("/users/me/measures?page=0&size=5"),
-      api.get<Restriction[]>("/users/me/restrictions"),
-      api.get<Consent[]>("/users/me/consents"),
-    ]);
+    try {
+      const localUser = await getStoredUser();
+      if (requestId !== loadSequence.current) return;
+      setUser(localUser);
 
-    setProfileUnavailable(results[0].status === "rejected");
-    setObjectivesUnavailable(results[1].status === "rejected");
-    setMeasuresUnavailable(results[2].status === "rejected");
-    setRestrictionsUnavailable(results[3].status === "rejected");
-    setConsentsUnavailable(results[4].status === "rejected");
+      const results = await Promise.allSettled([
+        api.get<UserProfile>("/users/me/profile"),
+        api.get<UserObjective[]>("/users/me/objectives"),
+        api.get<{ content: BodyMeasure[] }>("/users/me/measures?page=0&size=5"),
+        api.get<Restriction[]>("/users/me/restrictions"),
+        api.get<Consent[]>("/users/me/consents"),
+      ]);
 
-    if (results[0].status === "fulfilled") {
-      setProfile(results[0].value);
-      setBirthDate(results[0].value.dateOfBirth || "");
-      setHeight(results[0].value.heightCm ? String(results[0].value.heightCm) : "");
-      setActivityLevel((results[0].value.activityLevel as ProfileUpdate["activityLevel"]) || "MODERADO");
-    } else {
-      setProfile(null);
+      if (requestId !== loadSequence.current) return;
+
+      setProfileUnavailable(results[0].status === "rejected");
+      setObjectivesUnavailable(results[1].status === "rejected");
+      setMeasuresUnavailable(results[2].status === "rejected");
+      setRestrictionsUnavailable(results[3].status === "rejected");
+      setConsentsUnavailable(results[4].status === "rejected");
+
+      if (results[0].status === "fulfilled") {
+        setProfile(results[0].value);
+        setBirthDate(results[0].value.dateOfBirth || "");
+        setHeight(results[0].value.heightCm ? String(results[0].value.heightCm) : "");
+        setActivityLevel((results[0].value.activityLevel as ProfileUpdate["activityLevel"]) || "MODERADO");
+      } else {
+        setProfile(null);
+      }
+      setObjectives(results[1].status === "fulfilled" ? results[1].value || [] : []);
+      setMeasures(results[2].status === "fulfilled" ? results[2].value.content || [] : []);
+      setRestrictions(results[3].status === "fulfilled" ? results[3].value || [] : []);
+      setConsents(results[4].status === "fulfilled" ? results[4].value || [] : []);
+
+      if (results.every((result) => result.status === "rejected")) {
+        const reason = results[0].status === "rejected" ? results[0].reason : null;
+        setError(reason instanceof ApiError ? reason.message : "Não foi possível carregar as informações do perfil.");
+      }
+    } catch (reason) {
+      if (requestId === loadSequence.current) {
+        setError(reason instanceof ApiError ? reason.message : "Não foi possível atualizar seu perfil.");
+      }
+    } finally {
+      if (requestId === loadSequence.current) setLoading(false);
     }
-    setObjectives(results[1].status === "fulfilled" ? results[1].value || [] : []);
-    setMeasures(results[2].status === "fulfilled" ? results[2].value.content || [] : []);
-    setRestrictions(results[3].status === "fulfilled" ? results[3].value || [] : []);
-    setConsents(results[4].status === "fulfilled" ? results[4].value || [] : []);
-
-    if (results.every((result) => result.status === "rejected")) {
-      setError("Não foi possível carregar as informações do perfil.");
-    }
-    setLoading(false);
   }, []);
 
   useEffect(() => {

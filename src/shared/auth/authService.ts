@@ -1,6 +1,8 @@
 import * as SecureStore from "expo-secure-store";
 import { Platform } from "react-native";
 import { API_BASE_URL } from "../api/config";
+import { SessionManager } from "./sessionManager";
+import { notifySessionExpired } from "./sessionEvents";
 
 export interface VigoraUser {
   id: string;
@@ -48,7 +50,6 @@ const USER_KEY = "vigora.user";
 const LEGAL_DOCUMENT_VERSION = "DRAFT-0.1";
 const memoryStore: Record<string, string | undefined> = {};
 
-let refreshInFlight: Promise<string | null> | null = null;
 
 async function readSecret(key: string): Promise<string | null> {
   if (Platform.OS === "web") return memoryStore[key] ?? null;
@@ -184,6 +185,7 @@ export async function signIn(email: string, senha: string): Promise<VigoraUser> 
     senha,
   });
   await saveAuthResponse(response);
+  sessionManager.markSessionActive();
   return response.usuario;
 }
 
@@ -198,6 +200,7 @@ export async function signUp(
     senha,
   });
   await saveAuthResponse(response);
+  sessionManager.markSessionActive();
   return {
     user: response.usuario,
     legalAcceptanceRecorded: await recordLegalAcceptance(),
@@ -233,42 +236,33 @@ export async function hasStoredSession(): Promise<boolean> {
   return Boolean((accessToken || refreshToken) && user);
 }
 
-export async function refreshAccessToken(): Promise<string | null> {
-  if (refreshInFlight) return refreshInFlight;
+const sessionManager = new SessionManager({
+  storage: {
+    getAccessToken: () => readSecret(ACCESS_TOKEN_KEY),
+    getRefreshToken: () => readSecret(REFRESH_TOKEN_KEY),
+    hasUser: async () => Boolean(await getStoredUser()),
+    saveAuthResponse: (response) => saveAuthResponse(response as AuthResponse),
+    clearSession,
+  },
+  transport: {
+    refresh: (refreshToken) =>
+      postJson<AuthResponse>("/auth/refresh", { refreshToken }),
+  },
+  onSessionExpired: notifySessionExpired,
+});
 
-  refreshInFlight = (async () => {
-    const refreshToken = await readSecret(REFRESH_TOKEN_KEY);
-    if (!refreshToken) return null;
-
-    try {
-      const response = await postJson<AuthResponse>("/auth/refresh", { refreshToken });
-      await saveAuthResponse(response);
-      return response.accessToken;
-    } catch (error) {
-      if (error instanceof AuthApiError && (error.status === 400 || error.status === 401)) {
-        await clearSession();
-      }
-      return null;
-    }
-  })();
-
-  try {
-    return await refreshInFlight;
-  } finally {
-    refreshInFlight = null;
-  }
+export async function refreshAccessToken(
+  rejectedAccessToken?: string
+): Promise<string | null> {
+  return sessionManager.refreshAccessToken(rejectedAccessToken);
 }
 
 export async function restoreSession(): Promise<boolean> {
-  const accessToken = await readSecret(ACCESS_TOKEN_KEY);
-  const refreshToken = await readSecret(REFRESH_TOKEN_KEY);
-  if (!accessToken && !refreshToken) return false;
-  if (!refreshToken) return Boolean(accessToken);
+  return sessionManager.restoreSession();
+}
 
-  const renewed = await refreshAccessToken();
-  if (renewed) return true;
-  const remainingAccessToken = await readSecret(ACCESS_TOKEN_KEY);
-  return Boolean(remainingAccessToken);
+export async function expireSession(): Promise<void> {
+  await sessionManager.expireSession();
 }
 
 export async function signOut(): Promise<void> {

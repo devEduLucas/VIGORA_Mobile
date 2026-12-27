@@ -3,7 +3,8 @@ import { Stack, router } from "expo-router";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { StatusBar, StyleSheet, View } from "react-native";
 import * as SplashScreen from "expo-splash-screen";
-import { hasStoredSession } from "../shared/auth/authService";
+import { restoreSession } from "../shared/auth/authService";
+import { onSessionExpired } from "../shared/auth/sessionEvents";
 import { SplashIntro } from "../shared/components/splash/SplashIntro";
 import { colors } from "../shared/theme/colors";
 
@@ -15,14 +16,17 @@ function AppStartup() {
   const [introFinished, setIntroFinished] = useState(false);
   const [navigationRevealed, setNavigationRevealed] = useState(false);
   const redirected = useRef(false);
+  const handledSessionExpiry = useRef(0);
+  const [sessionExpiryCount, setSessionExpiryCount] = useState(0);
 
   useEffect(() => {
     let active = true;
 
     async function restoreLocalState() {
       try {
-        // Apenas leitura local: a abertura não depende da disponibilidade do back-end.
-        const hasSession = await hasStoredSession();
+        // A restauração é local e não prende a splash. O primeiro endpoint protegido
+        // valida o access token e aciona o refresh compartilhado somente após HTTP 401.
+        const hasSession = await restoreSession();
         if (active) setHasLocalSession(hasSession);
       } catch {
         if (active) setHasLocalSession(false);
@@ -31,19 +35,33 @@ function AppStartup() {
       }
     }
 
+    const unsubscribe = onSessionExpired(() => {
+      if (active) setSessionExpiryCount((count) => count + 1);
+    });
+
     restoreLocalState();
     return () => {
       active = false;
+      unsubscribe();
     };
   }, []);
 
   useEffect(() => {
-    if (!startupReady || !introFinished || redirected.current) return;
+    if (!startupReady || !introFinished) return;
 
+    if (sessionExpiryCount > handledSessionExpiry.current) {
+      handledSessionExpiry.current = sessionExpiryCount;
+      redirected.current = true;
+      setHasLocalSession(false);
+      router.replace("/");
+      return;
+    }
+
+    if (redirected.current) return;
     redirected.current = true;
     if (hasLocalSession) router.replace("/home");
     // Sem sessão, a rota inicial "/" já é a tela de login.
-  }, [startupReady, introFinished, hasLocalSession]);
+  }, [startupReady, introFinished, hasLocalSession, sessionExpiryCount]);
 
   return (
     <SafeAreaProvider>

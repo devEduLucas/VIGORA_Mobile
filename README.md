@@ -207,7 +207,7 @@ O serviço interpreta erros RFC 9457 do Spring, priorizando o campo detail e exi
 4. Implementar atualização/exclusão de refeições e CRUD completo de objetivos conforme os endpoints forem disponibilizados.
 5. Publicar e revisar juridicamente os Termos de Uso e a Política de Privacidade; atualizar a versão `DRAFT-0.1`.
 6. Implementar OAuth Google no back-end e só então ativar o botão nas duas telas.
-7. Adicionar testes automatizados, acessibilidade e revisão visual em diferentes tamanhos de tela.
+7. Expandir testes automatizados, acessibilidade e revisão visual em diferentes tamanhos de tela.
 8. Realizar revisão visual e de acessibilidade das transições de abertura em aparelhos de diferentes dimensões.
 
 
@@ -218,7 +218,7 @@ O serviço interpreta erros RFC 9457 do Spring, priorizando o campo detail e exi
 - Sequência ilustrada em três atos: halteres e força, prato equilibrado e nutrição, painel de indicadores e evolução.
 - Composições desenhadas com componentes nativos do React Native, sem renderer 3D ou dependência de contexto gráfico.- Transições suaves entre os três atos, entrada sequencial da marca e dos textos, brilho ambiental, indicador de progresso e fade de saída.
 - A animação respeita a preferência de reduzir movimento do sistema.
-- A abertura restaura a sessão somente pelo SecureStore e não depende do back-end.
+- A abertura restaura a presença local das credenciais pelo SecureStore sem depender da rede e sem rotacionar tokens desnecessariamente. O primeiro endpoint protegido valida o access token e aciona uma rotação compartilhada somente após HTTP 401. Refresh token rejeitado limpa access token, refresh token e usuário local e retorna ao login; falhas transitórias de rede/servidor preservam a sessão para nova tentativa.
 - Com sessão local, segue para o dashboard; sem sessão, segue para o login.
 - Alterações no splash nativo em `app.json` exigem novo build Android/iOS. A intro JavaScript pode ser testada no Expo Go com o SDK compatível.
 
@@ -257,11 +257,11 @@ As rotas consumidas pelo aplicativo foram comparadas com os controllers e DTOs d
 
 ### URL da API e conectividade
 
-O app utiliza `EXPO_PUBLIC_API_URL` como URL base e acrescenta os caminhos a partir de `/api/v1`. Configure a variável com o prefixo completo, por exemplo `https://SEU-HOST-DO-BACKEND/api/v1` quando usar um backend publicado.
+O app utiliza `EXPO_PUBLIC_API_URL` como URL base. É possível informar a origem do serviço (`https://SEU-HOST-DO-BACKEND`) ou a URL já versionada (`https://SEU-HOST-DO-BACKEND/api/v1`); o cliente normaliza o sufixo `/api/v1` e evita duplicá-lo. Para produção, utilize HTTPS.
 
-- Android Emulator: `http://10.0.2.2:8080/api/v1`.
-- Android físico com backend local: `http://IP-DO-COMPUTADOR-NA-REDE:8080/api/v1` (o endereço `10.0.2.2` não representa o computador em um aparelho físico).
-- Backend publicado: URL HTTPS pública do serviço, terminando em `/api/v1`.
+- Android Emulator: `http://10.0.2.2:8080` (o cliente acrescenta `/api/v1` automaticamente).
+- Android físico com backend local: `http://IP-DO-COMPUTADOR-NA-REDE:8080` (o endereço `10.0.2.2` não representa o computador em um aparelho físico).
+- Backend publicado: origem HTTPS pública do serviço ou URL terminando em `/api/v1`.
 
 Para testar no navegador, configure `CORS_ALLOWED_ORIGINS` no backend com a origem exata do Expo Web. O CORS não é aplicado da mesma forma às chamadas nativas do Android/iOS. Reinicie o Metro após alterar `.env` para que `EXPO_PUBLIC_API_URL` seja carregada novamente.
 
