@@ -221,7 +221,7 @@ void main(){
   c=c*(1.+c*.25)/(1.+c*.55);
   c=pow(c,vec3(1./2.2))*(1.-.22*dot(uv-.5,uv-.5));
   o=vec4(c+(hash(uv+.37)-.5)/255.*step(.002,c.g),1); }"""
-QUAD = "#version 330\nin vec2 p; out vec2 uv; void main(){ uv=p*.5+.5; gl_Position=vec4(p,0); }"
+QUAD = "#version 330\nin vec2 p; out vec2 uv; void main(){ uv=p*.5+.5; gl_Position=vec4(p,0,1); }"
 
 
 class Studio:
