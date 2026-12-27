@@ -1,0 +1,151 @@
+name: Render exercise demonstration catalog
+
+on:
+  push:
+    branches:
+      - feat/exercise-demo-catalog
+    paths:
+      - "scripts/render_exercise_catalog.py"
+      - "scripts/render_squat.py"
+      - ".github/workflows/render-exercise-catalog.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: exercise-demo-catalog-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate-profiles:
+    name: Validate all movement profiles
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout catalog branch
+        uses: actions/checkout@v4
+        with:
+          ref: feat/exercise-demo-catalog
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install rendering system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg libegl1 libgl1 libgl1-mesa-dri libgles2 fonts-dejavu-core
+      - name: Install Python dependencies
+        run: python -m pip install numpy scikit-image moderngl pillow
+      - name: Validate all 19 movement profiles
+        env:
+          EGL_PLATFORM: surfaceless
+          LIBGL_ALWAYS_SOFTWARE: "1"
+          MESA_LOADER_DRIVER_OVERRIDE: llvmpipe
+        run: python scripts/render_exercise_catalog.py --check
+
+  render:
+    name: Render ${{ matrix.slug }}
+    needs: validate-profiles
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        slug:
+          - supino-reto
+          - supino-inclinado
+          - crucifixo
+          - desenvolvimento-ombros
+          - elevacao-lateral
+          - triceps-polia
+          - puxada-alta
+          - remada-baixa
+          - remada-curvada
+          - rosca-direta
+          - rosca-martelo
+          - leg-press
+          - cadeira-extensora
+          - mesa-flexora
+          - stiff
+          - elevacao-panturrilhas
+          - abdominal
+          - corrida
+          - bicicleta-ergometrica
+    env:
+      EGL_PLATFORM: surfaceless
+      LIBGL_ALWAYS_SOFTWARE: "1"
+      MESA_LOADER_DRIVER_OVERRIDE: llvmpipe
+    steps:
+      - name: Checkout catalog branch
+        uses: actions/checkout@v4
+        with:
+          ref: feat/exercise-demo-catalog
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install rendering system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg libegl1 libgl1 libgl1-mesa-dri libgles2 fonts-dejavu-core
+      - name: Install Python dependencies
+        run: python -m pip install numpy scikit-image moderngl pillow
+      - name: Render exercise video
+        run: python scripts/render_exercise_catalog.py "${{ matrix.slug }}"
+      - name: Validate MP4 dimensions, frame rate and duration
+        shell: bash
+        run: |
+          file="assets/exercises/${{ matrix.slug }}.mp4"
+          width="$(ffprobe -v error -select_streams v:0 -show_entries stream=width -of csv=p=0 "$file")"
+          height="$(ffprobe -v error -select_streams v:0 -show_entries stream=height -of csv=p=0 "$file")"
+          fps="$(ffprobe -v error -select_streams v:0 -show_entries stream=avg_frame_rate -of csv=p=0 "$file")"
+          duration="$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$file")"
+          test "$width" = "1080"
+          test "$height" = "1080"
+          test "$fps" = "60/1"
+          python -c "assert 6.1 <= float('$duration') <= 6.3, '$duration'"
+      - name: Upload rendered video
+        uses: actions/upload-artifact@v4
+        with:
+          name: exercise-video-${{ matrix.slug }}
+          path: assets/exercises/${{ matrix.slug }}.mp4
+          if-no-files-found: error
+          retention-days: 2
+
+  publish:
+    name: Publish all generated videos
+    needs: render
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout catalog branch
+        uses: actions/checkout@v4
+        with:
+          ref: feat/exercise-demo-catalog
+          fetch-depth: 0
+      - name: Download rendered videos
+        uses: actions/download-artifact@v4
+        with:
+          pattern: exercise-video-*
+          path: assets/exercises
+          merge-multiple: true
+      - name: Commit catalog videos without racing other jobs
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets/exercises/*.mp4
+          if git diff --cached --quiet; then
+            echo "Exercise demonstration videos are already up to date."
+            exit 0
+          fi
+          git commit -m "chore(training): add exercise catalog demonstration videos"
+          git fetch origin feat/exercise-demo-catalog
+          local_script="$(git rev-parse HEAD:scripts/render_exercise_catalog.py)"
+          remote_script="$(git rev-parse origin/feat/exercise-demo-catalog:scripts/render_exercise_catalog.py)"
+          if [ "$local_script" != "$remote_script" ]; then
+            echo "Render source changed while jobs were running; refusing to publish stale videos."
+            exit 1
+          fi
+          git rebase origin/feat/exercise-demo-catalog
+          git push origin HEAD:feat/exercise-demo-catalog
