@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Modal,
   Pressable,
@@ -38,28 +38,40 @@ export function ProgressScreen() {
   const [bodyFat, setBodyFat] = useState("");
   const [waist, setWaist] = useState("");
   const [saving, setSaving] = useState(false);
+  const loadSequence = useRef(0);
 
   const load = useCallback(async () => {
+    const requestId = ++loadSequence.current;
     setLoading(true);
     setError("");
-    const results = await Promise.allSettled([
-      api.get<ApiPage<SessionSummary>>("/training-sessions" + toQuery({ page: 0, size: 30 })),
-      api.get<ApiPage<BodyMeasure>>("/users/me/measures" + toQuery({ page: 0, size: 30 })),
-      api.get<UserObjective[]>("/users/me/objectives"),
-    ]);
 
-    setSessionsUnavailable(results[0].status === "rejected");
-    setSessions(results[0].status === "fulfilled" ? results[0].value.content || [] : []);
-    setMeasuresUnavailable(results[1].status === "rejected");
-    setMeasures(results[1].status === "fulfilled" ? results[1].value.content || [] : []);
-    setObjectivesUnavailable(results[2].status === "rejected");
-    setObjectives(results[2].status === "fulfilled" ? results[2].value : []);
+    try {
+      const results = await Promise.allSettled([
+        api.get<ApiPage<SessionSummary>>("/training-sessions" + toQuery({ page: 0, size: 30 })),
+        api.get<ApiPage<BodyMeasure>>("/users/me/measures" + toQuery({ page: 0, size: 30 })),
+        api.get<UserObjective[]>("/users/me/objectives"),
+      ]);
 
-    if (results.every((result) => result.status === "rejected")) {
-      const reason = results[0].status === "rejected" ? results[0].reason : null;
-      setError(reason instanceof ApiError ? reason.message : "Não foi possível carregar sua evolução.");
+      if (requestId !== loadSequence.current) return;
+
+      setSessionsUnavailable(results[0].status === "rejected");
+      setSessions(results[0].status === "fulfilled" ? results[0].value.content || [] : []);
+      setMeasuresUnavailable(results[1].status === "rejected");
+      setMeasures(results[1].status === "fulfilled" ? results[1].value.content || [] : []);
+      setObjectivesUnavailable(results[2].status === "rejected");
+      setObjectives(results[2].status === "fulfilled" ? results[2].value : []);
+
+      if (results.every((result) => result.status === "rejected")) {
+        const reason = results[0].status === "rejected" ? results[0].reason : null;
+        setError(reason instanceof ApiError ? reason.message : "Não foi possível carregar sua evolução.");
+      }
+    } catch (reason) {
+      if (requestId === loadSequence.current) {
+        setError(reason instanceof ApiError ? reason.message : "Não foi possível atualizar sua evolução.");
+      }
+    } finally {
+      if (requestId === loadSequence.current) setLoading(false);
     }
-    setLoading(false);
   }, []);
 
   useEffect(() => {
