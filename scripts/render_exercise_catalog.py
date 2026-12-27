@@ -28,8 +28,9 @@ GRAY = base.GRAY
 DARK = base.DARK
 SKIN = base.SKIN
 RED = base.RED
-SECONDARY = (0.91, 0.40, 0.43)
-STEEL = (0.68, 0.73, 0.72)
+SECONDARY = (0.91, 0.39, 0.45)
+SHORTS = base.SHORTS
+STEEL = (0.72, 0.76, 0.82)
 BLACK_STEEL = (0.19, 0.24, 0.22)
 BG = base.BG
 
@@ -169,10 +170,17 @@ def scene(kind: str, p: float, cycle: float = 0.0):
     trunk_basis = np.array([f, Y, u])
     # Pelvis, abdominal wall, rib cage, spinal line and neck.
     ell(T(0.02), (0.095, 0.14, 0.09), GRAY, trunk_basis)
+    # Short preto consistente em todas as demonstrações, inclusive nas poses sentadas.
+    ell(T(-0.04, -0.012), (0.14, 0.17, 0.125), SHORTS, trunk_basis)
+    for side in (-1, 1):
+        cap(T(-0.035, -0.015, side * 0.075), T(-0.145, -0.015, side * 0.075), 0.092, 0.076, SHORTS)
     cap(T(0.04), T(0.25, 0.008), 0.108, 0.105)
     ell(T(0.34, 0.005), (0.105, 0.165, 0.15), GRAY, trunk_basis)
-    cap(T(0.18, 0.105), T(0.34, 0.105), 0.047, 0.052,
-        RED if profile.get("abs") == 2 else SECONDARY if profile.get("abs") == 1 else GRAY)
+    cap(T(0.18, 0.105), T(0.34, 0.105), 0.047, 0.052, GRAY)
+    abs_color = RED if profile.get("abs") == 2 else SECONDARY if profile.get("abs") == 1 else GRAY
+    for row in range(3):
+        for side in (-1, 1):
+            ell(T(0.305 - row * 0.047, 0.116, side * 0.031), (0.027, 0.026, 0.031), abs_color, trunk_basis)
     for side in (-1, 1):
         pec_color = RED if profile.get("pec") == 2 else SECONDARY if profile.get("pec") == 1 else GRAY
         ell(T(0.39, 0.048, side * 0.075), (0.040, 0.085, 0.055), pec_color, trunk_basis)
@@ -184,8 +192,7 @@ def scene(kind: str, p: float, cycle: float = 0.0):
     head_up = T(0.69, 0.005)
     cap(neck, head_up - u * 0.04, 0.05, 0.045, SKIN)
     head_basis = np.array([f, Y, u])
-    ell(head_up, (0.092, 0.078, 0.112), SKIN, head_basis)
-    ell(head_up + f * 0.088 - u * 0.012, (0.018, 0.014, 0.024), SKIN, head_basis)
+    ell(head_up, (0.092, 0.078, 0.112), SKIN, head_basis)  # cabeça lisa, sem traços faciais
 
     # Lower body kinematics.
     leg_joints = {}
@@ -300,10 +307,18 @@ def scene(kind: str, p: float, cycle: float = 0.0):
         hand_points.append(world(wrist))
         biceps = RED if profile.get("biceps") == 2 else SECONDARY if profile.get("biceps") == 1 else GRAY
         triceps = RED if profile.get("triceps") == 2 else SECONDARY if profile.get("triceps") == 1 else GRAY
+        forearms = RED if profile.get("forearms") == 2 else SECONDARY if profile.get("forearms") == 1 else GRAY
         delt = RED if profile.get("delt") == 2 else SECONDARY if profile.get("delt") == 1 else GRAY
         ell(shoulder, (0.06, 0.065, 0.067), delt, trunk_basis)
-        cap(shoulder, elbow, 0.055, 0.039, biceps)
-        cap(elbow, wrist, 0.043, 0.026, triceps)
+        upper_axis = unit(elbow - shoulder)
+        front_axis = V(1.0, 0.0, 0.0) - upper_axis * upper_axis[0]
+        if np.linalg.norm(front_axis) < 1e-6:
+            front_axis = V(0.0, 1.0, 0.0) - upper_axis * upper_axis[1]
+        front_axis = unit(front_axis)
+        cap(shoulder, elbow, 0.055, 0.039, GRAY)
+        cap(shoulder + upper_axis * 0.10 + front_axis * 0.030, elbow - upper_axis * 0.035 + front_axis * 0.025, 0.034, 0.028, biceps)
+        cap(shoulder + upper_axis * 0.11 - front_axis * 0.028, elbow - upper_axis * 0.035 - front_axis * 0.024, 0.036, 0.028, triceps)
+        cap(elbow, wrist, 0.043, 0.026, forearms)
         ell(elbow, (0.033, 0.033, 0.033), SKIN)
         ell(wrist, (0.036, 0.040, 0.036), SKIN)
 
