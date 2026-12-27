@@ -96,7 +96,7 @@ export function ExerciseDetailScreen() {
                     <Text style={styles.muscleText}>Músculos: {variation.muscleGroups}</Text>
                   </View>
                 ) : null}
-</AppCard>
+              </AppCard>
             )) : (
               <AppCard><EmptyState title="Sem variações cadastradas" description="Este exercício ainda não possui variações disponíveis." /></AppCard>
             )}

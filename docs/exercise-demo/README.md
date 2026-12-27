@@ -18,7 +18,7 @@ Pacote de referência para análise da demonstração do agachamento com barra.
 
 ## Demonstração em vídeo
 
-O script gera um vídeo H.264 em 1080 × 1080, 60 FPS e 7 segundos. A sequência apresenta posição inicial, descida, pausa e subida, com vista lateral e frontal.
+O script gera um vídeo H.264 em 1080 × 1080, 60 FPS e 6,2 segundos. A sequência mantém 0,5 s de posição inicial, 3 s de descida, 0,2 s de pausa inferior, 2 s de subida e 0,5 s de transição para o loop. As legendas de fase e textos de instrução foram removidos do quadro; permanecem apenas as indicações discretas das vistas lateral e frontal.
 
 Para gerar localmente, instale Python, FFmpeg, Mesa/EGL e as dependências:
 
