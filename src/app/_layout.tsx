@@ -51,7 +51,8 @@ function AppStartup() {
 
     if (sessionExpiryCount > handledSessionExpiry.current) {
       handledSessionExpiry.current = sessionExpiryCount;
-      redirected.current = false;
+      redirected.current = true;
+      setHasLocalSession(false);
       router.replace("/");
       return;
     }
