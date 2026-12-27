@@ -4,7 +4,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { api, ApiError } from "../../../shared/api/apiClient";
 import { ExerciseDetail } from "../../../shared/api/models";
 import { MuscleTargetMap } from "../components/MuscleTargetMap";
-import { Squat3DViewer } from "../components/Squat3DViewer";
+import { SquatExerciseDemo } from "../components/SquatExerciseDemo";
 import { AppCard, AppPage, EmptyState, ErrorNotice, LoadingState, PageHeading, ScreenEntrance } from "../../../shared/components/app/AppUi";
 import { colors } from "../../../shared/theme/colors";
 
@@ -59,14 +59,7 @@ export function ExerciseDetailScreen() {
             />
             {supportsSquatDemo(exercise) ? (
               <View style={styles.demoSection}>
-                <View style={styles.demoIntro}>
-                  <Text style={styles.demoEyebrow}>TÉCNICA EM MOVIMENTO</Text>
-                  <Text style={styles.demoTitle}>Veja a execução em 3D</Text>
-                  <Text style={styles.demoDescription}>
-                    Acompanhe a descida, a posição inferior e o retorno do agachamento com barra.
-                  </Text>
-                </View>
-                <Squat3DViewer />
+                <SquatExerciseDemo />
                 <MuscleTargetMap />
               </View>
             ) : null}
@@ -103,14 +96,7 @@ export function ExerciseDetailScreen() {
                     <Text style={styles.muscleText}>Músculos: {variation.muscleGroups}</Text>
                   </View>
                 ) : null}
-                <Text style={styles.mediaNote}>
-                  {variation.media?.length
-                    ? "Demonstração cadastrada; o serviço de entrega de mídia será integrado em uma próxima etapa."
-                    : supportsSquatDemo(exercise)
-                      ? "Demonstração 3D do agachamento disponível nesta tela."
-                      : "Demonstração visual ainda não cadastrada para esta variação."}
-                </Text>
-              </AppCard>
+</AppCard>
             )) : (
               <AppCard><EmptyState title="Sem variações cadastradas" description="Este exercício ainda não possui variações disponíveis." /></AppCard>
             )}
@@ -123,10 +109,6 @@ export function ExerciseDetailScreen() {
 
 const styles = StyleSheet.create({
   demoSection: { gap: 12 },
-  demoIntro: { gap: 5, marginTop: 3 },
-  demoEyebrow: { color: colors.primary, fontSize: 8, fontWeight: "900", letterSpacing: 1.4 },
-  demoTitle: { color: colors.text, fontSize: 17, fontWeight: "900" },
-  demoDescription: { color: colors.textMuted, fontSize: 10, lineHeight: 15 },
   backButton: { alignSelf: "flex-start", paddingVertical: 5 },
   backText: { color: colors.primary, fontSize: 12, fontWeight: "800" },
   detailGrid: { flexDirection: "row", gap: 9 },
@@ -147,5 +129,4 @@ const styles = StyleSheet.create({
   instructionsText: { color: colors.textMuted, fontSize: 9, lineHeight: 15 },
   musclePill: { borderRadius: 10, backgroundColor: colors.surfaceRaised, padding: 9 },
   muscleText: { color: colors.textMuted, fontSize: 9, lineHeight: 14 },
-  mediaNote: { color: colors.textSubtle, fontSize: 8, lineHeight: 13 },
 });
