@@ -3,7 +3,6 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { api, ApiError } from "../../../shared/api/apiClient";
 import { ExerciseDetail } from "../../../shared/api/models";
-import { MuscleTargetMap } from "../components/MuscleTargetMap";
 import { ExerciseDemo, hasExerciseDemo } from "../components/ExerciseDemo";
 import { AppCard, AppPage, EmptyState, ErrorNotice, LoadingState, PageHeading, ScreenEntrance } from "../../../shared/components/app/AppUi";
 import { colors } from "../../../shared/theme/colors";
@@ -44,7 +43,6 @@ export function ExerciseDetailScreen() {
             {hasExerciseDemo(exercise.slug) ? (
               <View style={styles.demoSection}>
                 <ExerciseDemo slug={exercise.slug} />
-                <MuscleTargetMap />
               </View>
             ) : null}
             <View style={styles.detailGrid}>
