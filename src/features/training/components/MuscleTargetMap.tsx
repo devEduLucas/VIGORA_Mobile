@@ -71,7 +71,7 @@ export function MuscleTargetMap() {
         </View>
       </View>
       <Text style={styles.secondary}>
-        **Músculos auxiliares:** adutores, posteriores da coxa, panturrilhas e musculatura do core.
+        Músculos auxiliares: adutores, posteriores da coxa, panturrilhas e musculatura do core.
       </Text>
       <Text style={styles.note}>Representação anatômica esquemática dos principais grupos envolvidos no agachamento.</Text>
     </View>
