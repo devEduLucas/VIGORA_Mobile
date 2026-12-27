@@ -4,26 +4,9 @@ import { router, useLocalSearchParams } from "expo-router";
 import { api, ApiError } from "../../../shared/api/apiClient";
 import { ExerciseDetail } from "../../../shared/api/models";
 import { MuscleTargetMap } from "../components/MuscleTargetMap";
-import { SquatExerciseDemo } from "../components/SquatExerciseDemo";
+import { ExerciseDemo, hasExerciseDemo } from "../components/ExerciseDemo";
 import { AppCard, AppPage, EmptyState, ErrorNotice, LoadingState, PageHeading, ScreenEntrance } from "../../../shared/components/app/AppUi";
 import { colors } from "../../../shared/theme/colors";
-
-function supportsSquatDemo(exercise: ExerciseDetail): boolean {
-  const terms = [
-    exercise.name,
-    exercise.slug,
-    exercise.category,
-    ...(exercise.variations ?? []).flatMap((variation) => [
-      variation.name,
-      variation.slug,
-      variation.description ?? "",
-    ]),
-  ]
-    .join(" ")
-    .toLowerCase();
-
-  return terms.includes("agachamento") || terms.includes("squat");
-}
 
 export function ExerciseDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -58,9 +41,9 @@ export function ExerciseDetailScreen() {
               title={exercise.name}
               description={exercise.description || "Consulte as variações e escolha a opção adequada para sua ficha."}
             />
-            {supportsSquatDemo(exercise) ? (
+            {hasExerciseDemo(exercise.slug) ? (
               <View style={styles.demoSection}>
-                <SquatExerciseDemo />
+                <ExerciseDemo slug={exercise.slug} />
                 <MuscleTargetMap />
               </View>
             ) : null}
