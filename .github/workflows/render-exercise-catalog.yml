@@ -10,7 +10,6 @@ on:
       - "scripts/character.py"
       - "scripts/muscles.py"
       - "scripts/restore_character_asset.py"
-      - "scripts/character.npz.parts/**"
       - ".github/workflows/render-exercise-catalog.yml"
   workflow_dispatch:
 
@@ -30,6 +29,12 @@ jobs:
         uses: actions/checkout@v4
         with:
           ref: feat/exercise-demo-catalog
+      - name: Checkout pinned MPFB2 character assets
+        uses: actions/checkout@v4
+        with:
+          repository: makehumancommunity/mpfb2
+          ref: 30c159e4632ce72a6c0c6ec9650987cf432608cc
+          path: mpfb2
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
@@ -87,6 +92,12 @@ jobs:
         uses: actions/checkout@v4
         with:
           ref: feat/exercise-demo-catalog
+      - name: Checkout pinned MPFB2 character assets
+        uses: actions/checkout@v4
+        with:
+          repository: makehumancommunity/mpfb2
+          ref: 30c159e4632ce72a6c0c6ec9650987cf432608cc
+          path: mpfb2
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
@@ -135,6 +146,12 @@ jobs:
         uses: actions/checkout@v4
         with:
           ref: feat/exercise-demo-catalog
+      - name: Checkout pinned MPFB2 character assets
+        uses: actions/checkout@v4
+        with:
+          repository: makehumancommunity/mpfb2
+          ref: 30c159e4632ce72a6c0c6ec9650987cf432608cc
+          path: mpfb2
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
@@ -179,13 +196,25 @@ jobs:
         with:
           ref: feat/exercise-demo-catalog
           fetch-depth: 0
+      - name: Checkout pinned MPFB2 character assets
+        uses: actions/checkout@v4
+        with:
+          repository: makehumancommunity/mpfb2
+          ref: 30c159e4632ce72a6c0c6ec9650987cf432608cc
+          path: mpfb2
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install model build dependencies
+        run: python -m pip install numpy scipy
       - name: Download rendered videos
         uses: actions/download-artifact@v4
         with:
           pattern: exercise-video-*
           path: assets/exercises
           merge-multiple: true
-      - name: Restore and verify the exact supplied character asset
+      - name: Rebuild and verify the exact supplied character asset
         run: python scripts/restore_character_asset.py
       - name: Commit catalog videos and the character asset without racing other jobs
         shell: bash
@@ -193,12 +222,11 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add assets/exercises/*.mp4 scripts/character.npz
-          git rm scripts/character.npz.parts/*.b64
           if git diff --cached --quiet; then
             echo "Exercise demonstration videos are already up to date."
             exit 0
           fi
-          git commit -m "chore(training): add exercise catalog demonstration videos"
+          git commit -m "chore(training): render catalog with Claude's shared anatomical rig"
           git fetch origin feat/exercise-demo-catalog
           for path in scripts/render_exercise_catalog.py scripts/render_squat_realistic.py scripts/character.py scripts/muscles.py scripts/restore_character_asset.py; do
             local_script="$(git rev-parse "HEAD:$path")"
