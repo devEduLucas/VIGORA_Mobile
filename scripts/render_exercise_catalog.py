@@ -446,8 +446,34 @@ def views_for(kind):
     ]
 
 
-def draw_line(view, a, b, radius, color):
-    return base.cylinder(a, b, radius, color)
+def draw_line(view, a, b, radius, color, segments=32):
+    # Stable frame for horizontal, diagonal and vertical machine members.
+    axis = unit(b - a)
+    reference = V(0.0, 0.0, 1.0) if abs(axis[2]) < 0.90 else V(1.0, 0.0, 0.0)
+    tangent = unit(np.cross(axis, reference))
+    bitangent = np.cross(axis, tangent)
+    vertices = []
+    for index in range(segments):
+        angle0 = 2 * math.pi * index / segments
+        angle1 = 2 * math.pi * (index + 1) / segments
+        radial0 = tangent * math.cos(angle0) + bitangent * math.sin(angle0)
+        radial1 = tangent * math.cos(angle1) + bitangent * math.sin(angle1)
+        for point, normal in (
+            (a + radial0 * radius, radial0),
+            (b + radial0 * radius, radial0),
+            (b + radial1 * radius, radial1),
+            (a + radial0 * radius, radial0),
+            (b + radial1 * radius, radial1),
+            (a + radial1 * radius, radial1),
+            (a, -axis),
+            (a + radial0 * radius, -axis),
+            (a + radial1 * radius, -axis),
+            (b, axis),
+            (b + radial0 * radius, axis),
+            (b + radial1 * radius, axis),
+        ):
+            vertices.append([*point, *normal, *color])
+    return np.asarray(vertices, dtype="f4")
 
 
 def render_view(view, body_mesh, equipment):
