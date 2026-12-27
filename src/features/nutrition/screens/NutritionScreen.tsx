@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Modal,
   Pressable,
@@ -60,28 +60,40 @@ export function NutritionScreen() {
   const [proteinTarget, setProteinTarget] = useState("");
   const [carbTarget, setCarbTarget] = useState("");
   const [fatTarget, setFatTarget] = useState("");
+  const loadSequence = useRef(0);
 
   const load = useCallback(async () => {
+    const requestId = ++loadSequence.current;
     setLoading(true);
     setError("");
-    const [daily, mealPage] = await Promise.allSettled([
-      api.get<NutritionDailySummary>("/nutrition/summary/daily"),
-      api.get<ApiPage<MealSummary>>("/nutrition/meals" + toQuery({ page: 0, size: 30 })),
-    ]);
 
-    setDailyUnavailable(daily.status === "rejected");
-    if (daily.status === "fulfilled") setSummary(daily.value);
-    else setSummary(null);
+    try {
+      const [daily, mealPage] = await Promise.allSettled([
+        api.get<NutritionDailySummary>("/nutrition/summary/daily"),
+        api.get<ApiPage<MealSummary>>("/nutrition/meals" + toQuery({ page: 0, size: 30 })),
+      ]);
 
-    setMealsUnavailable(mealPage.status === "rejected");
-    if (mealPage.status === "fulfilled") setMeals(mealPage.value.content || []);
-    else setMeals([]);
+      if (requestId !== loadSequence.current) return;
 
-    if (daily.status === "rejected" && mealPage.status === "rejected") {
-      const reason = daily.reason;
-      setError(reason instanceof ApiError ? reason.message : "Não foi possível carregar seu diário.");
+      setDailyUnavailable(daily.status === "rejected");
+      if (daily.status === "fulfilled") setSummary(daily.value);
+      else setSummary(null);
+
+      setMealsUnavailable(mealPage.status === "rejected");
+      if (mealPage.status === "fulfilled") setMeals(mealPage.value.content || []);
+      else setMeals([]);
+
+      if (daily.status === "rejected" && mealPage.status === "rejected") {
+        const reason = daily.reason;
+        setError(reason instanceof ApiError ? reason.message : "Não foi possível carregar seu diário.");
+      }
+    } catch (reason) {
+      if (requestId === loadSequence.current) {
+        setError(reason instanceof ApiError ? reason.message : "Não foi possível atualizar seu diário.");
+      }
+    } finally {
+      if (requestId === loadSequence.current) setLoading(false);
     }
-    setLoading(false);
   }, []);
 
   useEffect(() => {
