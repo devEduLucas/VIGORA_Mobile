@@ -12,7 +12,8 @@ export function SquatExerciseDemo() {
 
   return (
     <View accessible accessibilityLabel="Demonstração animada do agachamento com barra" style={styles.frame}>
-      <VideoView player={player} style={styles.video} contentFit="contain" nativeControls={false} />
+      {/* Expo Web narrows the prop to its concrete class; useVideoPlayer returns the cross-platform interface. */}
+      <VideoView player={player as never} style={styles.video} contentFit="contain" nativeControls={false} />
     </View>
   );
 }
