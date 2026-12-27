@@ -1,64 +1,59 @@
-# Demonstrações do catálogo de exercícios
+# Demonstrações 3D do VIGORA
 
-## Cobertura
+## Modelo anatômico compartilhado
 
-O catálogo oficial do backend possui 20 exercícios principais. Esta entrega adiciona demonstrações para 19 deles e mantém o vídeo de agachamento já aprovado:
+Todos os exercícios usam o mesmo personagem fornecido no pacote VIGORA_boneco_v2.zip:
 
-| Exercício | Slug | Demonstração |
-|---|---|---|
-| Supino reto | `supino-reto` | Supino horizontal com barra |
-| Supino inclinado | `supino-inclinado` | Supino em banco inclinado |
-| Crucifixo | `crucifixo` | Abertura e fechamento dos braços |
-| Desenvolvimento de ombros | `desenvolvimento-ombros` | Press acima da cabeça |
-| Elevação lateral | `elevacao-lateral` | Abdução dos braços |
-| Tríceps na polia | `triceps-polia` | Extensão de cotovelos na polia |
-| Puxada alta | `puxada-alta` | Puxada da barra à parte superior do peito |
-| Remada baixa | `remada-baixa` | Remada sentada |
-| Remada curvada | `remada-curvada` | Remada com tronco inclinado |
-| Rosca direta | `rosca-direta` | Flexão de cotovelos com barra |
-| Rosca martelo | `rosca-martelo` | Flexão com pegada neutra |
-| Agachamento | `agachamento` | Reutiliza o vídeo existente `squat-barbell.mp4` |
-| Leg press | `leg-press` | Flexão e extensão no leg press |
-| Cadeira extensora | `cadeira-extensora` | Extensão de joelhos |
-| Mesa flexora | `mesa-flexora` | Flexão de joelhos em decúbito ventral |
-| Stiff | `stiff` | Dobradiça de quadril com barra |
-| Elevação de panturrilhas | `elevacao-panturrilhas` | Flexão plantar em pé |
-| Abdominal na máquina | `abdominal` | Flexão controlada do tronco |
-| Corrida | `corrida` | Corrida contínua na esteira |
-| Bicicleta ergométrica | `bicicleta-ergometrica` | Pedalada contínua |
+- **scripts/character.py**: malha subdividida, rig de 52 ossos, pesos de pele, pose por dual quaternion, escultura e renderizador Studio.
+- **scripts/character.npz**: geometria, faces, pesos e juntas serializados. É o asset binário necessário para carregar o personagem sem instalar o pacote de criação MakeHuman/MPFB2.
+- **scripts/muscles.py**: mapa anatômico usado para esculpir sulcos e pintar os músculos.
+- **scripts/render_squat_realistic.py**: renderizador de referência do agachamento, mantido a partir do pacote recebido.
 
-As variações de equipamento de um mesmo exercício reutilizam a demonstração do exercício principal. Exercícios personalizados não recebem demonstração automática.
+Esses quatro arquivos são a fonte de verdade da aparência. Para mudar somente a execução, não redesenhe nem edite a malha, o rig, a escultura, o mapa de músculos ou os materiais do personagem.
 
-## Padrão de renderização
+## Execuções por exercício
 
-- Personagem anatômico procedural reutilizável: corpo humanoide musculoso, cabeça lisa sem traços faciais, acabamento branco/cinza claro e short preto de treino.
-- Músculos-alvo destacados diretamente na malha durante toda a execução: vermelho intenso para o grupo principal, vermelho/rosa suave para os secundários e acabamento neutro nos demais grupos.
-- Materiais, iluminação, proporções e vistas lateral/frontal consistentes entre o agachamento e o restante do catálogo.
-- Renderização local em Python/ModernGL; não depende de API externa nem de serviço proprietário de personagens.
-- MP4 H.264 em 1080 × 1080.
-- 60 FPS constantes.
-- Duração de aproximadamente 6,2 segundos.
-- Repetição contínua e silenciosa no player.
-- Cadência controlada para movimentos de força; ciclo contínuo para corrida e bicicleta.
+- **scripts/render_exercise_catalog.py**: gera os outros 19 movimentos usando Character e Studio diretamente. O personagem não é recriado com primitivas: as articulações são movimentadas no rig original, com comprimentos dos ossos preservados.
+- **scripts/render_squat_realistic.py**: mantém a execução do agachamento fornecida junto com o novo personagem.
+- **src/features/training/components/ExerciseDemo.tsx**: player compartilhado; escolhe o MP4 pelo exercise.slug.
+- **src/features/training/screens/ExerciseDetailScreen.tsx**: integra o vídeo à tela de detalhes. Os músculos-alvo já são destacados no próprio personagem renderizado, por isso não é usado um mapa estático do agachamento para todos os exercícios.
 
-## Arquivos principais
+## Exercícios renderizados
 
-- `scripts/render_squat.py`: renderizador do agachamento e referência de materiais, geometria, iluminação, câmeras e buffers do personagem.
-- `scripts/render_exercise_catalog.py`: poses e movimentos do restante do catálogo.
-- `src/features/training/components/ExerciseDemo.tsx`: registro estático de vídeos e player compartilhado.
-- `src/features/training/screens/ExerciseDetailScreen.tsx`: seleciona a demonstração pelo slug retornado pela API.
-- `src/features/training/components/MuscleTargetMap.tsx`: mapa atual reutilizado temporariamente nos demais exercícios, conforme decisão do produto.
+Supino reto, supino inclinado, crucifixo, desenvolvimento de ombros, elevação lateral, tríceps na polia, puxada alta, remada baixa, remada curvada, rosca direta, rosca martelo, leg press, cadeira extensora, mesa flexora, stiff, elevação de panturrilhas, abdominal, corrida e bicicleta ergométrica, além do agachamento.
 
-## Geração local
+## Padrão dos vídeos
 
-Instale Python 3.12, FFmpeg, EGL/Mesa e as dependências:
+- MP4 H.264, 1080 × 1080, 60 FPS e aproximadamente 6,2 segundos.
+- Render do personagem com o mesmo shader/estúdio e a mesma malha anatômica em todas as execuções.
+- Músculo principal em vermelho intenso e músculos secundários em vermelho mais suave.
+- Repetição contínua e silenciosa pelo expo-video.
+- Movimentos de força com descida/retorno controlados; corrida e bicicleta em ciclo contínuo.
+
+## Asset binário do personagem
+
+O arquivo scripts/character.npz é enviado ao repositório em partes Base64 dentro de scripts/character.npz.parts/, para preservar exatamente os bytes do modelo. Antes de executar o renderizador, reconstitua o arquivo original:
 
 ```bash
-python -m pip install numpy scikit-image moderngl pillow
-python scripts/render_exercise_catalog.py --check
-python scripts/render_exercise_catalog.py supino-reto
+python scripts/restore_character_asset.py
 ```
 
-## Geração no GitHub Actions
+O script valida o SHA-256 7458d088d4d2bc47863d09f9ec1a186f7829ded0c3a9962df1c2f298aa788a8b antes de gravar o NPZ. Não há conversão, quantização ou alteração de pesos e vértices. A publicação automatizada adiciona o NPZ restaurado ao repositório e remove as partes temporárias.
 
-O workflow `.github/workflows/render-exercise-catalog.yml` valida os perfis, renderiza os 19 vídeos em paralelo, verifica resolução/FPS/duração e publica todos em um único commit. Assim os jobs de render não concorrem para atualizar a branch.
+## Renderização local
+
+Requisitos: Python 3.12, FFmpeg, dependências EGL/Mesa e bibliotecas Python.
+
+```bash
+python -m pip install numpy scipy moderngl pillow
+python scripts/restore_character_asset.py
+python scripts/render_exercise_catalog.py --check
+python scripts/render_exercise_catalog.py supino-reto
+python scripts/render_squat_realistic.py
+```
+
+O comando --check valida os 19 exercícios, a geometria e os comprimentos dos segmentos ósseos. A renderização requer moderngl e um contexto OpenGL/EGL disponível.
+
+## GitHub Actions
+
+O workflow .github/workflows/render-exercise-catalog.yml reconstitui e verifica o asset original, instala as dependências, valida o rig, renderiza os 19 exercícios em paralelo e renderiza separadamente o agachamento de referência. Todos os MP4s são publicados em um único commit na branch feat/exercise-demo-catalog para evitar disputa entre jobs.
