@@ -27,6 +27,7 @@ const styles = StyleSheet.create({
     backgroundColor: "#080D0A",
     borderRadius: 18,
     overflow: "hidden",
+    transform: [{ scale: 1.02}]
   },
   video: { width: "100%", height: "100%" },
 });

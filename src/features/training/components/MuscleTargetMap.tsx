@@ -1,7 +1,7 @@
 import { Image, StyleSheet, Text, View } from "react-native";
 import { colors } from "../../../shared/theme/colors";
 
-const squatMuscleTargets = require("../../../../assets/exercises/squat-muscle-targets.jpg");
+const squatMuscleTargets = require("../../../../assets/exercises/f9909800-5f62-4e59-843a-6b48168769bb.webp");
 
 export function MuscleTargetMap() {
   return (
@@ -43,15 +43,15 @@ const styles = StyleSheet.create({
   title: { color: colors.text, fontSize: 14, fontWeight: "800" },
   imageFrame: {
     width: "100%",
-    aspectRatio: 1.5,
+    aspectRatio: 1,
     borderRadius: 13,
     backgroundColor: "#FFFFFF",
     overflow: "hidden",
   },
-  image: { width: "100%", height: "100%" },
+  image: { width: "100%", height: "100%", transform: [{ scale: 1.22 }]},
   legend: { flexDirection: "row", flexWrap: "wrap", columnGap: 18, rowGap: 10, paddingTop: 2 },
   legendItem: { flexDirection: "row", alignItems: "center", gap: 7 },
-  swatch: { width: 10, height: 10, borderRadius: 5 },
+  swatch: { width: 12, height: 15, borderRadius: 5 },
   primarySwatch: { backgroundColor: "#F52F37" },
   secondarySwatch: { backgroundColor: "#E87870" },
   legendText: { color: colors.textMuted, fontSize: 10, fontWeight: "700" },
