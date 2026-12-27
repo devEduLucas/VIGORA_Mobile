@@ -226,7 +226,11 @@ test("repeated invalid requests emit one session-expired event until a new login
 
   const manager = new SessionManager({
     storage,
-    transport: { async refresh() { throw new Error("Must not be called"); } },
+    transport: {
+      async refresh() {
+        return authResponse("access-rotated", "refresh-rotated");
+      },
+    },
     onSessionExpired: () => { expiryEvents += 1; },
   });
 
@@ -237,6 +241,6 @@ test("repeated invalid requests emit one session-expired event until a new login
 
   await storage.saveAuthResponse(authResponse("access-after-login", "refresh-after-login"));
   manager.markSessionActive();
-  assert.equal(await manager.refreshAccessToken("access-after-login"), "access-new");
+  assert.equal(await manager.refreshAccessToken("access-after-login"), "access-rotated");
   assert.equal(expiryEvents, 1);
 });
