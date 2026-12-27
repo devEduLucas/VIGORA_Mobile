@@ -3,7 +3,7 @@ import { Stack, router } from "expo-router";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { StatusBar, StyleSheet, View } from "react-native";
 import * as SplashScreen from "expo-splash-screen";
-import { hasStoredSession, restoreSession } from "../shared/auth/authService";
+import { restoreSession } from "../shared/auth/authService";
 import { onSessionExpired } from "../shared/auth/sessionEvents";
 import { SplashIntro } from "../shared/components/splash/SplashIntro";
 import { colors } from "../shared/theme/colors";
@@ -24,13 +24,10 @@ function AppStartup() {
 
     async function restoreLocalState() {
       try {
-        // A navegação depende apenas da leitura local. A validação remota roda em
-        // paralelo para não prender a splash se a API estiver fria ou indisponível.
-        const hasSession = await hasStoredSession();
+        // A restauração é local e não prende a splash. O primeiro endpoint protegido
+        // valida o access token e aciona o refresh compartilhado somente após HTTP 401.
+        const hasSession = await restoreSession();
         if (active) setHasLocalSession(hasSession);
-        void restoreSession().catch(() => {
-          // Falhas transitórias mantêm a sessão local; o cliente HTTP tentará novamente.
-        });
       } catch {
         if (active) setHasLocalSession(false);
       } finally {
