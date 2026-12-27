@@ -459,7 +459,8 @@ export function Squat3DViewer() {
     };
   }, []);
 
-  const onContextCreate = useCallback((gl: ExpoWebGLRenderingContext) => {
+  const onContextCreate = useCallback((context: ExpoWebGLRenderingContext | WebGLRenderingContext) => {
+    const gl = context as ExpoWebGLRenderingContext;
     try {
       const renderer = createSceneRenderer(gl);
       disposeRef.current = renderer.dispose;
@@ -556,7 +557,7 @@ const styles = StyleSheet.create({
   canvasFrame: { height: 300, backgroundColor: colors.background },
   canvas: { width: "100%", height: "100%" },
   errorOverlay: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: 28,
