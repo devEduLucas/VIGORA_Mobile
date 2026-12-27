@@ -3,8 +3,27 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { api, ApiError } from "../../../shared/api/apiClient";
 import { ExerciseDetail } from "../../../shared/api/models";
+import { MuscleTargetMap } from "../components/MuscleTargetMap";
+import { SquatExerciseDemo } from "../components/SquatExerciseDemo";
 import { AppCard, AppPage, EmptyState, ErrorNotice, LoadingState, PageHeading, ScreenEntrance } from "../../../shared/components/app/AppUi";
 import { colors } from "../../../shared/theme/colors";
+
+function supportsSquatDemo(exercise: ExerciseDetail): boolean {
+  const terms = [
+    exercise.name,
+    exercise.slug,
+    exercise.category,
+    ...(exercise.variations ?? []).flatMap((variation) => [
+      variation.name,
+      variation.slug,
+      variation.description ?? "",
+    ]),
+  ]
+    .join(" ")
+    .toLowerCase();
+
+  return terms.includes("agachamento") || terms.includes("squat");
+}
 
 export function ExerciseDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -26,18 +45,25 @@ export function ExerciseDetailScreen() {
   return (
     <AppPage>
       <ScreenEntrance>
+        <View style={styles.content}>
         <Pressable onPress={() => router.back()} style={styles.backButton}>
           <Text style={styles.backText}>‹  Catálogo de exercícios</Text>
         </Pressable>
         {loading ? <LoadingState label="Carregando exercício..." /> : null}
         {error ? <ErrorNotice message={error} /> : null}
         {exercise ? (
-          <>
+          <View style={styles.exerciseContent}>
             <PageHeading
               eyebrow={exercise.category}
               title={exercise.name}
               description={exercise.description || "Consulte as variações e escolha a opção adequada para sua ficha."}
             />
+            {supportsSquatDemo(exercise) ? (
+              <View style={styles.demoSection}>
+                <SquatExerciseDemo />
+                <MuscleTargetMap />
+              </View>
+            ) : null}
             <View style={styles.detailGrid}>
               <AppCard style={styles.detailTile}>
                 <Text style={styles.tileValue}>{exercise.variations?.length || 0}</Text>
@@ -48,8 +74,9 @@ export function ExerciseDetailScreen() {
                 <Text style={styles.tileLabel}>NÍVEL</Text>
               </AppCard>
             </View>
-            <Text style={styles.sectionTitle}>Variações disponíveis</Text>
-            {exercise.variations?.length ? exercise.variations.map((variation, index) => (
+            <View style={styles.variationsSection}>
+              <Text style={styles.sectionTitle}>Variações disponíveis</Text>
+              {exercise.variations?.length ? exercise.variations.map((variation, index) => (
               <AppCard key={variation.id} style={styles.variationCard}>
                 <View style={styles.variationTop}>
                   <View style={styles.variationIndex}><Text style={styles.variationIndexText}>{String(index + 1).padStart(2, "0")}</Text></View>
@@ -71,30 +98,31 @@ export function ExerciseDetailScreen() {
                     <Text style={styles.muscleText}>Músculos: {variation.muscleGroups}</Text>
                   </View>
                 ) : null}
-                <Text style={styles.mediaNote}>
-                  {variation.media?.length
-                    ? "Demonstração cadastrada; o serviço de entrega de mídia será integrado em uma próxima etapa."
-                    : "Demonstração visual ainda não cadastrada para esta variação."}
-                </Text>
               </AppCard>
-            )) : (
-              <AppCard><EmptyState title="Sem variações cadastradas" description="Este exercício ainda não possui variações disponíveis." /></AppCard>
-            )}
-          </>
+              )) : (
+                <AppCard><EmptyState title="Sem variações cadastradas" description="Este exercício ainda não possui variações disponíveis." /></AppCard>
+              )}
+            </View>
+          </View>
         ) : null}
+        </View>
       </ScreenEntrance>
     </AppPage>
   );
 }
 
 const styles = StyleSheet.create({
+  content: { width: "100%", gap: 20 },
+  exerciseContent: { width: "100%", gap: 18 },
+  demoSection: { width: "100%", gap: 18 },
+  variationsSection: { width: "100%", gap: 14, marginTop: 4 },
   backButton: { alignSelf: "flex-start", paddingVertical: 5 },
   backText: { color: colors.primary, fontSize: 12, fontWeight: "800" },
-  detailGrid: { flexDirection: "row", gap: 9 },
+  detailGrid: { flexDirection: "row", gap: 12, marginTop: 2 },
   detailTile: { flex: 1, alignItems: "center", padding: 13 },
   tileValue: { color: colors.text, fontSize: 16, fontWeight: "900" },
   tileLabel: { color: colors.textSubtle, fontSize: 7, fontWeight: "900", letterSpacing: 1, marginTop: 4 },
-  sectionTitle: { color: colors.text, fontSize: 16, fontWeight: "900" },
+  sectionTitle: { color: colors.text, fontSize: 16, fontWeight: "900", lineHeight: 22 },
   variationCard: { gap: 12 },
   variationTop: { flexDirection: "row", alignItems: "center", gap: 10 },
   variationIndex: { width: 34, height: 34, borderRadius: 11, backgroundColor: colors.primaryMuted, justifyContent: "center", alignItems: "center" },
@@ -108,5 +136,4 @@ const styles = StyleSheet.create({
   instructionsText: { color: colors.textMuted, fontSize: 9, lineHeight: 15 },
   musclePill: { borderRadius: 10, backgroundColor: colors.surfaceRaised, padding: 9 },
   muscleText: { color: colors.textMuted, fontSize: 9, lineHeight: 14 },
-  mediaNote: { color: colors.textSubtle, fontSize: 8, lineHeight: 13 },
 });
