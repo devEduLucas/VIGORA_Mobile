@@ -185,7 +185,7 @@ class Character:
 
 GEOM = """#version 330
 in vec3 p, n, c; in vec2 m; uniform mat4 view, proj, light; out vec3 wp, wn, vp, vc; out vec2 vm; out vec4 lp;
-vec4 e=view*vec4(p,1); vp=e.xyz; lp=light*vec4(p,1); gl_Position=proj*e; }"""
+void main(){ wp=p; wn=n; vc=c; vm=m; vec4 e=view*vec4(p,1); vp=e.xyz; lp=light*vec4(p,1); gl_Position=proj*e; }"""
 LIT = """#version 330
 in vec3 wp, wn, vp, vc; in vec2 vm; in vec4 lp; uniform vec3 eye, K; uniform sampler2DShadow sm; uniform mat4 view;
 layout(location=0) out vec4 o; layout(location=1) out vec4 op; layout(location=2) out vec4 on;
