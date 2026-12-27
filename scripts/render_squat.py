@@ -13,7 +13,7 @@ FPS, SIZE, VOX = 60, 1080, 0.0065
 PHASES = [
     ("Início", 0.5, 0, 0, "POSIÇÃO INICIAL", "Barra no trapézio · abdômen firme · inspire"),
     ("Descida", 3.0, 0, 1, "DESCIDA · 3 s", "Quadril para trás e para baixo · joelhos na direção dos pés"),
-    ("Pausa", 1.0, 1, 1, "PAUSA · 1 s", "Coxas na paralela · coluna neutra · pés inteiros no chão"),
+    ("Pausa", 0.2, 1, 1, "PAUSA · 0,2 s", "Coxas na paralela · coluna neutra · pés inteiros no chão"),
     ("Subida", 2.0, 1, 0, "SUBIDA · 2 s", "Empurre o chão · peito e quadril sobem juntos · expire"),
     ("Início", 0.5, 0, 0, "POSIÇÃO INICIAL", "Barra no trapézio · abdômen firme · inspire"),
 ]
@@ -217,19 +217,9 @@ def compose(idx, d):
     for y in range(250, int(floor), 26):  # trajetória da barra = meio do pé
         g.line([(330, y), (330, y + 12)], fill=(255, 255, 255, 80), width=2)
     g.line([(660, 185), (660, 960)], fill="#1C2621", width=2)
-    _, _, _, _, title, cue = PHASES[idx]
-    g.text((540, 55), title, font=font(54, True), fill="#FFFFFF", anchor="mm")
-    g.text((540, 125), cue, font=font(29), fill="#C9D4CE", anchor="mm")
-    g.text((28, 185), "LADO", font=font(28, True), fill="#8FA096")
-    g.text((688, 185), "FRENTE", font=font(28, True), fill="#8FA096")
-    g.text((345, floor - 45), "linha da barra", font=font(22), fill="#8FA096")
-    g.rounded_rectangle([688, 232, 712, 252], 6, fill="#FF4D5A")
-    g.text((722, 229), "quadríceps e glúteos", font=font(22), fill="#C9D4CE")
-    for i, label in enumerate(["Início", "Descida", "Pausa", "Subida"]):
-        x = 28 + i * 260
-        on = label == PHASES[idx][0]
-        g.rounded_rectangle([x, 1008, x + 244, 1062], 14, fill="#FF4D5A" if on else "#17201B")
-        g.text((x + 122, 1035), label, font=font(30, True), fill="#FFFFFF" if on else "#8FA096", anchor="mm")
+    # Keep only discreet orientation labels; phase names and coaching copy live in the app UI.
+    g.text((28, 185), "LATERAL", font=font(22, True), fill="#8FA096")
+    g.text((688, 185), "FRONTAL", font=font(22, True), fill="#8FA096")
     return frame
 
 
@@ -250,6 +240,9 @@ def check():
         assert abs(T(.52, -.085)[0] - MIDFOOT) < 1e-9, "barra fora do meio do pé"
         assert 0 < np.degrees(phi) < 45, "tronco fora da faixa"
     frames = list(timeline())
+    expected_frames = round(sum(phase[1] for phase in PHASES) * FPS)
+    assert len(frames) == expected_frames == 372, "duration and 60 FPS frame count"
+    assert round(PHASES[2][1] * FPS) == 12, "bottom pause must remain 0.2 seconds"
     assert frames[0][1] == frames[-1][1] == 0 and PHASES[0][4:] == PHASES[-1][4:], "loop"
 
 

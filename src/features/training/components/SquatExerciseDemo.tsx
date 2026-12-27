@@ -11,7 +11,7 @@ export function SquatExerciseDemo() {
   });
 
   return (
-    <View accessible accessibilityLabel="Demonstração do agachamento com barra, vista de lado e de frente: posição inicial, descida em 3 segundos, pausa de 1 segundo com coxas na paralela e subida em 2 segundos. Joelhos na direção dos pés e coluna neutra." style={styles.frame}>
+    <View accessible accessibilityLabel="Demonstração contínua do agachamento com barra, em vistas lateral e frontal. Descida controlada em 3 segundos, transição inferior breve de 0,2 segundo e subida em 2 segundos, com joelhos alinhados aos pés e coluna neutra." style={styles.frame}>
       {/* Expo Web narrows the prop to its concrete class; useVideoPlayer returns the cross-platform interface. */}
       <VideoView player={player as never} style={styles.video} contentFit="contain" nativeControls={false} />
     </View>

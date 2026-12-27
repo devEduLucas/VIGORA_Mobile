@@ -52,7 +52,7 @@ jobs:
           test "$width" = "1080"
           test "$height" = "1080"
           test "$fps" = "60/1"
-          python -c "assert 6.9 <= float('$duration') <= 7.1, '$duration'"
+          python -c "assert 6.1 <= float('$duration') <= 6.3, '$duration'"
 
       - name: Commit generated demonstration
         run: |

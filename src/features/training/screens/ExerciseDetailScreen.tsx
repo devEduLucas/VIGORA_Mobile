@@ -108,7 +108,7 @@ export function ExerciseDetailScreen() {
 }
 
 const styles = StyleSheet.create({
-  demoSection: { gap: 12 },
+  demoSection: { gap: 18, marginTop: 8, marginBottom: 8 },
   backButton: { alignSelf: "flex-start", paddingVertical: 5 },
   backText: { color: colors.primary, fontSize: 12, fontWeight: "800" },
   detailGrid: { flexDirection: "row", gap: 9 },
