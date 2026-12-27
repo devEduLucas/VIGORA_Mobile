@@ -218,7 +218,7 @@ O serviço interpreta erros RFC 9457 do Spring, priorizando o campo detail e exi
 - Sequência ilustrada em três atos: halteres e força, prato equilibrado e nutrição, painel de indicadores e evolução.
 - Composições desenhadas com componentes nativos do React Native, sem renderer 3D ou dependência de contexto gráfico.- Transições suaves entre os três atos, entrada sequencial da marca e dos textos, brilho ambiental, indicador de progresso e fade de saída.
 - A animação respeita a preferência de reduzir movimento do sistema.
-- A abertura restaura a sessão pelo SecureStore e tenta rotacionar o refresh token antes de abrir a área autenticada. Falhas de rede preservam a sessão local; refresh token rejeitado pelo servidor limpa os tokens e retorna ao login.
+- A abertura restaura a presença local das credenciais pelo SecureStore sem depender da rede e sem rotacionar tokens desnecessariamente. O primeiro endpoint protegido valida o access token e aciona uma rotação compartilhada somente após HTTP 401. Refresh token rejeitado limpa access token, refresh token e usuário local e retorna ao login; falhas transitórias de rede/servidor preservam a sessão para nova tentativa.
 - Com sessão local, segue para o dashboard; sem sessão, segue para o login.
 - Alterações no splash nativo em `app.json` exigem novo build Android/iOS. A intro JavaScript pode ser testada no Expo Go com o SDK compatível.
 
