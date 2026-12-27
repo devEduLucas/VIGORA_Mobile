@@ -46,7 +46,11 @@ export class SessionProtocolError extends Error {
 export class SessionManager {
   private refreshInFlight: Promise<string | null> | null = null;
 
-  constructor(private readonly options: SessionManagerOptions) {}
+  private readonly options: SessionManagerOptions;
+
+  constructor(options: SessionManagerOptions) {
+    this.options = options;
+  }
 
   async restoreSession(): Promise<boolean> {
     const { storage } = this.options;
