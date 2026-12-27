@@ -31,7 +31,10 @@ As variações de equipamento de um mesmo exercício reutilizam a demonstração
 
 ## Padrão de renderização
 
-- Mesmo personagem anatômico procedural, materiais, iluminação e vistas lateral/frontal do renderizador do agachamento.
+- Personagem anatômico procedural reutilizável: corpo humanoide musculoso, cabeça lisa sem traços faciais, acabamento branco/cinza claro e short preto de treino.
+- Músculos-alvo destacados diretamente na malha durante toda a execução: vermelho intenso para o grupo principal, vermelho/rosa suave para os secundários e acabamento neutro nos demais grupos.
+- Materiais, iluminação, proporções e vistas lateral/frontal consistentes entre o agachamento e o restante do catálogo.
+- Renderização local em Python/ModernGL; não depende de API externa nem de serviço proprietário de personagens.
 - MP4 H.264 em 1080 × 1080.
 - 60 FPS constantes.
 - Duração de aproximadamente 6,2 segundos.
@@ -40,7 +43,7 @@ As variações de equipamento de um mesmo exercício reutilizam a demonstração
 
 ## Arquivos principais
 
-- `scripts/render_squat.py`: renderizador original do agachamento, reutilizado para materiais, geometria, iluminação, câmeras e buffers.
+- `scripts/render_squat.py`: renderizador do agachamento e referência de materiais, geometria, iluminação, câmeras e buffers do personagem.
 - `scripts/render_exercise_catalog.py`: poses e movimentos do restante do catálogo.
 - `src/features/training/components/ExerciseDemo.tsx`: registro estático de vídeos e player compartilhado.
 - `src/features/training/screens/ExerciseDetailScreen.tsx`: seleciona a demonstração pelo slug retornado pela API.
