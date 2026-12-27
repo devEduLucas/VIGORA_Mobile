@@ -6,7 +6,11 @@ on:
       - feat/exercise-demo-catalog
     paths:
       - "scripts/render_exercise_catalog.py"
-      - "scripts/render_squat.py"
+      - "scripts/render_squat_realistic.py"
+      - "scripts/character.py"
+      - "scripts/muscles.py"
+      - "scripts/restore_character_asset.py"
+      - "scripts/character.npz.parts/**"
       - ".github/workflows/render-exercise-catalog.yml"
   workflow_dispatch:
 
@@ -35,7 +39,9 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y ffmpeg libegl1 libgl1 libgl1-mesa-dri libgles2 fonts-dejavu-core
       - name: Install Python dependencies
-        run: python -m pip install numpy scikit-image moderngl pillow
+        run: python -m pip install numpy scipy moderngl pillow
+      - name: Restore the exact supplied character asset
+        run: python scripts/restore_character_asset.py
       - name: Validate all 19 movement profiles
         env:
           EGL_PLATFORM: surfaceless
@@ -90,7 +96,9 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y ffmpeg libegl1 libgl1 libgl1-mesa-dri libgles2 fonts-dejavu-core
       - name: Install Python dependencies
-        run: python -m pip install numpy scikit-image moderngl pillow
+        run: python -m pip install numpy scipy moderngl pillow
+      - name: Restore the exact supplied character asset
+        run: python scripts/restore_character_asset.py
       - name: Render exercise video
         run: python scripts/render_exercise_catalog.py "${{ matrix.slug }}"
       - name: Validate MP4 dimensions, frame rate and duration
@@ -136,9 +144,11 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y ffmpeg libegl1 libgl1 libgl1-mesa-dri libgles2 fonts-dejavu-core
       - name: Install Python dependencies
-        run: python -m pip install numpy scikit-image moderngl pillow
-      - name: Render squat demonstration
-        run: python scripts/render_squat.py
+        run: python -m pip install numpy scipy moderngl pillow
+      - name: Restore the exact supplied character asset
+        run: python scripts/restore_character_asset.py
+      - name: Render squat demonstration using the supplied character model
+        run: python scripts/render_squat_realistic.py
       - name: Validate squat video dimensions, frame rate and duration
         shell: bash
         run: |
@@ -175,23 +185,28 @@ jobs:
           pattern: exercise-video-*
           path: assets/exercises
           merge-multiple: true
-      - name: Commit catalog videos without racing other jobs
+      - name: Restore and verify the exact supplied character asset
+        run: python scripts/restore_character_asset.py
+      - name: Commit catalog videos and the character asset without racing other jobs
         shell: bash
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add assets/exercises/*.mp4
+          git add assets/exercises/*.mp4 scripts/character.npz
+          git rm scripts/character.npz.parts/*.b64
           if git diff --cached --quiet; then
             echo "Exercise demonstration videos are already up to date."
             exit 0
           fi
           git commit -m "chore(training): add exercise catalog demonstration videos"
           git fetch origin feat/exercise-demo-catalog
-          local_script="$(git rev-parse HEAD:scripts/render_exercise_catalog.py)"
-          remote_script="$(git rev-parse origin/feat/exercise-demo-catalog:scripts/render_exercise_catalog.py)"
-          if [ "$local_script" != "$remote_script" ]; then
-            echo "Render source changed while jobs were running; refusing to publish stale videos."
-            exit 1
-          fi
+          for path in scripts/render_exercise_catalog.py scripts/render_squat_realistic.py scripts/character.py scripts/muscles.py scripts/restore_character_asset.py; do
+            local_script="$(git rev-parse "HEAD:$path")"
+            remote_script="$(git rev-parse "origin/feat/exercise-demo-catalog:$path")"
+            if [ "$local_script" != "$remote_script" ]; then
+              echo "Rendering source changed while jobs were running ($path); refusing to publish stale videos."
+              exit 1
+            fi
+          done
           git rebase origin/feat/exercise-demo-catalog
           git push origin HEAD:feat/exercise-demo-catalog
