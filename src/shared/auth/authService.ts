@@ -185,6 +185,7 @@ export async function signIn(email: string, senha: string): Promise<VigoraUser> 
     senha,
   });
   await saveAuthResponse(response);
+  sessionManager.markSessionActive();
   return response.usuario;
 }
 
@@ -199,6 +200,7 @@ export async function signUp(
     senha,
   });
   await saveAuthResponse(response);
+  sessionManager.markSessionActive();
   return {
     user: response.usuario,
     legalAcceptanceRecorded: await recordLegalAcceptance(),
