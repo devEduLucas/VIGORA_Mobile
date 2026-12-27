@@ -1,10 +1,12 @@
 import { Platform } from "react-native";
-
-const configuredUrl = process.env.EXPO_PUBLIC_API_URL?.trim();
+import { normalizeApiBaseUrl } from "./normalizeApiBaseUrl";
 
 const defaultUrl =
   Platform.OS === "android"
-    ? "http://10.0.2.2:8080/api/v1"
-    : "http://localhost:8080/api/v1";
+    ? "http://10.0.2.2:8080"
+    : "http://localhost:8080";
 
-export const API_BASE_URL = (configuredUrl || defaultUrl).replace(/\/+$/, "");
+export const API_BASE_URL = normalizeApiBaseUrl(
+  process.env.EXPO_PUBLIC_API_URL,
+  defaultUrl
+);
