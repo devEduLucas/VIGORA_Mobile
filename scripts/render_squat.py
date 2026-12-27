@@ -158,8 +158,13 @@ VIEWS = [(0, 160, 660, 830, 430, V(np.sin(AZ), -np.cos(AZ), 0), .91),
 
 @lru_cache
 def buffers(w, h):  # reutilizados: recriar a cada quadro esgota a memória
-    return (ctx.framebuffer(ctx.renderbuffer((w, h), 4, samples=4), ctx.depth_renderbuffer((w, h), samples=4),
-            ctx.simple_framebuffer((w, h), 4))
+    return (
+        ctx.framebuffer(
+            ctx.renderbuffer((w, h), 4, samples=4),
+            ctx.depth_renderbuffer((w, h), samples=4),
+        ),
+        ctx.simple_framebuffer((w, h), 4),
+    )
 
 
 def render(view, body_mesh, bar):
