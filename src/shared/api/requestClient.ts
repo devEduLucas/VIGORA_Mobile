@@ -213,6 +213,9 @@ export async function authenticatedRequest<T>(
           endpoint +
           " -> " +
           statusLabel +
+          " [" +
+          options.baseUrl.replace(/^(https?:\/\/[^/]+).*$/i, "$1") +
+          "]" +
           (apiError.code ? " (" + apiError.code + ")" : ""),
       );
     }
