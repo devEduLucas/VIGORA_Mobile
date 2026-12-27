@@ -12,6 +12,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: render-squat-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   render:
     runs-on: ubuntu-latest
@@ -64,4 +68,12 @@ jobs:
             exit 0
           fi
           git commit -m "chore(training): add Claude squat demonstration render"
+          git fetch origin feat/exercise-3d-demonstration
+          local_script="$(git rev-parse HEAD:scripts/render_squat.py)"
+          remote_script="$(git rev-parse origin/feat/exercise-3d-demonstration:scripts/render_squat.py)"
+          if [ "$local_script" != "$remote_script" ]; then
+            echo "Render source changed while this job was running; refusing to publish a stale video."
+            exit 1
+          fi
+          git rebase origin/feat/exercise-3d-demonstration
           git push origin HEAD:feat/exercise-3d-demonstration
