@@ -20,8 +20,6 @@ function supportsSquatDemo(exercise: ExerciseDetail): boolean {
     ]),
   ]
     .join(" ")
-    .normalize("NFD")
-    .replace(/[\\u0300-\\u036f]/g, "")
     .toLowerCase();
 
   return terms.includes("agachamento") || terms.includes("squat");
