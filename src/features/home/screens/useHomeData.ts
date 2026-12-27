@@ -27,47 +27,57 @@ export function useHomeData() {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
   const latest = useRef(0);
+  const hasLoaded = useRef(false);
 
   const load = useCallback(async () => {
     const request = ++latest.current;
     setRefreshing(true);
+    if (!hasLoaded.current) setLoading(true);
     setError("");
 
-    const [user, profile, workouts, sessions, nutrition] = await Promise.allSettled([
-      getStoredUser(),
-      api.get<UserProfile>("/users/me/profile"),
-      api.get<ApiPage<WorkoutSummary>>("/workouts" + toQuery({ page: 0, size: 20 })),
-      api.get<ApiPage<SessionSummary>>("/training-sessions" + toQuery({ page: 0, size: 5 })),
-      api.get<NutritionDailySummary>("/nutrition/summary/daily"),
-    ]);
+    try {
+      const [user, profile, workouts, sessions, nutrition] = await Promise.allSettled([
+        getStoredUser(),
+        api.get<UserProfile>("/users/me/profile"),
+        api.get<ApiPage<WorkoutSummary>>("/workouts" + toQuery({ page: 0, size: 20 })),
+        api.get<ApiPage<SessionSummary>>("/training-sessions" + toQuery({ page: 0, size: 5 })),
+        api.get<NutritionDailySummary>("/nutrition/summary/daily"),
+      ]);
 
-    // Ignora respostas de uma carga antiga.
-    if (request !== latest.current) return;
+      if (request !== latest.current) return;
 
-    // Em caso de falha, mantém o último dado válido.
-    setData((prev) => ({
-      user: user.status === "fulfilled" ? user.value : prev.user,
-      profile: profile.status === "fulfilled" ? profile.value : prev.profile,
-      workouts: workouts.status === "fulfilled" ? workouts.value.content || [] : prev.workouts,
-      sessions: sessions.status === "fulfilled" ? sessions.value.content || [] : prev.sessions,
-      nutrition: nutrition.status === "fulfilled" ? nutrition.value : prev.nutrition,
-    }));
+      setData((prev) => ({
+        user: user.status === "fulfilled" ? user.value : prev.user,
+        profile: profile.status === "fulfilled" ? profile.value : prev.profile,
+        workouts: workouts.status === "fulfilled" ? workouts.value.content || [] : prev.workouts,
+        sessions: sessions.status === "fulfilled" ? sessions.value.content || [] : prev.sessions,
+        nutrition: nutrition.status === "fulfilled" ? nutrition.value : prev.nutrition,
+      }));
 
-    const failures = [workouts, sessions, nutrition].filter(
-      (result): result is PromiseRejectedResult => result.status === "rejected",
-    );
-
-    if (failures.length) {
-      const reason = failures[0].reason;
-      setError(
-        failures.length === 3 && reason instanceof ApiError
-          ? reason.message
-          : "Parte do painel não foi atualizada.",
+      const failures = [workouts, sessions, nutrition].filter(
+        (result): result is PromiseRejectedResult => result.status === "rejected",
       );
-    }
 
-    setLoading(false);
-    setRefreshing(false);
+      if (failures.length) {
+        const reason = failures[0].reason;
+        setError(
+          failures.length === 3 && reason instanceof ApiError
+            ? reason.message
+            : "Parte do painel não foi atualizada.",
+        );
+      }
+
+      hasLoaded.current = true;
+    } catch (reason) {
+      if (request === latest.current) {
+        setError(reason instanceof ApiError ? reason.message : "Não foi possível atualizar o painel.");
+      }
+    } finally {
+      if (request === latest.current) {
+        setLoading(false);
+        setRefreshing(false);
+      }
+    }
   }, []);
 
   // Recarrega ao voltar para a aba.
