@@ -218,3 +218,25 @@ test("malformed refresh response is a protocol error, not a logout", async () =>
   assert.equal(storage.refreshToken, "refresh-old");
   assert.equal(storage.clearCount, 0);
 });
+
+
+test("repeated invalid requests emit one session-expired event until a new login", async () => {
+  const storage = new MemoryStorage({ accessToken: null, refreshToken: null });
+  let expiryEvents = 0;
+
+  const manager = new SessionManager({
+    storage,
+    transport: { async refresh() { throw new Error("Must not be called"); } },
+    onSessionExpired: () => { expiryEvents += 1; },
+  });
+
+  await manager.refreshAccessToken();
+  await manager.refreshAccessToken();
+  assert.equal(storage.clearCount, 1);
+  assert.equal(expiryEvents, 1);
+
+  await storage.saveAuthResponse(authResponse("access-after-login", "refresh-after-login"));
+  manager.markSessionActive();
+  assert.equal(await manager.refreshAccessToken("access-after-login"), "access-new");
+  assert.equal(expiryEvents, 1);
+});
