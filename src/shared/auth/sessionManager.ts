@@ -45,6 +45,7 @@ export class SessionProtocolError extends Error {
  */
 export class SessionManager {
   private refreshInFlight: Promise<string | null> | null = null;
+  private sessionExpired = false;
 
   private readonly options: SessionManagerOptions;
 
@@ -115,6 +116,7 @@ export class SessionManager {
         }
 
         await storage.saveAuthResponse(response);
+        this.sessionExpired = false;
         return response.accessToken;
       } catch (error) {
         if (this.isInvalidRefreshToken(error)) {
@@ -135,7 +137,14 @@ export class SessionManager {
     }
   }
 
+  markSessionActive(): void {
+    this.sessionExpired = false;
+  }
+
   async expireSession(): Promise<void> {
+    if (this.sessionExpired) return;
+    this.sessionExpired = true;
+
     try {
       await this.options.storage.clearSession();
     } finally {
