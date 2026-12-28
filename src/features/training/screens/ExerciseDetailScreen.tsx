@@ -4,6 +4,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { api, ApiError } from "../../../shared/api/apiClient";
 import { ExerciseDetail } from "../../../shared/api/models";
 import { ExerciseDemo, hasExerciseDemo } from "../components/ExerciseDemo";
+import { MuscleTargetMap } from "../components/MuscleTargetMap";
 import { AppCard, AppPage, EmptyState, ErrorNotice, LoadingState, PageHeading, ScreenEntrance } from "../../../shared/components/app/AppUi";
 import { colors } from "../../../shared/theme/colors";
 
@@ -43,6 +44,7 @@ export function ExerciseDetailScreen() {
             {hasExerciseDemo(exercise.slug) ? (
               <View style={styles.demoSection}>
                 <ExerciseDemo slug={exercise.slug} />
+                {exercise.slug === "agachamento" ? <MuscleTargetMap /> : null}
               </View>
             ) : null}
             <View style={styles.detailGrid}>
