@@ -9,6 +9,7 @@ on:
       - "scripts/character.py"
       - "scripts/muscles.py"
       - "scripts/restore_character_asset.py"
+      - ".github/workflows/render-incline-feet.yml"
   workflow_dispatch:
 
 permissions:
