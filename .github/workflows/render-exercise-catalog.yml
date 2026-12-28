@@ -55,6 +55,7 @@ jobs:
         run: python scripts/render_exercise_catalog.py --check
 
   render:
+    if: ${{ false }} # Pausado até revisão das referências visuais dos exercícios.
     name: Render ${{ matrix.slug }}
     needs: validate-profiles
     runs-on: ubuntu-latest
@@ -133,6 +134,7 @@ jobs:
           retention-days: 2
 
   render-squat:
+    if: ${{ false }} # Pausado até revisão das referências visuais dos exercícios.
     name: Render agachamento com o personagem atualizado
     needs: validate-profiles
     runs-on: ubuntu-latest
@@ -187,6 +189,7 @@ jobs:
           retention-days: 2
 
   publish:
+    if: ${{ false }} # Pausado até revisão das referências visuais dos exercícios.
     name: Publish all generated videos
     needs: [render, render-squat]
     runs-on: ubuntu-latest
