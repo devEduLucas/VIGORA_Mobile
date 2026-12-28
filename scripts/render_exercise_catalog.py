@@ -205,7 +205,7 @@ class ExerciseRenderer:
             # preservando exatamente o ângulo articular solicitado.
             thigh_direction = unit(knee - hip)
             hinge_axis = unit(G @ Y)
-            ankle_direction = rot(hinge_axis, -float(knee_flexion)) @ (-thigh_direction)
+            ankle_direction = rot(hinge_axis, float(knee_flexion)) @ thigh_direction
         ankle_target = knee + ankle_direction * self.shank_length[side]
         rest_shank = self.H[f"foot_{side}"] - self.H[f"calf_{side}"]
         world[f"calf_{side}"] = aim(rest_shank, Y, ankle_target - knee, G @ Y)
