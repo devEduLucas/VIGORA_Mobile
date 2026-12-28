@@ -226,15 +226,12 @@ export function WorkoutDetailScreen() {
         ) : null}
       </ScrollView>
 
-      {workout && day?.exercises?.length ? (
+      {workout ? (
         <View style={styles.footer}>
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => router.push({ pathname: "/(app)/session/[id]", params: { id: workout.id, dayId: day.id } })}
-            style={({ pressed }) => [styles.start, pressed && styles.pressed]}
-          >
-            <Ionicons name="play" size={18} color={colors.background} />
-            <Text style={styles.startText}>Iniciar treino</Text>
+          {/* Pendente: ligar ao endpoint de exclusão. */}
+          <Pressable accessibilityRole="button" onPress={() => {}} style={({ pressed }) => [styles.remove, pressed && styles.pressed]}>
+            <Ionicons name="trash-outline" size={17} color={colors.danger} />
+            <Text style={styles.removeText}>Excluir treino</Text>
           </Pressable>
         </View>
       ) : null}
@@ -271,6 +268,8 @@ export function WorkoutDetailScreen() {
                     onChangeText={(value) => setSets((current) => current.map((item, i) => (i === index ? value.replace(/\D/g, "") : item)))}
                     accessibilityLabel={"Repetições da série " + (index + 1)}
                     keyboardType="number-pad"
+                    placeholder="Repetições"
+                    placeholderTextColor={colors.placeholder}
                     maxLength={3}
                     style={[inputStyle, styles.setInput]}
                   />
@@ -343,15 +342,15 @@ const styles = StyleSheet.create({
   exerciseName: { color: colors.text, fontSize: 15, fontWeight: "700" },
   sets: { maxWidth: "42%", alignItems: "flex-end", gap: 3 },
   setGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  setBox: { width: 72, gap: 4 },
+  setBox: { width: 100, gap: 4 },
   setInput: { textAlign: "center", paddingHorizontal: 4 },
   setActions: { flexDirection: "row", gap: 24, paddingVertical: 4 },
   setsValue: { color: colors.text, fontSize: 14, fontWeight: "800", fontVariant: ["tabular-nums"] },
   addExercise: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, minHeight: 50, marginTop: 16, borderRadius: 15, borderWidth: 1, borderStyle: "dashed", borderColor: colors.borderStrong },
   footer: { paddingHorizontal: 20, paddingVertical: 12, borderTopWidth: 1, borderTopColor: colors.border },
-  start: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, minHeight: 54, borderRadius: 17, backgroundColor: colors.primary },
-  startText: { color: colors.background, fontSize: 16, fontWeight: "900" },
-  pressed: { opacity: 0.8 },
+  remove: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, minHeight: 46, borderRadius: 14, borderWidth: 1, borderColor: colors.danger, backgroundColor: colors.dangerBackground },
+  removeText: { color: colors.danger, fontSize: 14, fontWeight: "800" },
+  pressed: { opacity: 0.75 },
   notes: { minHeight: 80, paddingTop: 14, textAlignVertical: "top" },
   option: { flexDirection: "row", alignItems: "center", gap: 12, padding: 14, borderRadius: 14, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
   optionActive: { borderColor: colors.primary, backgroundColor: colors.primaryMuted },

@@ -10,25 +10,23 @@ export function BottomSheet({ visible, title, error, onClose, children, footer }
 }) {
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
-  // Campos no topo: o teclado nunca os cobre, então não há altura para recalcular.
+  // Modal no topo com altura definida: o teclado fica abaixo dele e nada encolhe a zero.
   return (
-    <Modal visible={visible} animationType="slide" statusBarTranslucent onRequestClose={onClose}>
-      <View style={[styles.sheet, { paddingTop: insets.top + 12 }]}>
-        <View style={styles.head}>
-          <Text style={styles.title}>{title}</Text>
-          <Pressable accessibilityRole="button" accessibilityLabel="Fechar" hitSlop={10} onPress={onClose}>
-            <Ionicons name="close" size={26} color={colors.textMuted} />
-          </Pressable>
-        </View>
-        <ScrollView
-          contentContainerStyle={[styles.bodyContent, { paddingBottom: height / 2 }]}
-          keyboardShouldPersistTaps="handled"
-          keyboardDismissMode="on-drag"
-        >
-          {error ? <ErrorNotice message={error} /> : null}
-          {children}
+    <Modal visible={visible} animationType="fade" transparent statusBarTranslucent navigationBarTranslucent onRequestClose={onClose}>
+      <View style={[styles.backdrop, { paddingTop: insets.top + 12 }]}>
+        <View style={[styles.card, { height: height * 0.5 }]}>
+          <View style={styles.head}>
+            <Text style={styles.title}>{title}</Text>
+            <Pressable accessibilityRole="button" accessibilityLabel="Fechar" hitSlop={10} onPress={onClose}>
+              <Ionicons name="close" size={24} color={colors.textMuted} />
+            </Pressable>
+          </View>
+          <ScrollView style={styles.body} contentContainerStyle={styles.bodyContent} keyboardShouldPersistTaps="handled">
+            {error ? <ErrorNotice message={error} /> : null}
+            {children}
+          </ScrollView>
           {footer}
-        </ScrollView>
+        </View>
       </View>
     </Modal>
   );
@@ -53,9 +51,11 @@ export const inputStyle = {
 } as const;
 
 const styles = StyleSheet.create({
-  sheet: { flex: 1, backgroundColor: colors.background, paddingHorizontal: 20, gap: 20 },
+  backdrop: { flex: 1, paddingHorizontal: 16, backgroundColor: "rgba(0,0,0,0.72)" },
+  card: { padding: 20, gap: 14, borderRadius: 24, borderWidth: 1, borderColor: colors.borderStrong, backgroundColor: colors.backgroundElevated },
   head: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  title: { color: colors.text, fontSize: 24, fontWeight: "900" },
+  title: { color: colors.text, fontSize: 20, fontWeight: "900" },
+  body: { flex: 1 },
   bodyContent: { gap: 12 },
   empty: { alignItems: "center", gap: 10, paddingVertical: 40, paddingHorizontal: 16 },
   emptyTitle: { color: colors.text, fontSize: 16, fontWeight: "800", textAlign: "center" },
