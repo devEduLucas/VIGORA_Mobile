@@ -1,0 +1,132 @@
+name: Render and publish lat pulldown demonstration
+
+on:
+  push:
+    branches:
+      - fix/exercise-puxada-alta-execution
+    paths:
+      - "scripts/render_puxada_alta.py"
+      - "scripts/render_exercise_catalog.py"
+      - "scripts/character.py"
+      - "scripts/muscles.py"
+      - "scripts/restore_character_asset.py"
+      - ".github/workflows/render-puxada-alta.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: render-puxada-alta-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  render-and-publish:
+    name: Validate, render and publish only puxada-alta.mp4
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      EGL_PLATFORM: surfaceless
+      LIBGL_ALWAYS_SOFTWARE: "1"
+      MESA_LOADER_DRIVER_OVERRIDE: llvmpipe
+    steps:
+      - name: Checkout this exercise branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+          fetch-depth: 0
+
+      - name: Checkout pinned character source assets
+        uses: actions/checkout@v4
+        with:
+          repository: makehumancommunity/mpfb2
+          ref: 30c159e4632ce72a6c0c6ec9650987cf432608cc
+          path: mpfb2
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install rendering system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg libegl1 libgl1 libgl1-mesa-dri libgles2 fonts-dejavu-core
+
+      - name: Install Python dependencies
+        run: python -m pip install numpy scipy moderngl pillow
+
+      - name: Restore and verify the original anatomical character asset
+        run: python scripts/restore_character_asset.py
+
+      - name: Validate the complete movement path before rendering
+        run: python scripts/render_puxada_alta.py --check
+
+      - name: Render only the assigned exercise
+        run: python scripts/render_puxada_alta.py
+
+      - name: Validate MP4 format, frame rate and duration
+        shell: bash
+        run: |
+          file="assets/exercises/puxada-alta.mp4"
+          width="$(ffprobe -v error -select_streams v:0 -show_entries stream=width -of csv=p=0 "$file")"
+          height="$(ffprobe -v error -select_streams v:0 -show_entries stream=height -of csv=p=0 "$file")"
+          fps="$(ffprobe -v error -select_streams v:0 -show_entries stream=avg_frame_rate -of csv=p=0 "$file")"
+          duration="$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$file")"
+          frames="$(ffprobe -v error -select_streams v:0 -show_entries stream=nb_frames -of csv=p=0 "$file")"
+          test "$width" = "1080"
+          test "$height" = "1080"
+          test "$fps" = "60/1"
+          test "$frames" = "372"
+          python -c "assert 6.1 <= float('$duration') <= 6.3, '$duration'"
+          sha256sum "$file"
+
+      - name: Create a visual contact sheet for review
+        run: |
+          mkdir -p artifacts
+          ffmpeg -hide_banner -loglevel error -y -i assets/exercises/puxada-alta.mp4 \
+            -vf "fps=1,scale=540:540,tile=3x2" -frames:v 1 \
+            artifacts/puxada-alta-contact-sheet.png
+
+      - name: Preserve the rendered video and visual review artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: puxada-alta-render-review
+          path: |
+            assets/exercises/puxada-alta.mp4
+            artifacts/puxada-alta-contact-sheet.png
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Commit only the assigned MP4 to this branch
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin "${GITHUB_REF_NAME}"
+
+          for path in \
+            scripts/render_puxada_alta.py \
+            scripts/render_exercise_catalog.py \
+            scripts/character.py \
+            scripts/muscles.py \
+            scripts/restore_character_asset.py; do
+            local_script="$(git rev-parse "HEAD:$path")"
+            remote_script="$(git rev-parse "origin/${GITHUB_REF_NAME}:$path")"
+            if [ "$local_script" != "$remote_script" ]; then
+              echo "Rendering source changed while rendering ($path); refusing to publish a stale MP4."
+              exit 1
+            fi
+          done
+
+          git add assets/exercises/puxada-alta.mp4
+          changed="$(git diff --cached --name-only)"
+          test "$changed" = "assets/exercises/puxada-alta.mp4"
+          if git diff --cached --quiet; then
+            echo "The puxada-alta demonstration is already up to date."
+            exit 0
+          fi
+
+          git commit -m "fix(training): correct lat pulldown demonstration"
+          git rebase "origin/${GITHUB_REF_NAME}"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
