@@ -40,7 +40,7 @@ const ACCESSIBILITY_LABELS: Record<keyof typeof EXERCISE_DEMO_VIDEOS, string> = 
   "leg-press": "Demonstração do leg press, flexionando e estendendo os joelhos sem travá-los.",
   "cadeira-extensora": "Demonstração da cadeira extensora, estendendo os joelhos e retornando com controle.",
   "mesa-flexora": "Demonstração da mesa flexora, aproximando os calcanhares dos glúteos e retornando.",
-  "stiff": "Demonstração do stiff, levando o quadril para trás com coluna neutra e barra próxima às pernas.",
+  "stiff": "Demonstração do stiff, levando o quadril para trás com coluna neutra e halteres próximos às pernas.",
   "elevacao-panturrilhas": "Demonstração da elevação de panturrilhas, subindo e descendo os calcanhares com controle.",
   "abdominal": "Demonstração do abdominal na máquina, flexionando o tronco e retornando de forma controlada.",
   "corrida": "Demonstração de corrida na esteira, com passadas alternadas e movimento contínuo.",
