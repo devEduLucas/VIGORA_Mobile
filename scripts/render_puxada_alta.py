@@ -116,13 +116,11 @@ def _pulldown_props(self, kind, joints, G, p, cycle):
     pad(catalog.V(0.50, -0.47, 0.63), catalog.V(0.105, 0.105, 0.36), (0.08, 0.09, 0.11))
     rod(catalog.V(0.50, -0.47, 0.25), catalog.V(0.50, -0.47, 1.02), 0.012, metal)
 
-    # Assento e encosto com suportes próprios; a malha do personagem não muda.
+    # Assento baixo com estrutura lateral. Não há encosto alto atrás do tronco:
+    # a vista posterior precisa manter dorsais, trapézio e escápulas totalmente visíveis.
     pad(catalog.V(-0.02, 0.0, 0.53), catalog.V(0.25, 0.34, 0.055))
-    pad(catalog.V(-0.26, 0.0, 0.82), catalog.V(0.06, 0.30, 0.32))
     for sign in (-1.0, 1.0):
         rod(catalog.V(-0.03, sign * 0.23, 0.06), catalog.V(-0.03, sign * 0.23, 0.47), 0.035, frame_color)
-        rod(catalog.V(-0.26, sign * 0.21, 0.06), catalog.V(-0.26, sign * 0.21, 0.52), 0.028, frame_color)
-        rod(catalog.V(-0.26, sign * 0.21, 0.52), catalog.V(-0.26, sign * 0.21, 1.10), 0.028, frame_color)
 
     # Apoio acolchoado calculado sobre as coxas: acompanha a geometria real do
     # rig e mantém a contenção das pernas sem atravessar os joelhos.
