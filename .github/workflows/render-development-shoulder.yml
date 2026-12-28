@@ -1,0 +1,115 @@
+name: Render desenvolvimento com halteres
+
+on:
+  push:
+    branches:
+      - fix/exercise-desenvolvimento-ombros-execution
+    paths:
+      - "scripts/render_exercise_catalog.py"
+      - ".github/workflows/render-development-shoulder.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: render-development-shoulder-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  render:
+    name: Render and validate desenvolvimento-ombros only
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      EGL_PLATFORM: surfaceless
+      LIBGL_ALWAYS_SOFTWARE: "1"
+      MESA_LOADER_DRIVER_OVERRIDE: llvmpipe
+
+    steps:
+      - name: Checkout the exercise-specific branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+          fetch-depth: 0
+
+      - name: Checkout pinned MPFB2 character assets
+        uses: actions/checkout@v4
+        with:
+          repository: makehumancommunity/mpfb2
+          ref: 30c159e4632ce72a6c0c6ec9650987cf432608cc
+          path: mpfb2
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install rendering system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg libegl1 libgl1 libgl1-mesa-dri libgles2 fonts-dejavu-core
+
+      - name: Install Python rendering dependencies
+        run: python -m pip install numpy scipy moderngl pillow
+
+      - name: Restore and verify the original anatomical character
+        run: python scripts/restore_character_asset.py
+
+      - name: Render only desenvolvimento-ombros
+        run: python scripts/render_exercise_catalog.py desenvolvimento-ombros
+
+      - name: Validate MP4 metadata, decode and create a review contact sheet
+        shell: bash
+        run: |
+          set -euo pipefail
+          file="assets/exercises/desenvolvimento-ombros.mp4"
+          width="$(ffprobe -v error -select_streams v:0 -show_entries stream=width -of csv=p=0 "$file")"
+          height="$(ffprobe -v error -select_streams v:0 -show_entries stream=height -of csv=p=0 "$file")"
+          fps="$(ffprobe -v error -select_streams v:0 -show_entries stream=avg_frame_rate -of csv=p=0 "$file")"
+          duration="$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$file")"
+          frames="$(ffprobe -v error -select_streams v:0 -show_entries stream=nb_frames -of csv=p=0 "$file")"
+          test "$width" = "1080"
+          test "$height" = "1080"
+          test "$fps" = "60/1"
+          test "$frames" = "372"
+          python -c "assert 6.1 <= float('$duration') <= 6.3, '$duration'"
+          ffmpeg -v error -i "$file" -f null -
+          mkdir -p artifacts
+          ffmpeg -y -v error -i "$file" -vf "fps=2,scale=360:360:force_original_aspect_ratio=decrease,pad=360:360:(ow-iw)/2:(oh-ih)/2,tile=4x3" -frames:v 1 artifacts/desenvolvimento-ombros-contact-sheet.png
+          echo "Validated: ${width}x${height}, ${fps} FPS, ${duration}s, ${frames} frames."
+
+      - name: Upload MP4 and visual review artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: desenvolvimento-ombros-render-review
+          path: |
+            assets/exercises/desenvolvimento-ombros.mp4
+            artifacts/desenvolvimento-ombros-contact-sheet.png
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Commit only the assigned exercise video
+        shell: bash
+        run: |
+          set -euo pipefail
+          branch="${GITHUB_REF_NAME}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets/exercises/desenvolvimento-ombros.mp4
+          if git diff --cached --quiet; then
+            echo "The assigned exercise video is already up to date."
+            exit 0
+          fi
+          git commit -m "fix(training): render desenvolvimento shoulder press demo"
+          git fetch origin "$branch"
+          for path in scripts/render_exercise_catalog.py scripts/character.py scripts/muscles.py scripts/restore_character_asset.py; do
+            rendered="$(git rev-parse "${GITHUB_SHA}:$path")"
+            current="$(git rev-parse "origin/$branch:$path")"
+            if [ "$rendered" != "$current" ]; then
+              echo "Rendering source changed during the job ($path); refusing to publish a stale MP4."
+              exit 1
+            fi
+          done
+          git rebase "origin/$branch"
+          git push origin "HEAD:$branch"
