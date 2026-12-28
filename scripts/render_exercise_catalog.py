@@ -627,7 +627,6 @@ class ExerciseRenderer:
         elif kind == "leg-press":
             # Banco e encosto recebem o tronco e a cabeça sem atravessar a malha.
             pad(V(-.10, 0, .22), V(.65, .32, .065))
-            pad(V(-.45, 0, .43), V(.07, .30, .27), rotation=rot(Y, -.12))
 
             hip_mid = (joints["thigh_l"] + joints["thigh_r"]) / 2.0
             push_dir, sole_mid, plate_center, plate_rotation = self.leg_press_contact_geometry(joints, G)
@@ -1013,7 +1012,7 @@ class ExerciseRenderer:
     def studio_for(self, kind):
         if kind == "leg-press":
             # Visão pelo lado do encosto: a plataforma fica atrás do ponto de contato.
-            return Studio(azimuth=145, elevation=12, target=(0,0,.48), height=2.35, dist=5.9)
+            return Studio(azimuth=145, elevation=25, target=(0,0,.48), height=2.35, dist=5.9)
         if kind == "leg-curl":
             return Studio(azimuth=-38, elevation=13, target=(0,0,.48), height=2.08, dist=6.0)
         if kind == "incline-bench":
