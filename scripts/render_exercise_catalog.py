@@ -295,9 +295,10 @@ class ExerciseRenderer:
         return push_dir, toe_axis, sole_mid, plate_center, plate_rotation
 
     @staticmethod
-    def leg_press_handle_geometry(joints, side):
+    def leg_press_handle_geometry(joints, G, side):
         hand = np.asarray(joints[f"hand_{side}"], float)
-        return hand - Y * .11, hand + Y * .11
+        handle_axis = unit(G @ X)
+        return hand - handle_axis * .075, hand + handle_axis * .075
 
     def movement_progress(self, frame_index: int, kind: str):
         seconds = frame_index / FPS
@@ -499,8 +500,10 @@ class ExerciseRenderer:
                 upper = V(.04, s * .46, .89)
                 forearm = V(-.04, -s * .20, .98)
             elif kind == "leg-press":
-                upper = V(-.10, s * .48, .87)
-                forearm = V(-.04, s * .10, .99)
+                # Pegada nos puxadores laterais: braço acompanha a lateral do
+                # tronco, cotovelo flexionado e antebraço volta em direção ao quadril.
+                upper = V(-.05, s * .42, -.91)
+                forearm = V(.84, -s * .22, -.50)
             elif kind == "incline-bench":
                 # Cotovelos descem para fora do tronco na fase excêntrica;
                 # antebraços permanecem quase verticais e os halteres convergem
@@ -782,10 +785,11 @@ class ExerciseRenderer:
                     .035, (.14, .16, .19),
                 )
             for side in ("l", "r"):
-                handle_start, handle_end = self.leg_press_handle_geometry(joints, side)
+                handle_start, handle_end = self.leg_press_handle_geometry(joints, G, side)
                 rod(handle_start, handle_end, .025, (.72, .75, .79))
                 sign = 1.0 if side == "l" else -1.0
-                mount = back_center + G @ V(-.04, sign * .40, .06)
+                # Os suportes ficam junto ao assento/quadril, não atrás da cabeça.
+                mount = hip_mid + G @ V(-.13, sign * .45, -.17)
                 rod(mount, joints[f"hand_{side}"], .026, (.10, .12, .15))
 
         elif kind == "leg-extension":
@@ -1086,9 +1090,31 @@ class ExerciseRenderer:
                 assert contact_gap < .012, (
                     f"leg-press: {side} foot contact gap {contact_gap:.3f} m"
                 )
-                handle_start, handle_end = self.leg_press_handle_geometry(joints, side)
+                handle_start, handle_end = self.leg_press_handle_geometry(joints, G, side)
                 handle_mid = (handle_start + handle_end) / 2.0
                 assert np.linalg.norm(handle_mid - joints[f"hand_{side}"]) < 1e-8
+
+                shoulder = joints[f"upperarm_{side}"]
+                elbow = joints[f"lowerarm_{side}"]
+                wrist = joints[f"hand_{side}"]
+                upper_axis = unit(elbow - shoulder)
+                forearm_axis = unit(wrist - elbow)
+                elbow_angle = math.degrees(math.acos(float(np.clip(
+                    np.dot(-upper_axis, forearm_axis), -1.0, 1.0
+                ))))
+                assert 100.0 <= elbow_angle <= 120.0, (
+                    f"leg-press: {side} elbow angle {elbow_angle:.1f}°; hands must grip beside the hips"
+                )
+                hip_mid = (joints["thigh_l"] + joints["thigh_r"]) / 2.0
+                hand_offset = wrist - hip_mid
+                lateral_offset = abs(float(np.dot(hand_offset, unit(G @ Y))))
+                vertical_offset = abs(float(np.dot(hand_offset, unit(G @ Z))))
+                assert .12 <= lateral_offset <= .48, (
+                    f"leg-press: {side} hand is not beside the hip ({lateral_offset:.3f} m)"
+                )
+                assert vertical_offset <= .28, (
+                    f"leg-press: {side} hand is too far above/below the hip ({vertical_offset:.3f} m)"
+                )
             assert abs(float(joints["ball_l"][1] - joints["ball_r"][1])) > .15
 
         if slug == "crucifixo":
