@@ -116,17 +116,20 @@ export function TrainingScreen() {
   }
 
   return (
-    <AppPage contentStyle={{ gap: 20 }}>
-      <ScreenEntrance>
-        <TopBar />
-        <PageHeading
-          eyebrow="MOVIMENTO E CONSISTÊNCIA"
-          title="Treinamento"
-          description="Organize suas fichas e descubra novas formas de se movimentar."
-          right={<Text style={styles.titleMark}>✣</Text>}
-        />
-      </ScreenEntrance>
-
+    <AppPage
+      contentStyle={{ gap: 20 }}
+      stickyHeader={
+        <ScreenEntrance>
+          <TopBar />
+          <PageHeading
+            eyebrow="MOVIMENTO E CONSISTÊNCIA"
+            title="Treinamento"
+            description="Organize suas fichas e descubra novas formas de se movimentar."
+            right={<Text style={styles.titleMark}>✣</Text>}
+          />
+        </ScreenEntrance>
+      }
+    >
       <View style={styles.segment}>
         <Pressable
           onPress={() => setMode("workouts")}
