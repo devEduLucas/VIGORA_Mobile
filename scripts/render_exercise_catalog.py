@@ -675,7 +675,12 @@ class ExerciseRenderer:
                 upper = unit(joints[f"lowerarm_{side}"] - joints[f"upperarm_{side}"])
                 forearm = unit(joints[f"hand_{side}"] - joints[f"lowerarm_{side}"])
                 elbow_angle = math.degrees(math.acos(float(np.clip(np.dot(-upper, forearm), -1, 1))))
-                lower, upper_bound = (72, 100) if p == 0 else (150, 176)
+                if p == 0:
+                    lower, upper_bound = 72, 100
+                elif p == 1:
+                    lower, upper_bound = 150, 176
+                else:
+                    lower, upper_bound = 102, 132
                 assert lower <= elbow_angle <= upper_bound, (
                     f"{slug}: {side} elbow angle {elbow_angle:.1f}° outside "
                     f"{lower}°–{upper_bound}° at p={p}"
