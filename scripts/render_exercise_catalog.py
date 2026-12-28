@@ -562,13 +562,19 @@ class ExerciseRenderer:
 
         if kind in {"bench", "incline-bench", "fly"}:
             if kind == "incline-bench":
-                pad(V(.24, 0, .20), V(.42, .22, .055))
+                # O assento termina antes dos joelhos: apoia glúteos e quadril,
+                # sem avançar por baixo das pernas nem esconder o contato dos pés com o piso.
+                pad(V(.06, 0, .20), V(.30, .22, .055))
                 # O encosto sobe na direção da cabeça: seu eixo acompanha o tronco
                 # apoiado (30°), com a extremidade inferior encontrando o assento.
                 pad(V(-.27, 0, .43), V(.45, .22, .055), rotation=rot(Y, INCLINE_BENCH_ANGLE))
                 # Pés dianteiros do assento e dois montantes sob o encosto inclinado.
-                rod(V(.25, -.18, .05), V(.25, -.18, .17), .035, (.13, .15, .18))
-                rod(V(.25, .18, .05), V(.25, .18, .17), .035, (.13, .15, .18))
+                rod(V(-.18, -.18, .05), V(-.18, -.18, .17), .035, (.13, .15, .18))
+                rod(V(-.18, .18, .05), V(-.18, .18, .17), .035, (.13, .15, .18))
+                rod(V(.30, -.18, .05), V(.30, -.18, .17), .035, (.13, .15, .18))
+                rod(V(.30, .18, .05), V(.30, .18, .17), .035, (.13, .15, .18))
+                rod(V(-.24, -.18, .06), V(.36, -.18, .06), .035, (.13, .15, .18))
+                rod(V(-.24, .18, .06), V(.36, .18, .06), .035, (.13, .15, .18))
                 rod(V(-.45, -.18, .06), V(-.45, -.18, .49), .035, (.13, .15, .18))
                 rod(V(-.45, .18, .06), V(-.45, .18, .49), .035, (.13, .15, .18))
                 rod(V(-.12, -.18, .06), V(-.12, -.18, .30), .035, (.13, .15, .18))
@@ -1018,7 +1024,7 @@ class ExerciseRenderer:
         if kind == "incline-bench":
             # Ângulo lateral-frontal baixo o bastante para mostrar o banco,
             # joelhos e solas apoiadas, sem esconder a trajetória dos halteres.
-            return Studio(azimuth=-42, elevation=10, target=(0,0,.43), height=2.16, dist=6.0)
+            return Studio(azimuth=-28, elevation=11, target=(0,0,.45), height=2.18, dist=6.0)
         if kind in HORIZONTAL_SUPINE or kind in INCLINED_SUPINE or kind in HORIZONTAL_PRONE:
             return Studio(azimuth=-36, elevation=7, target=(0,0,.10), height=2.0, dist=6.0)
         if kind == "leg-extension":
