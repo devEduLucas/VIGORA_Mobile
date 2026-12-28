@@ -81,11 +81,12 @@ MUSCLE_PROFILE = {
     "bicicleta-ergometrica": (("quads",), ("glutes", "calves")),
 }
 
-HORIZONTAL_SUPINE = {"bench", "incline-bench", "fly", "leg-press", "abdominal-machine"}
+HORIZONTAL_SUPINE = {"bench", "fly", "leg-press"}
+INCLINED_SUPINE = {"incline-bench"}
 HORIZONTAL_PRONE = {"leg-curl"}
-SEATED = {"lat-pulldown", "seated-row", "leg-extension", "stationary-bike"}
-DUMBBELLS = {"shoulder-press", "lateral-raise", "biceps-curl", "hammer-curl", "fly"}
-BARBELLS = {"bench", "incline-bench", "bent-row", "romanian-deadlift"}
+SEATED = {"lat-pulldown", "seated-row", "leg-extension", "stationary-bike", "abdominal-machine", "calf-raise"}
+DUMBBELLS = {"shoulder-press", "lateral-raise", "hammer-curl"}
+BARBELLS = {"bench", "incline-bench", "bent-row", "biceps-curl", "romanian-deadlift"}
 
 
 def rot(axis: np.ndarray, angle: float) -> np.ndarray:
@@ -243,15 +244,23 @@ class ExerciseRenderer:
 
     def pose(self, slug: str, p: float, cycle: float):
         kind = EXERCISES[slug]
-        angle = -math.pi / 2 if kind in HORIZONTAL_SUPINE else math.pi / 2 if kind in HORIZONTAL_PRONE else 0.0
-        if kind == "stationary-bike":
-            angle = .10
+        if kind in HORIZONTAL_SUPINE:
+            angle = -math.pi / 2
+        elif kind in INCLINED_SUPINE:
+            angle = -math.pi / 2 + math.radians(24)
+        elif kind in HORIZONTAL_PRONE:
+            angle = math.pi / 2
+        else:
+            angle = .10 if kind == "stationary-bike" else 0.0
         G = rot(Y, angle)
-        root_z = -.19 if kind in SEATED else -.60 if kind in HORIZONTAL_SUPINE or kind in HORIZONTAL_PRONE else 0.0
-        if kind == "leg-press":
+        if kind in SEATED:
+            root_z = -.19
+        elif kind in HORIZONTAL_SUPINE or kind in HORIZONTAL_PRONE:
             root_z = -.60
-        if kind == "abdominal-machine":
-            root_z = -.60
+        elif kind in INCLINED_SUPINE:
+            root_z = -.48
+        else:
+            root_z = 0.0
         root = self.HC + V(0, 0, root_z)
         world = {"pelvis": G.copy()}
         local = {}
@@ -262,7 +271,7 @@ class ExerciseRenderer:
         elif kind == "romanian-deadlift":
             torso_bend = .44 * p
         elif kind == "abdominal-machine":
-            torso_bend = .36 * p
+            torso_bend = .50 * p
         elif kind == "stationary-bike":
             torso_bend = .18
         if abs(torso_bend) > 1e-8:
@@ -288,8 +297,8 @@ class ExerciseRenderer:
                 knee_target = hip + V(.02, 0, -.43)
                 ankle_target = knee_target + lerp(V(.02, 0, -.42), V(.28, 0, -.23), p)
             elif kind == "calf-raise":
-                knee_target = knee.copy()
-                ankle_target = ankle + V(0, 0, .075 * p)
+                knee_target = hip + V(.26, 0, -.36)
+                ankle_target = knee_target + V(.32, 0, -.28) + V(0, 0, .075 * p)
                 foot_dir = lerp(V(1, 0, -.12), V(1, 0, -.55), p)
             elif kind == "treadmill-run":
                 phase = cycle + (0.0 if side == "l" else math.pi)
@@ -299,10 +308,10 @@ class ExerciseRenderer:
                 phase = cycle + (0.0 if side == "l" else math.pi)
                 knee_target = hip + V(.32 + .08 * math.cos(phase), 0, -.36 + .08 * math.sin(phase))
                 ankle_target = knee_target + V(.10 + .21 * math.cos(phase + 1.4), 0, -.31 + .10 * math.sin(phase + 1.4))
-            elif kind in {"lat-pulldown", "seated-row"}:
+            elif kind in {"lat-pulldown", "seated-row", "abdominal-machine"}:
                 knee_target = hip + V(.28, 0, -.34)
                 ankle_target = knee_target + V(.34, 0, -.28)
-            elif kind in {"bench", "incline-bench", "fly", "leg-press", "leg-curl", "abdominal-machine"}:
+            elif kind in {"bench", "incline-bench", "fly", "leg-press", "leg-curl"}:
                 knee_target = hip + V(.02, 0, -.43)
                 ankle_target = knee_target + V(.02, 0, -.42)
 
@@ -339,8 +348,11 @@ class ExerciseRenderer:
                 upper = V(.04, s * .12, -.99)
                 forearm = V(.05, s * .08, -.99)
             elif kind == "abdominal-machine":
-                upper = V(.45, s * .65, -.60)
-                forearm = V(.30, -s * .40, -.86)
+                upper = V(.42, s * .52, -.72)
+                forearm = V(.34, -s * .30, -.82)
+            elif kind == "calf-raise":
+                upper = V(.05, s * .72, -.68)
+                forearm = V(.10, -s * .12, -.98)
             elif kind == "treadmill-run":
                 phase = cycle + (0.0 if side == "l" else math.pi)
                 upper = V(.05, s * .20, -.97)
@@ -378,9 +390,10 @@ class ExerciseRenderer:
         return np.asarray(vertices, dtype="f4")
 
     @staticmethod
-    def box(center, half, color=(.08, .09, .11), specular=.2, shine=24):
+    def box(center, half, color=(.08, .09, .11), specular=.2, shine=24, rotation=None):
         c, h = np.asarray(center, float), np.asarray(half, float)
-        corners = [c + V(x * h[0], y * h[1], z * h[2]) for x, y, z in (
+        transform = np.eye(3) if rotation is None else np.asarray(rotation, float)
+        corners = [c + transform @ V(x * h[0], y * h[1], z * h[2]) for x, y, z in (
             (-1,-1,-1),(1,-1,-1),(1,1,-1),(-1,1,-1),
             (-1,-1,1),(1,-1,1),(1,1,1),(-1,1,1),
         )]
@@ -395,57 +408,166 @@ class ExerciseRenderer:
         return np.asarray(vertices,dtype="f4")
 
     def props(self, kind, joints, G, p, cycle):
-        parts=[]
-        def rod(a,b,r=.018,c=(.28,.31,.35)):
-            parts.append((self.cylinder(a,b,r,c),None))
+        parts = []
+
+        def rod(a, b, r=.018, c=(.28, .31, .35)):
+            if np.linalg.norm(np.asarray(b, float) - np.asarray(a, float)) > 1e-5:
+                parts.append((self.cylinder(a, b, r, c), None))
+
+        def pad(center, half, color=(.045, .052, .061), rotation=None):
+            parts.append((self.box(center, half, color, rotation=rotation), None))
+
         def barbell(center):
-            rod(center-Y*.72,center+Y*.72,.014,(.72,.75,.79))
-            for s in (-1,1):
-                rod(center+Y*s*.53,center+Y*s*.72,.12,(.12,.14,.17))
-                rod(center+Y*s*.56,center+Y*s*.59,.18,(.22,.24,.27))
+            rod(center - Y * .72, center + Y * .72, .014, (.72, .75, .79))
+            for side in (-1, 1):
+                rod(center + Y * side * .53, center + Y * side * .72, .12, (.12, .14, .17))
+                rod(center + Y * side * .56, center + Y * side * .59, .18, (.22, .24, .27))
+
         def dumbbell(center):
-            rod(center-Y*.12,center+Y*.12,.012,(.72,.75,.79))
-            rod(center-Y*.17,center-Y*.12,.055,(.10,.12,.15))
-            rod(center+Y*.12,center+Y*.17,.055,(.10,.12,.15))
+            rod(center - Y * .12, center + Y * .12, .012, (.72, .75, .79))
+            rod(center - Y * .17, center - Y * .12, .055, (.10, .12, .15))
+            rod(center + Y * .12, center + Y * .17, .055, (.10, .12, .15))
+
+        def pulley_tower(top=2.04):
+            for side in (-1, 1):
+                rod(V(.50, side * .58, .06), V(.50, side * .58, top), .035, (.10, .12, .15))
+                rod(V(.50, side * .58, .06), V(.72, side * .58, .06), .035, (.10, .12, .15))
+            rod(V(.50, -.58, top), V(.50, .58, top), .035)
+            pad(V(.50, -.52, .60), V(.10, .09, .39), (.08, .09, .11))
+            rod(V(.50, 0, top - .06), V(.50, 0, top + .02), .055, (.20, .22, .25))
+
+        def cable_attachment(center, span=.40):
+            rod(center - Y * span / 2, center + Y * span / 2, .022, (.72, .75, .79))
+            for side in (-1, 1):
+                rod(center + Y * side * span * .34, center + Y * side * span * .43, .032, (.12, .14, .17))
+
+        hand_l, hand_r = joints["hand_l"], joints["hand_r"]
+        hand_mid = (hand_l + hand_r) / 2
+
         if kind in {"bench", "incline-bench", "fly"}:
-            parts.append((self.box(V(0,0,.22),V(.78,.22,.055),(.045,.052,.061)),None))
-            for x in (-.5,.48): rod(V(x,0,.05),V(x,0,.20),.035,(.13,.15,.18))
-            handmid=(joints["hand_l"]+joints["hand_r"])/2
-            if kind != "fly": barbell(handmid+V(.04,0,.02))
+            if kind == "incline-bench":
+                pad(V(.24, 0, .20), V(.42, .22, .055))
+                pad(V(-.27, 0, .43), V(.45, .22, .055), rotation=rot(Y, -.38))
+                rod(V(.25, -.18, .05), V(.25, -.18, .17), .035, (.13, .15, .18))
+                rod(V(.25, .18, .05), V(.25, .18, .17), .035, (.13, .15, .18))
+                rod(V(-.45, -.18, .12), V(-.12, -.18, .39), .035, (.13, .15, .18))
+                rod(V(-.45, .18, .12), V(-.12, .18, .39), .035, (.13, .15, .18))
             else:
-                dumbbell(joints["hand_l"]); dumbbell(joints["hand_r"])
+                pad(V(0, 0, .22), V(.78, .22, .055))
+                for x in (-.50, .48):
+                    rod(V(x, -.18, .05), V(x, -.18, .20), .035, (.13, .15, .18))
+                    rod(V(x, .18, .05), V(x, .18, .20), .035, (.13, .15, .18))
+            if kind != "fly":
+                barbell(hand_mid + V(.04, 0, .02))
+            else:
+                dumbbell(hand_l)
+                dumbbell(hand_r)
+
         elif kind in BARBELLS:
-            barbell((joints["hand_l"]+joints["hand_r"])/2)
+            barbell(hand_mid)
+
         elif kind in DUMBBELLS:
-            dumbbell(joints["hand_l"]); dumbbell(joints["hand_r"])
-        elif kind in {"triceps-pushdown", "lat-pulldown", "seated-row"}:
-            for y in (-.58,.58): rod(V(.50,y,.06),V(.50,y,2.04),.035,(.10,.12,.15))
-            rod(V(.50,-.58,2.04),V(.50,.58,2.04),.035)
-            h=(joints["hand_l"]+joints["hand_r"])/2
-            rod(V(.50,0,2.00),h,.006,(.62,.66,.70))
-            rod(h-Y*.38,h+Y*.38,.018,(.72,.75,.79))
-            if kind == "seated-row":
-                parts.append((self.box(V(.10,0,.48),V(.22,.30,.06)),None))
-        elif kind in {"leg-press", "leg-extension", "leg-curl"}:
-            parts.append((self.box(V(.10,0,.22),V(.55,.34,.06)),None))
-            rod(V(.40,-.40,.10),V(-.30,-.40,.82),.035,(.10,.12,.15))
-            rod(V(.40,.40,.10),V(-.30,.40,.82),.035,(.10,.12,.15))
-            if kind == "leg-press":
-                footmid=(joints["foot_l"]+joints["foot_r"])/2
-                parts.append((self.box(footmid+V(.13,0,0),V(.055,.34,.24)),None))
+            dumbbell(hand_l)
+            dumbbell(hand_r)
+
+        elif kind == "triceps-pushdown":
+            pulley_tower()
+            rod(V(.50, 0, 1.98), hand_mid, .007, (.62, .66, .70))
+            cable_attachment(hand_mid, .44)
+
+        elif kind == "lat-pulldown":
+            pulley_tower(top=2.18)
+            pad(V(-.02, 0, .53), V(.25, .34, .06))
+            pad(V(-.26, 0, .83), V(.06, .30, .34))
+            pad(V(.30, 0, .76), V(.12, .36, .055))
+            rod(V(.50, 0, 2.12), hand_mid, .007, (.62, .66, .70))
+            rod(hand_mid - Y * .62, hand_mid + Y * .62, .023, (.72, .75, .79))
+            for side in (-1, 1):
+                rod(hand_mid + Y * side * .47, hand_mid + Y * side * .58, .032, (.12, .14, .17))
+
+        elif kind == "seated-row":
+            for side in (-1, 1):
+                rod(V(.72, side * .48, .06), V(.72, side * .48, .78), .035, (.10, .12, .15))
+                rod(V(.72, side * .48, .06), V(.95, side * .48, .06), .035, (.10, .12, .15))
+            rod(V(.72, -.48, .78), V(.72, .48, .78), .035)
+            pad(V(-.08, 0, .48), V(.23, .30, .055))
+            pad(V(-.28, 0, .69), V(.055, .30, .22))
+            pad(V(.50, 0, .30), V(.055, .42, .24))
+            low_pulley = V(.72, 0, .18)
+            apex = hand_mid + V(.12, 0, .12)
+            rod(low_pulley, apex, .007, (.62, .66, .70))
+            rod(apex, hand_l, .018, (.72, .75, .79))
+            rod(apex, hand_r, .018, (.72, .75, .79))
+
+        elif kind == "leg-press":
+            pad(V(-.10, 0, .22), V(.58, .32, .065))
+            pad(V(-.45, 0, .43), V(.07, .30, .27), rotation=rot(Y, -.12))
+            for side in (-1, 1):
+                rod(V(-.15, side * .34, .10), V(.72, side * .34, .86), .045, (.10, .12, .15))
+                rod(V(-.15, side * .34, .10), V(.15, side * .34, .10), .04, (.10, .12, .15))
+            foot_mid = (joints["foot_l"] + joints["foot_r"]) / 2
+            pad(foot_mid + V(.13, 0, 0), V(.055, .35, .25), (.07, .08, .10))
+
+        elif kind == "leg-extension":
+            pad(V(-.04, 0, .48), V(.27, .31, .06))
+            pad(V(-.27, 0, .77), V(.065, .31, .30))
+            rod(V(-.10, -.24, .10), V(-.10, -.24, .45), .04, (.10, .12, .15))
+            rod(V(-.10, .24, .10), V(-.10, .24, .45), .04, (.10, .12, .15))
+            ankle_mid = (joints["foot_l"] + joints["foot_r"]) / 2
+            roller = ankle_mid + V(.02, 0, .09)
+            rod(roller - Y * .33, roller + Y * .33, .072, (.12, .14, .17))
+            rod(V(.06, -.31, .50), V(.06, .31, .50), .025, (.72, .75, .79))
+
+        elif kind == "leg-curl":
+            pad(V(0, 0, .20), V(.62, .31, .06))
+            for side in (-1, 1):
+                rod(V(.34, side * .24, .06), V(.34, side * .24, .20), .035, (.10, .12, .15))
+                rod(V(-.40, side * .24, .06), V(-.40, side * .24, .20), .035, (.10, .12, .15))
+            ankle_mid = (joints["foot_l"] + joints["foot_r"]) / 2
+            roller = ankle_mid + V(-.04, 0, .09)
+            rod(roller - Y * .33, roller + Y * .33, .075, (.12, .14, .17))
+
+        elif kind == "abdominal-machine":
+            pad(V(-.02, 0, .48), V(.25, .31, .06))
+            pad(V(-.25, 0, .73), V(.065, .31, .27))
+            for side in (-1, 1):
+                rod(V(.18, side * .35, .08), V(.18, side * .35, 1.32), .04, (.10, .12, .15))
+                rod(V(.18, side * .35, 1.32), V(.18, side * .08, 1.32), .04, (.10, .12, .15))
+            shoulder_mid = (joints["upperarm_l"] + joints["upperarm_r"]) / 2
+            pad(shoulder_mid + V(.05, 0, -.02), V(.10, .40, .10), (.12, .14, .17))
+            rod(V(.18, 0, 1.30), hand_mid, .007, (.62, .66, .70))
+
         elif kind == "treadmill-run":
-            parts.append((self.box(V(0,0,.06),V(.68,.39,.045),(.045,.052,.061)),None))
-            for y in (-.38,.38): rod(V(-.48,y,.06),V(.48,y,.06),.025)
-            rod(V(.42,-.36,.08),V(.42,-.36,1.25),.03,(.10,.12,.15))
-            rod(V(.42,-.36,1.25),V(.42,.36,1.25),.03)
+            pad(V(0, 0, .06), V(.68, .39, .045))
+            for side in (-1, 1):
+                rod(V(-.48, side * .38, .06), V(.48, side * .38, .06), .025)
+            rod(V(.42, -.36, .08), V(.42, -.36, 1.25), .03, (.10, .12, .15))
+            rod(V(.42, -.36, 1.25), V(.42, .36, 1.25), .03)
+            pad(V(.43, -.36, 1.43), V(.12, .055, .16), (.06, .07, .08))
+
         elif kind == "stationary-bike":
-            rod(V(-.40,0,.08),V(.40,0,.08),.04,(.10,.12,.15))
-            rod(V(-.30,0,.12),V(.0,0,.72),.04)
-            rod(V(.34,0,.12),V(.12,0,.72),.04)
-            rod(V(-.03,-.31,.75),V(-.03,.31,.75),.035)
-            rod(V(.12,-.24,.78),V(.12,.24,.78),.025)
+            rod(V(-.40, 0, .08), V(.40, 0, .08), .04, (.10, .12, .15))
+            rod(V(-.30, 0, .12), V(.0, 0, .72), .04)
+            rod(V(.34, 0, .12), V(.12, 0, .72), .04)
+            rod(V(-.03, -.31, .75), V(-.03, .31, .75), .035)
+            rod(V(.12, -.24, .78), V(.12, .24, .78), .025)
+            pad(V(-.28, 0, .78), V(.16, .20, .05))
+            pad(V(.22, 0, 1.04), V(.055, .22, .055))
+            crank = V(.12, 0, .38)
+            for side in (-1, 1):
+                foot = joints["foot_l" if side < 0 else "foot_r"]
+                rod(crank, foot, .018, (.28, .31, .35))
+                pad(foot + V(.02, side * .03, -.02), V(.09, .06, .025), (.07, .08, .10))
+
         elif kind == "calf-raise":
-            parts.append((self.box(V(0,0,.055),V(.38,.30,.05)),None))
+            pad(V(-.08, 0, .48), V(.25, .31, .06))
+            pad(V(-.30, 0, .72), V(.06, .31, .25))
+            knee_mid = (joints["calf_l"] + joints["calf_r"]) / 2
+            pad(knee_mid + V(.02, 0, .10), V(.12, .39, .065), (.12, .14, .17))
+            pad(V(.40, 0, .11), V(.20, .32, .055))
+            rod(V(-.28, -.28, .08), V(-.28, -.28, .70), .04, (.10, .12, .15))
+            rod(V(-.28, .28, .08), V(-.28, .28, .70), .04, (.10, .12, .15))
+
         return parts
 
     def render_frame(self, slug, p, cycle, studio):
@@ -471,7 +593,7 @@ class ExerciseRenderer:
         return joints
 
     def studio_for(self, kind):
-        if kind in HORIZONTAL_SUPINE or kind in HORIZONTAL_PRONE:
+        if kind in HORIZONTAL_SUPINE or kind in INCLINED_SUPINE or kind in HORIZONTAL_PRONE:
             return Studio(azimuth=-36, elevation=7, target=(0,0,.10), height=2.0, dist=6.0)
         if kind in SEATED:
             return Studio(azimuth=-36, elevation=7, target=(0,0,.70), height=2.0, dist=6.0)
@@ -514,10 +636,28 @@ class ExerciseRenderer:
 def main():
     renderer=ExerciseRenderer()
     if len(sys.argv)==2 and sys.argv[1]=="--check":
+        if set(EXERCISES) != set(MUSCLE_PROFILE):
+            raise AssertionError("Every rendered exercise must have exactly one muscle profile.")
+        frontend = (ROOT / "src/features/training/components/ExerciseDemo.tsx").read_text(encoding="utf-8")
+        import re
+        frontend_slugs = set(re.findall(r'^\\s*"([^"]+)": require\\(', frontend, re.MULTILINE))
+        expected_slugs = set(EXERCISES) | {"agachamento"}
+        if frontend_slugs != expected_slugs:
+            raise AssertionError(
+                f"Mobile/player and renderer catalogs differ: missing={sorted(expected_slugs - frontend_slugs)}, "
+                f"unexpected={sorted(frontend_slugs - expected_slugs)}"
+            )
         for slug,kind in EXERCISES.items():
             for p,cycle in ((0,0),(.5,0),(1,0),(.0,math.pi/2)):
                 renderer.check_pose(slug,p,cycle)
-        print(f"Validated {len(EXERCISES)} exercises using the unchanged anatomical character rig.")
+            if not (ROOT / "assets" / "exercises" / f"{slug}.mp4").exists():
+                raise AssertionError(f"Missing rendered video asset: {slug}.mp4")
+        if not (ROOT / "assets" / "exercises" / "squat-barbell.mp4").exists():
+            raise AssertionError("Missing squat reference video.")
+        print(
+            f"Validated {len(EXERCISES)} exercise movements, all player slugs and existing MP4 assets "
+            "using the unchanged anatomical character rig."
+        )
         return
     if len(sys.argv)!=2 or sys.argv[1] not in EXERCISES:
         print("Usage: python scripts/render_exercise_catalog.py <exercise-slug> | --check")
