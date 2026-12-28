@@ -28,6 +28,10 @@ def _pulldown_pose(self, slug: str, p: float, cycle: float):
     if slug != "puxada-alta":
         return root, world, local, G
 
+    # Reposiciona levemente o conjunto personagem/assento para a planta dos pés
+    # alcançar o piso, sem alongar os ossos nem criar apoio flutuante.
+    root = root + catalog.V(0.0, 0.0, -0.12)
+
     # Reposiciona as pernas para uma posição sentada natural: coxas quase
     # horizontais, joelhos flexionados e canelas quase verticais. Os alvos são
     # relativos às juntas originais; _set_leg preserva os comprimentos ósseos.
@@ -132,9 +136,9 @@ def _pulldown_props(self, kind, joints, G, p, cycle):
 
     # Assento baixo com estrutura lateral. Não há encosto alto atrás do tronco:
     # a vista posterior precisa manter dorsais, trapézio e escápulas totalmente visíveis.
-    pad(catalog.V(-0.02, 0.0, 0.53), catalog.V(0.25, 0.34, 0.055))
+    pad(catalog.V(-0.02, 0.0, 0.41), catalog.V(0.25, 0.34, 0.055))
     for sign in (-1.0, 1.0):
-        rod(catalog.V(-0.03, sign * 0.23, 0.06), catalog.V(-0.03, sign * 0.23, 0.47), 0.035, frame_color)
+        rod(catalog.V(-0.03, sign * 0.23, 0.06), catalog.V(-0.03, sign * 0.23, 0.35), 0.035, frame_color)
 
     # Apoio acolchoado calculado sobre as coxas: acompanha a geometria real do
     # rig e mantém a contenção das pernas sem atravessar os joelhos.
@@ -173,7 +177,7 @@ def _pulldown_studio_for(self, kind):
         return catalog.Studio(
             azimuth=145,
             elevation=9,
-            target=(0.10, 0.0, 0.96),
+            target=(0.10, 0.0, 0.84),
             height=2.55,
             dist=6.0,
         )
