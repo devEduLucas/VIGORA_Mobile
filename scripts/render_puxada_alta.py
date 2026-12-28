@@ -181,8 +181,8 @@ def _pulldown_studio_for(self, kind):
         return catalog.Studio(
             azimuth=145,
             elevation=9,
-            target=(0.10, 0.0, 0.84),
-            height=2.55,
+            target=(0.10, 0.0, 0.90),
+            height=2.95,
             dist=6.0,
         )
     return _ORIGINAL_STUDIO_FOR(self, kind)
