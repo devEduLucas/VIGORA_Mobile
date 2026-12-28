@@ -61,6 +61,9 @@ jobs:
       - name: Validate the catalog and the stiff movement at nine interpolation samples
         run: python scripts/render_exercise_catalog.py --check
 
+      - name: Validate all 372 poses in the actual Stiff video timeline
+        run: python scripts/render_exercise_catalog.py --check-stiff-frames
+
       - name: Render only the stiff demonstration
         run: python scripts/render_exercise_catalog.py stiff
 

@@ -1035,6 +1035,17 @@ class ExerciseRenderer:
 
 def main():
     renderer=ExerciseRenderer()
+    if len(sys.argv)==2 and sys.argv[1]=="--check-stiff-frames":
+        slug = "stiff"
+        kind = EXERCISES[slug]
+        for frame_index in range(TOTAL_FRAMES):
+            progress, cycle = renderer.movement_progress(frame_index, kind)
+            renderer.check_pose(slug, progress, cycle)
+        print(
+            f"Validated {TOTAL_FRAMES} rendered Stiff frames: foot anchors, soft knees, "
+            "hand/bar contact, bar path and shaft clearance."
+        )
+        return
     if len(sys.argv)==3 and sys.argv[1]=="--check-one":
         slug = sys.argv[2]
         if slug not in EXERCISES:
