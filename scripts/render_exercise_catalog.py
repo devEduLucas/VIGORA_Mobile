@@ -323,14 +323,14 @@ class ExerciseRenderer:
             knee_flexion = None
 
             if kind == "leg-press":
-                # IK em dois segmentos no trilho inclinado. p aumenta na descida:
-                # o joelho flexiona de 170° para aproximadamente 95°; na subida,
-                # a mesma trajetória é percorrida no sentido inverso.
+                # IK em dois segmentos no trilho inclinado. p aumenta no empurrão
+                # concêntrico: o joelho estende de aproximadamente 95° até 170°.
+                # Na volta excêntrica, o mesmo arco é percorrido sob controle.
                 drive_world = unit(V(.8660254, 0.0, .5))
                 knee_bend_world = unit(np.cross(drive_world, Y))
                 leg_axis = G.T @ drive_world
                 knee_bend_axis = G.T @ knee_bend_world
-                knee_angle = math.radians(170.0 - 75.0 * float(p))
+                knee_angle = math.radians(95.0 + 75.0 * float(p))
                 upper_length = self.thigh_length[side]
                 lower_length = self.shank_length[side]
                 reach = math.sqrt(
@@ -968,7 +968,7 @@ class ExerciseRenderer:
             assert np.linalg.norm(plate_face - sole_mid) < 1e-6, (
                 "leg-press: footplate face must stay tangent to both soles"
             )
-            expected_angle = 170.0 - 75.0 * float(p)
+            expected_angle = 95.0 + 75.0 * float(p)
             for side in ("l", "r"):
                 hip = joints[f"thigh_{side}"]
                 knee = joints[f"calf_{side}"]
@@ -1029,8 +1029,8 @@ class ExerciseRenderer:
                         np.dot(unit(hip - knee), unit(ankle - knee)), -1.0, 1.0
                     )))))
                 assert all(
-                    later < earlier for earlier, later in zip(angles, angles[1:])
-                ), f"leg-press: {side} knee must flex continuously as p increases"
+                    later > earlier for earlier, later in zip(angles, angles[1:])
+                ), f"leg-press: {side} knee must extend continuously during the concentric push"
             first_root, first_world, first_local, first_G = self.pose(slug, 0.0, 0.0)
             last_root, last_world, last_local, last_G = self.pose(slug, 1.0, 0.0)
             _, _, first_joints = self.body.pose(first_root, first_world, first_local)
@@ -1039,8 +1039,8 @@ class ExerciseRenderer:
             first_plate = self.leg_press_contact_geometry(first_joints, first_G)[3]
             last_plate = self.leg_press_contact_geometry(last_joints, last_G)[3]
             sled_travel = float(np.dot(last_plate - first_plate, first_push))
-            assert sled_travel < -.12, (
-                f"leg-press: sled should move toward the torso during eccentric phase ({sled_travel:.3f} m)"
+            assert sled_travel > .12, (
+                f"leg-press: sled should travel away from the torso during the concentric push ({sled_travel:.3f} m)"
             )
             for side in ("l", "r"):
                 for p in progress_values:
