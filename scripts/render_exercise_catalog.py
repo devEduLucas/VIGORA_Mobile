@@ -738,8 +738,8 @@ class ExerciseRenderer:
         if kind in HORIZONTAL_SUPINE or kind in INCLINED_SUPINE or kind in HORIZONTAL_PRONE:
             return Studio(azimuth=-36, elevation=7, target=(0,0,.10), height=2.0, dist=6.0)
         if kind == "leg-extension":
-            # Quase perfil: deixa visível a flexão/extensão do joelho e o rolete.
-            return Studio(azimuth=-68, elevation=8, target=(0,0,.72), height=2.0, dist=5.8)
+            # Perfil aberto, com margem adicional para os pés no ponto de extensão.
+            return Studio(azimuth=-68, elevation=8, target=(0,0,.72), height=2.15, dist=6.3)
         if kind in SEATED:
             return Studio(azimuth=-36, elevation=7, target=(0,0,.70), height=2.0, dist=6.0)
         return Studio(azimuth=-36, elevation=7)
