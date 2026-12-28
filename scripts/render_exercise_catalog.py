@@ -994,7 +994,8 @@ class ExerciseRenderer:
                     ), f"{slug}: {side} toe lost floor contact"
             for p in progress_values:
                 _, world, _, _ = self.pose(slug, p, 0.0)
-                measured = math.atan2(world["spine_01"][0, 2], world["spine_01"][2, 2])
+                spine_rotation = world.get("spine_01", world["pelvis"])
+                measured = math.atan2(spine_rotation[0, 2], spine_rotation[2, 2])
                 assert abs(measured - .82 * p) < 1e-6, (
                     f"{slug}: trunk hinge interpolation is discontinuous at p={p:.3f}"
                 )
