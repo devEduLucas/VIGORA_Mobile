@@ -262,11 +262,10 @@ class ExerciseRenderer:
             root_z = -.48
         else:
             root_z = 0.0
-        # No stiff, o quadril recua enquanto pelve e tronco inclinam como uma
-        # unidade. Isso cria a dobradiça no quadril sem arredondar a lombar.
+        # No stiff, o centro do quadril é o pivô fixo da dobradiça. A pelve e o
+        # tronco inclinam em conjunto, enquanto a cadeia inferior preserva o apoio.
         hip_hinge = .82 * p if kind == "romanian-deadlift" else 0.0
-        hip_retreat = (.035 + .075 * p) if kind == "romanian-deadlift" else 0.0
-        root = self.HC + V(-hip_retreat, 0, root_z)
+        root = self.HC + V(0, 0, root_z)
         world = {"pelvis": G @ rot(Y, hip_hinge)}
         local = {}
 
@@ -298,10 +297,9 @@ class ExerciseRenderer:
             knee_target, ankle_target = knee.copy(), ankle.copy()
 
             if kind == "romanian-deadlift":
-                # Compensa o recuo do root nos alvos locais: joelhos e tornozelos
-                # permanecem ancorados no espaço, sem deslizar nem levantar os pés.
-                knee_target = knee + V(hip_retreat, 0, 0)
-                ankle_target = ankle + V(hip_retreat, 0, 0)
+                # Joelho destravado, sem deslocar o ponto de apoio do tornozelo.
+                knee_target = knee.copy()
+                ankle_target = ankle.copy()
             elif kind == "leg-press":
                 knee_target = hip + lerp(V(.25, 0, -.34), V(.02, 0, -.43), p)
                 ankle_target = hip + lerp(V(.58, 0, -.66), V(.02, 0, -.86), p)
