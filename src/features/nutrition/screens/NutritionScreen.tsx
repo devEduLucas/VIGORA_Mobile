@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Ionicons } from "@react-native-vector-icons/ionicons";
 import {
   Modal,
   Pressable,
@@ -36,12 +37,12 @@ import { formatDate, formatMealType, todayLocalDate } from "../../../shared/util
 const WEEKLY_TARGET_NOTE = "VIGORA_WEEKLY_KCAL=";
 
 const MEAL_TYPES = [
-  { label: "Café da manhã", shortLabel: "Café", value: "CAFE_MANHA", symbol: "C" },
-  { label: "Lanche da manhã", shortLabel: "Lanche", value: "LANCHE_MANHA", symbol: "L" },
-  { label: "Almoço", shortLabel: "Almoço", value: "ALMOCO", symbol: "A" },
-  { label: "Lanche da tarde", shortLabel: "Tarde", value: "LANCHE_TARDE", symbol: "T" },
-  { label: "Jantar", shortLabel: "Jantar", value: "JANTAR", symbol: "J" },
-  { label: "Ceia", shortLabel: "Ceia", value: "CEIA", symbol: "C" },
+  { label: "Café da manhã", shortLabel: "Café", value: "CAFE_MANHA", icon: "cafe-outline" },
+  { label: "Lanche da manhã", shortLabel: "Lanche", value: "LANCHE_MANHA", icon: "nutrition-outline" },
+  { label: "Almoço", shortLabel: "Almoço", value: "ALMOCO", icon: "restaurant-outline" },
+  { label: "Lanche da tarde", shortLabel: "Tarde", value: "LANCHE_TARDE", icon: "cafe-outline" },
+  { label: "Jantar", shortLabel: "Jantar", value: "JANTAR", icon: "restaurant-outline" },
+  { label: "Ceia", shortLabel: "Ceia", value: "CEIA", icon: "moon-outline" },
 ] as const;
 
 type MealTypeValue = (typeof MEAL_TYPES)[number]["value"];
@@ -688,8 +689,8 @@ export function NutritionScreen() {
                     style={({ pressed }) => pressed && styles.pressed}
                   >
                     <AppCard style={styles.mealCard}>
-                      <View style={styles.mealIcon}>
-                        <Text style={styles.mealIconText}>{type.symbol}</Text>
+                      <View style={styles.mealIcon} accessibilityElementsHidden>
+                        <Ionicons name={type.icon} size={21} color={colors.textMuted} />
                       </View>
                       <View style={styles.mealCopy}>
                         <Text style={styles.mealTitle}>{type.label}</Text>
@@ -1228,11 +1229,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: colors.surfaceRaised,
-  },
-  mealIconText: {
-    color: colors.textMuted,
-    fontSize: 14,
-    fontWeight: "900",
   },
   mealCopy: {
     flex: 1,
