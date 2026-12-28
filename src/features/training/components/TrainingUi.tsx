@@ -1,5 +1,5 @@
 import type { ComponentProps, ReactNode } from "react";
-import { KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@react-native-vector-icons/ionicons";
 import { ActionButton, ErrorNotice } from "../../../shared/components/app/AppUi";
@@ -12,8 +12,8 @@ export function BottomSheet({ visible, title, error, onClose, children, footer }
   const { height } = useWindowDimensions();
   // O corpo tem altura máxima em número e não encolhe: os campos não somem com o teclado aberto.
   return (
-    <Modal visible={visible} animationType="slide" transparent statusBarTranslucent navigationBarTranslucent onRequestClose={onClose}>
-      <KeyboardAvoidingView behavior="padding" style={styles.backdrop}>
+    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
+      <View style={styles.backdrop}>
         <View style={[styles.sheet, { paddingBottom: insets.bottom + 16 }]}>
           <View style={styles.handle} />
           <View style={styles.head}>
@@ -28,7 +28,7 @@ export function BottomSheet({ visible, title, error, onClose, children, footer }
           </ScrollView>
           {footer}
         </View>
-      </KeyboardAvoidingView>
+      </View>
     </Modal>
   );
 }
