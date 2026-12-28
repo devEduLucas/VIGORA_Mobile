@@ -640,7 +640,7 @@ def main():
             raise AssertionError("Every rendered exercise must have exactly one muscle profile.")
         frontend = (ROOT / "src/features/training/components/ExerciseDemo.tsx").read_text(encoding="utf-8")
         import re
-        frontend_slugs = set(re.findall(r'^\\s*"([^"]+)": require\\(', frontend, re.MULTILINE))
+        frontend_slugs = set(re.findall(r'^\s*"([^"]+)": require\(', frontend, re.MULTILINE))
         expected_slugs = set(EXERCISES) | {"agachamento"}
         if frontend_slugs != expected_slugs:
             raise AssertionError(
