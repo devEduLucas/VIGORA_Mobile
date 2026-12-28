@@ -1,0 +1,128 @@
+name: Render Stiff exercise demonstration
+
+on:
+  push:
+    branches:
+      - fix/exercise-stiff-reference-correction
+    paths:
+      - "scripts/render_exercise_catalog.py"
+      - "scripts/character.py"
+      - "scripts/muscles.py"
+      - "scripts/restore_character_asset.py"
+      - ".github/workflows/render-stiff-reference.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: render-stiff-reference-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  render-stiff:
+    name: Validate, render and publish only Stiff
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      EGL_PLATFORM: surfaceless
+      LIBGL_ALWAYS_SOFTWARE: "1"
+      MESA_LOADER_DRIVER_OVERRIDE: llvmpipe
+      TARGET_BRANCH: ${{ github.ref_name }}
+    steps:
+      - name: Checkout the dedicated Stiff branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+          fetch-depth: 0
+
+      - name: Checkout pinned MPFB2 character source
+        uses: actions/checkout@v4
+        with:
+          repository: makehumancommunity/mpfb2
+          ref: 30c159e4632ce72a6c0c6ec9650987cf432608cc
+          path: mpfb2
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install rendering system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg libegl1 libgl1 libgl1-mesa-dri libgles2 fonts-dejavu-core
+
+      - name: Install Python rendering dependencies
+        run: python -m pip install numpy scipy moderngl pillow
+
+      - name: Restore and verify the original anatomical character
+        run: python scripts/restore_character_asset.py
+
+      - name: Validate 21 Stiff motion phases, bone lengths and contact anchors
+        run: python scripts/render_exercise_catalog.py --check-one stiff
+
+      - name: Render only Stiff
+        run: python scripts/render_exercise_catalog.py stiff
+
+      - name: Validate the generated H.264 MP4
+        shell: bash
+        run: |
+          set -euo pipefail
+          file="assets/exercises/stiff.mp4"
+          codec="$(ffprobe -v error -select_streams v:0 -show_entries stream=codec_name -of csv=p=0 "$file")"
+          width="$(ffprobe -v error -select_streams v:0 -show_entries stream=width -of csv=p=0 "$file")"
+          height="$(ffprobe -v error -select_streams v:0 -show_entries stream=height -of csv=p=0 "$file")"
+          fps="$(ffprobe -v error -select_streams v:0 -show_entries stream=avg_frame_rate -of csv=p=0 "$file")"
+          pixel_format="$(ffprobe -v error -select_streams v:0 -show_entries stream=pix_fmt -of csv=p=0 "$file")"
+          frames="$(ffprobe -v error -count_frames -select_streams v:0 -show_entries stream=nb_read_frames -of csv=p=0 "$file")"
+          duration="$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$file")"
+          test "$codec" = "h264"
+          test "$width" = "1080"
+          test "$height" = "1080"
+          test "$fps" = "60/1"
+          test "$pixel_format" = "yuv420p"
+          test "$frames" = "372"
+          python -c "assert 6.1 <= float('$duration') <= 6.3, '$duration'"
+          printf 'Validated Stiff: %s, %sx%s, %s, %s frames, %ss, %s\n' "$codec" "$width" "$height" "$fps" "$frames" "$duration" "$pixel_format"
+
+      - name: Build a nine-phase visual review sheet
+        run: |
+          mkdir -p review
+          ffmpeg -y -v error -i assets/exercises/stiff.mp4 \
+            -vf "select='eq(n,0)+eq(n,45)+eq(n,90)+eq(n,135)+eq(n,180)+eq(n,225)+eq(n,270)+eq(n,315)+eq(n,371)',scale=360:360,tile=3x3" \
+            -frames:v 1 review/stiff-contact-sheet.png
+
+      - name: Upload MP4 and visual review
+        uses: actions/upload-artifact@v4
+        with:
+          name: stiff-exercise-render-review
+          path: |
+            assets/exercises/stiff.mp4
+            review/stiff-contact-sheet.png
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Publish only the Stiff MP4
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets/exercises/stiff.mp4
+          if git diff --cached --quiet; then
+            echo "The Stiff MP4 already matches the generated output."
+            exit 0
+          fi
+          git commit -m "fix(training): render corrected stiff demonstration"
+          git fetch origin "$TARGET_BRANCH"
+          for path in scripts/render_exercise_catalog.py scripts/character.py scripts/muscles.py scripts/restore_character_asset.py; do
+            local_script="$(git rev-parse "HEAD:$path")"
+            remote_script="$(git rev-parse "origin/$TARGET_BRANCH:$path")"
+            if [ "$local_script" != "$remote_script" ]; then
+              echo "Render source changed during the Stiff render ($path); refusing to publish stale output."
+              exit 1
+            fi
+          done
+          git rebase "origin/$TARGET_BRANCH"
+          git push origin "HEAD:$TARGET_BRANCH"
