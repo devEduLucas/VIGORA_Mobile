@@ -167,7 +167,7 @@ def _pulldown_props(self, kind, joints, G, p, cycle):
     for palm in (palm_l, palm_r):
         rod(palm - bar_axis * 0.075, palm + bar_axis * 0.075, 0.032, dark)
     for sign in (-1.0, 1.0):
-        rod(hand_mid + bar_axis * sign * 0.58, hand_mid + bar_axis * sign * 0.62, 0.038, dark)
+        rod(palm_mid + bar_axis * sign * 0.58, palm_mid + bar_axis * sign * 0.62, 0.038, dark)
 
     return parts
 
