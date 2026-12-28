@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { Ionicons } from "@react-native-vector-icons/ionicons";
 import type { ReactNode } from "react";
 import {
   ActivityIndicator,
@@ -56,6 +57,32 @@ export function AppPage({
         </ScrollView>
       ) : content}
     </SafeAreaView>
+  );
+}
+
+export function AppScreenHeader({
+  title,
+  children,
+}: {
+  title: string;
+  children?: ReactNode;
+}) {
+  return (
+    <View>
+      <View style={styles.topBar}>
+        <VigoraLogo compact />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Abrir perfil"
+          onPress={() => router.navigate("/(app)/(tabs)/profile")}
+          style={({ pressed }) => [styles.screenHeaderAvatar, pressed && styles.pressed]}
+        >
+          <Ionicons name="person-outline" size={20} color={colors.primary} />
+        </Pressable>
+      </View>
+      <Text accessibilityRole="header" style={styles.screenHeaderTitle}>{title}</Text>
+      {children}
+    </View>
   );
 }
 
@@ -312,6 +339,13 @@ const styles = StyleSheet.create({
   pageContent: { paddingHorizontal: 20, paddingTop: 10, paddingBottom: 132, gap: 20 },
   pageContentBelowHeader: { paddingTop: 16 },
   topBar: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", minHeight: 42 },
+  screenHeaderAvatar: {
+    width: 42, height: 42, borderRadius: 21, alignItems: "center", justifyContent: "center",
+    backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border,
+  },
+  screenHeaderTitle: {
+    color: colors.text, fontSize: 30, fontWeight: "900", letterSpacing: -0.8, marginTop: 14,
+  },
   avatar: {
     width: 39, height: 39, borderRadius: 20, alignItems: "center", justifyContent: "center",
     backgroundColor: colors.primaryMuted, borderWidth: 1, borderColor: "rgba(168,242,61,0.34)",

@@ -17,10 +17,8 @@ import {
   ErrorNotice,
   LoadingState,
   MetricBar,
-  PageHeading,
-  ScreenEntrance,
+  AppScreenHeader,
   SectionHeading,
-  TopBar,
 } from "../../../shared/components/app/AppUi";
 import { api, ApiError, toQuery } from "../../../shared/api/apiClient";
 import {
@@ -477,15 +475,7 @@ export function NutritionScreen() {
   return (
     <AppPage
       contentStyle={{ gap: 18 }}
-      stickyHeader={
-        <ScreenEntrance>
-          <TopBar />
-          <PageHeading
-            eyebrow="ALIMENTAÇÃO E EQUILÍBRIO"
-            title="Nutrição"
-          />
-        </ScreenEntrance>
-      }
+      stickyHeader={<AppScreenHeader title="Nutrição" />}
     >
       {error ? <ErrorNotice message={error} onRetry={load} /> : null}
 

@@ -12,10 +12,10 @@ import { ApiPage, ExerciseSummary, WorkoutDetail, WorkoutSummary } from "../../.
 import {
   ActionButton,
   AppPage,
+  AppScreenHeader,
   ErrorNotice,
   LoadingState,
 } from "../../../shared/components/app/AppUi";
-import { VigoraLogo } from "../../../shared/components/VigoraLogo";
 import { BottomSheet, EmptyBlock, inputStyle } from "../components/TrainingUi";
 import { WorkoutHeroCard } from "../components/WorkoutHeroCard";
 import { WorkoutTemplate, WorkoutTemplates } from "../components/WorkoutTemplates";
@@ -139,14 +139,7 @@ export function TrainingScreen() {
     <AppPage
       contentStyle={{ gap: 12 }}
       stickyHeader={
-        <View>
-          <View style={styles.topRow}>
-            <VigoraLogo compact />
-            <Pressable accessibilityRole="button" accessibilityLabel="Abrir perfil" onPress={() => router.navigate("/(app)/(tabs)/profile")} style={styles.profile}>
-              <Ionicons name="person-outline" size={20} color={colors.primary} />
-            </Pressable>
-          </View>
-          <Text style={styles.title}>Treinamento</Text>
+        <AppScreenHeader title="Treinamento">
           <View style={styles.tabs}>
             {([["workouts", "Minhas fichas"], ["catalog", "Exercícios"]] as const).map(([key, label]) => (
               <Pressable key={key} accessibilityRole="tab" accessibilityState={{ selected: mode === key }} onPress={() => setMode(key)} style={[styles.tab, mode === key && styles.tabActive]}>
@@ -154,7 +147,7 @@ export function TrainingScreen() {
               </Pressable>
             ))}
           </View>
-        </View>
+        </AppScreenHeader>
       }
     >
       {error && !createVisible ? <ErrorNotice message={error} onRetry={() => mode === "workouts" ? loadWorkouts() : loadExercises(search)} /> : null}
@@ -232,9 +225,6 @@ export function TrainingScreen() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1, gap: 4 },
-  topRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  profile: { width: 42, height: 42, borderRadius: 21, alignItems: "center", justifyContent: "center", backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
-  title: { color: colors.text, fontSize: 30, fontWeight: "900", letterSpacing: -0.8, marginTop: 14 },
   tabs: { flexDirection: "row", gap: 24, marginTop: 10, marginBottom: -14 },
   tab: { paddingVertical: 12, borderBottomWidth: 3, borderBottomColor: "transparent" },
   tabActive: { borderBottomColor: colors.primary },
