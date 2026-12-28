@@ -85,8 +85,9 @@ HORIZONTAL_SUPINE = {"bench", "fly", "leg-press"}
 INCLINED_SUPINE = {"incline-bench"}
 HORIZONTAL_PRONE = {"leg-curl"}
 SEATED = {"lat-pulldown", "seated-row", "leg-extension", "stationary-bike", "abdominal-machine", "calf-raise"}
-DUMBBELLS = {"shoulder-press", "lateral-raise", "hammer-curl"}
-BARBELLS = {"bench", "incline-bench", "bent-row", "biceps-curl", "romanian-deadlift"}
+DUMBBELLS = {"incline-bench", "shoulder-press", "lateral-raise", "hammer-curl"}
+INCLINE_BENCH_ANGLE = math.radians(30)
+BARBELLS = {"bench", "bent-row", "biceps-curl", "romanian-deadlift"}
 
 
 def rot(axis: np.ndarray, angle: float) -> np.ndarray:
@@ -247,7 +248,7 @@ class ExerciseRenderer:
         if kind in HORIZONTAL_SUPINE:
             angle = -math.pi / 2
         elif kind in INCLINED_SUPINE:
-            angle = -math.pi / 2 + math.radians(24)
+            angle = -math.pi / 2 + INCLINE_BENCH_ANGLE
         elif kind in HORIZONTAL_PRONE:
             angle = math.pi / 2
         else:
@@ -320,7 +321,13 @@ class ExerciseRenderer:
         # Braços: vetores de movimento relativos ao mesmo corpo articulado.
         for side in ("l", "r"):
             s = 1 if side == "l" else -1
-            if kind in {"bench", "incline-bench"}:
+            if kind == "incline-bench":
+                # Cotovelos descem para fora do tronco na fase excêntrica;
+                # antebraços permanecem quase verticais e os halteres convergem
+                # suavemente no topo, sem transformar o exercício em um supino com barra.
+                upper = lerp(V(.82, s * .10, .55), V(.32, s * .72, -.48), p)
+                forearm = lerp(V(.90, -s * .12, .40), V(.92, -s * .05, .36), p)
+            elif kind == "bench":
                 upper = V(-.05, s * .88, -.48)
                 forearm = lerp(V(.58, -s * .28, .42), V(.72, -s * .24, .18), p)
             elif kind == "fly":
@@ -447,7 +454,8 @@ class ExerciseRenderer:
         if kind in {"bench", "incline-bench", "fly"}:
             if kind == "incline-bench":
                 pad(V(.24, 0, .20), V(.42, .22, .055))
-                pad(V(-.27, 0, .43), V(.45, .22, .055), rotation=rot(Y, -.38))
+                # O encosto sobe em direção à cabeça e encontra o assento sem degrau.
+                pad(V(-.27, 0, .43), V(.45, .22, .055), rotation=rot(Y, INCLINE_BENCH_ANGLE))
                 rod(V(.25, -.18, .05), V(.25, -.18, .17), .035, (.13, .15, .18))
                 rod(V(.25, .18, .05), V(.25, .18, .17), .035, (.13, .15, .18))
                 rod(V(-.45, -.18, .12), V(-.12, -.18, .39), .035, (.13, .15, .18))
@@ -457,9 +465,10 @@ class ExerciseRenderer:
                 for x in (-.50, .48):
                     rod(V(x, -.18, .05), V(x, -.18, .20), .035, (.13, .15, .18))
                     rod(V(x, .18, .05), V(x, .18, .20), .035, (.13, .15, .18))
-            if kind != "fly":
+            if kind == "bench":
                 barbell(hand_mid + V(.04, 0, .02))
             else:
+                # Supino inclinado e crucifixo usam um halter independente em cada mão.
                 dumbbell(hand_l)
                 dumbbell(hand_r)
 
@@ -590,9 +599,22 @@ class ExerciseRenderer:
             assert abs(np.linalg.norm(joints[f"foot_{side}"]-joints[f"calf_{side}"])-self.shank_length[side]) < 2e-4
             assert abs(np.linalg.norm(joints[f"lowerarm_{side}"]-joints[f"upperarm_{side}"])-self.upper_length[side]) < 2e-4
             assert abs(np.linalg.norm(joints[f"hand_{side}"]-joints[f"lowerarm_{side}"])-self.forearm_length[side]) < 2e-4
+            if slug == "supino-inclinado" and p in (0, 1):
+                upper = unit(joints[f"lowerarm_{side}"] - joints[f"upperarm_{side}"])
+                forearm = unit(joints[f"hand_{side}"] - joints[f"lowerarm_{side}"])
+                elbow_angle = math.degrees(math.acos(float(np.clip(np.dot(-upper, forearm), -1, 1))))
+                lower, upper_bound = (158, 172) if p == 0 else (88, 103)
+                assert lower <= elbow_angle <= upper_bound, (
+                    f"{slug}: {side} elbow angle {elbow_angle:.1f}° outside "
+                    f"{lower}°–{upper_bound}° at p={p}"
+                )
         return joints
 
     def studio_for(self, kind):
+        if kind == "incline-bench":
+            # Perspectiva frontal oblíqua um pouco elevada para mostrar cotovelos,
+            # punhos e trajetória dos dois halteres sem esconder o tronco.
+            return Studio(azimuth=-36, elevation=15, target=(0,0,.45), height=2.05, dist=6.0)
         if kind in HORIZONTAL_SUPINE or kind in INCLINED_SUPINE or kind in HORIZONTAL_PRONE:
             return Studio(azimuth=-36, elevation=7, target=(0,0,.10), height=2.0, dist=6.0)
         if kind in SEATED:
