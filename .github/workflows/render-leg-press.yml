@@ -14,7 +14,7 @@ permissions:
 # Camera review revision: side-oblique profile keeps knees and footplate visible.
 concurrency:
   group: render-leg-press-catalog-branch
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   render:
