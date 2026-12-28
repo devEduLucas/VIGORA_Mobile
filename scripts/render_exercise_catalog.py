@@ -323,10 +323,14 @@ class ExerciseRenderer:
             torso_bend = .50 * p
         elif kind == "stationary-bike":
             torso_bend = .18
-        if abs(torso_bend) > 1e-8:
+        if kind == "romanian-deadlift":
+            # A dobradiça acontece na articulação do quadril: pelve, coluna e
+            # cabeça acompanham a mesma rotação, preservando a coluna neutra.
+            # As pernas serão resolvidas por IK para manter os pés plantados.
+            world["pelvis"] = G @ rot(Y, torso_bend)
+        elif abs(torso_bend) > 1e-8:
             world["spine_01"] = G @ rot(Y, torso_bend)
-            neck_follow = .78 if kind == "romanian-deadlift" else .50
-            world["neck_01"] = G @ rot(Y, torso_bend * neck_follow)
+            world["neck_01"] = G @ rot(Y, torso_bend * .50)
 
         # As pernas são orientadas pelo comprimento original dos ossos e por alvos
         # de articulação; a malha continua sendo a mesma malha MakeHuman do ZIP.
