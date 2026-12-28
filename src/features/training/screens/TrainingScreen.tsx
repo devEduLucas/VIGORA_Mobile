@@ -17,6 +17,8 @@ import {
 } from "../../../shared/components/app/AppUi";
 import { VigoraLogo } from "../../../shared/components/VigoraLogo";
 import { BottomSheet, EmptyBlock, inputStyle } from "../components/TrainingUi";
+import { WorkoutHeroCard } from "../components/WorkoutHeroCard";
+import { WorkoutTemplate, WorkoutTemplates } from "../components/WorkoutTemplates";
 import { Ionicons } from "@react-native-vector-icons/ionicons";
 import { colors } from "../../../shared/theme/colors";
 
@@ -111,6 +113,26 @@ export function TrainingScreen() {
     }
   }
 
+  async function applyTemplate(template: WorkoutTemplate) {
+    const open = (id: string) => router.push({ pathname: "/(app)/workout/[id]", params: { id } });
+    const current = workouts.find((item) => item.name === template.name);
+    if (current) return open(current.id);
+    setSaving(true);
+    setError("");
+    try {
+      let created = await api.post<WorkoutDetail>("/workouts", { name: template.name, description: template.description });
+      setWorkouts((list) => [created, ...list]);
+      for (const name of template.days) {
+        created = await api.post<WorkoutDetail>("/workouts/" + created.id + "/days", { name, notes: null });
+      }
+      open(created.id);
+    } catch (reason) {
+      setError(reason instanceof ApiError ? reason.message : "Não foi possível montar a ficha. Confira se faltam dias nela.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
   const closeCreate = () => { setCreateVisible(false); setError(""); };
 
   return (
@@ -142,36 +164,17 @@ export function TrainingScreen() {
           <LoadingState label="Carregando suas fichas..." />
         ) : workoutsUnavailable ? (
           <EmptyBlock icon="cloud-offline-outline" title="Fichas indisponíveis" description="Não foi possível consultar suas fichas agora." action="Tentar novamente" onAction={loadWorkouts} />
-        ) : workouts.length === 0 ? (
-          <EmptyBlock icon="barbell-outline" title="Nenhuma ficha" description="Crie sua primeira ficha para separar os exercícios por dia." action="Criar primeira ficha" onAction={() => setCreateVisible(true)} />
         ) : (
           <>
             <View style={styles.listHead}>
-              <Text style={styles.count}>{workouts.length} {workouts.length === 1 ? "ficha" : "fichas"}</Text>
+              <Text style={styles.count}>{workouts.length === 0 ? "Nenhuma ficha ainda" : workouts.length + (workouts.length === 1 ? " ficha" : " fichas")}</Text>
               <Pressable accessibilityRole="button" onPress={() => setCreateVisible(true)} hitSlop={8} style={styles.newButton}>
                 <Ionicons name="add" size={18} color={colors.primary} />
                 <Text style={styles.newText}>Nova ficha</Text>
               </Pressable>
             </View>
-            {workouts.map((workout) => (
-              <Pressable
-                key={workout.id}
-                accessibilityRole="button"
-                onPress={() => router.push({ pathname: "/(app)/workout/[id]", params: { id: workout.id } })}
-                style={({ pressed }) => [styles.card, pressed && styles.pressed]}
-              >
-                <View style={[styles.accent, !workout.active && styles.accentOff]} />
-                <View style={styles.flex}>
-                  <Text style={[styles.cardName, !workout.active && styles.muted]}>{workout.name}</Text>
-                  {workout.description ? <Text style={styles.description} numberOfLines={2}>{workout.description}</Text> : null}
-                  <View style={styles.metaRow}>
-                    <Text style={[styles.badge, !workout.active && styles.badgeOff]}>{workout.active ? "Ativa" : "Arquivada"}</Text>
-                    <Text style={styles.meta}>Versão {workout.version}</Text>
-                  </View>
-                </View>
-                <Ionicons name="chevron-forward" size={20} color={colors.textSubtle} />
-              </Pressable>
-            ))}
+            {workouts.map((workout) => <WorkoutHeroCard key={workout.id} workout={workout} />)}
+            <WorkoutTemplates existing={workouts.map((item) => item.name)} busy={saving} onPick={applyTemplate} />
           </>
         )
       ) : (
@@ -241,16 +244,7 @@ const styles = StyleSheet.create({
   count: { color: colors.textMuted, fontSize: 13 },
   newButton: { flexDirection: "row", alignItems: "center", gap: 4, paddingVertical: 8, paddingHorizontal: 12, borderRadius: 20, backgroundColor: colors.primaryMuted },
   newText: { color: colors.primary, fontSize: 13, fontWeight: "800" },
-  card: { flexDirection: "row", alignItems: "center", gap: 14, padding: 18, borderRadius: 20, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
   pressed: { opacity: 0.7 },
-  accent: { width: 4, alignSelf: "stretch", borderRadius: 4, backgroundColor: colors.primary },
-  accentOff: { backgroundColor: colors.borderStrong },
-  cardName: { color: colors.text, fontSize: 20, fontWeight: "800", letterSpacing: -0.3 },
-  muted: { color: colors.textMuted },
-  description: { color: colors.textMuted, fontSize: 13, lineHeight: 19 },
-  metaRow: { flexDirection: "row", alignItems: "center", gap: 10, marginTop: 6 },
-  badge: { color: colors.primary, fontSize: 11, fontWeight: "800", backgroundColor: colors.primaryMuted, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8, overflow: "hidden" },
-  badgeOff: { color: colors.textMuted, backgroundColor: colors.surfaceRaised },
   meta: { color: colors.textSubtle, fontSize: 12 },
   search: { flexDirection: "row", alignItems: "center", gap: 10, ...inputStyle, borderColor: colors.border },
   searchInput: { flex: 1, color: colors.text, fontSize: 14, paddingVertical: 12 },

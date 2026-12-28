@@ -1,5 +1,5 @@
 import type { ComponentProps, ReactNode } from "react";
-import { KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@react-native-vector-icons/ionicons";
 import { ActionButton, ErrorNotice } from "../../../shared/components/app/AppUi";
@@ -9,23 +9,27 @@ export function BottomSheet({ visible, title, error, onClose, children, footer }
   visible: boolean; title: string; error: string; onClose: () => void; children: ReactNode; footer: ReactNode;
 }) {
   const insets = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
+  // Campos no topo: o teclado nunca os cobre, então não há altura para recalcular.
   return (
-    <Modal visible={visible} animationType="slide" transparent statusBarTranslucent navigationBarTranslucent onRequestClose={onClose}>
-      <KeyboardAvoidingView behavior="padding" style={[styles.backdrop, { paddingTop: insets.top + 16 }]}>
-        <View style={[styles.sheet, { paddingBottom: insets.bottom + 16 }]}>
-          <View style={styles.head}>
-            <Text style={styles.title}>{title}</Text>
-            <Pressable accessibilityRole="button" accessibilityLabel="Fechar" hitSlop={10} onPress={onClose}>
-              <Ionicons name="close" size={24} color={colors.textMuted} />
-            </Pressable>
-          </View>
-          <ScrollView style={styles.body} contentContainerStyle={styles.bodyContent} keyboardShouldPersistTaps="handled">
-            {error ? <ErrorNotice message={error} /> : null}
-            {children}
-          </ScrollView>
-          {footer}
+    <Modal visible={visible} animationType="slide" statusBarTranslucent onRequestClose={onClose}>
+      <View style={[styles.sheet, { paddingTop: insets.top + 12 }]}>
+        <View style={styles.head}>
+          <Text style={styles.title}>{title}</Text>
+          <Pressable accessibilityRole="button" accessibilityLabel="Fechar" hitSlop={10} onPress={onClose}>
+            <Ionicons name="close" size={26} color={colors.textMuted} />
+          </Pressable>
         </View>
-      </KeyboardAvoidingView>
+        <ScrollView
+          contentContainerStyle={[styles.bodyContent, { paddingBottom: height / 2 }]}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+        >
+          {error ? <ErrorNotice message={error} /> : null}
+          {children}
+          {footer}
+        </ScrollView>
+      </View>
     </Modal>
   );
 }
@@ -49,12 +53,10 @@ export const inputStyle = {
 } as const;
 
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, justifyContent: "flex-end", backgroundColor: "rgba(0,0,0,0.72)" },
-  sheet: { maxHeight: "100%", backgroundColor: colors.backgroundElevated, borderTopLeftRadius: 28, borderTopRightRadius: 28, borderWidth: 1, borderColor: colors.border, padding: 20, gap: 16 },
+  sheet: { flex: 1, backgroundColor: colors.background, paddingHorizontal: 20, gap: 20 },
   head: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  title: { color: colors.text, fontSize: 20, fontWeight: "800" },
-  body: { flexGrow: 0, flexShrink: 1 },
-  bodyContent: { gap: 10 },
+  title: { color: colors.text, fontSize: 24, fontWeight: "900" },
+  bodyContent: { gap: 12 },
   empty: { alignItems: "center", gap: 10, paddingVertical: 40, paddingHorizontal: 16 },
   emptyTitle: { color: colors.text, fontSize: 16, fontWeight: "800", textAlign: "center" },
   emptyText: { color: colors.textMuted, fontSize: 13, lineHeight: 19, textAlign: "center" },
