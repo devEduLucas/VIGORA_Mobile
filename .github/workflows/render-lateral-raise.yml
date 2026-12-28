@@ -1,0 +1,203 @@
+name: Render corrected lateral raise demonstration
+
+on:
+  push:
+    branches:
+      - fix/exercise-elevacao-lateral-execution
+    paths:
+      - ".github/workflows/render-lateral-raise.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: render-lateral-raise-fix-branch
+  cancel-in-progress: true
+
+jobs:
+  render:
+    name: Render and publish only elevacao-lateral
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      EGL_PLATFORM: surfaceless
+      LIBGL_ALWAYS_SOFTWARE: "1"
+      MESA_LOADER_DRIVER_OVERRIDE: llvmpipe
+    steps:
+      - name: Checkout the exercise-specific branch
+        uses: actions/checkout@v4
+        with:
+          ref: fix/exercise-elevacao-lateral-execution
+          fetch-depth: 0
+
+      - name: Checkout the pinned original character source
+        uses: actions/checkout@v4
+        with:
+          repository: makehumancommunity/mpfb2
+          ref: 30c159e4632ce72a6c0c6ec9650987cf432608cc
+          path: mpfb2
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install rendering system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg libegl1 libgl1 libgl1-mesa-dri libgles2 fonts-dejavu-core
+
+      - name: Install Python rendering dependencies
+        run: python -m pip install numpy scipy moderngl pillow
+
+      - name: Restore and verify the existing anatomical character
+        run: python scripts/restore_character_asset.py
+
+      - name: Apply the isolated lateral-raise biomechanics and regression checks
+        shell: bash
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+
+          path = Path("scripts/render_exercise_catalog.py")
+          source = path.read_text(encoding="utf-8")
+
+          old_pose = """\
+          elif kind == "lateral-raise":
+              upper = lerp(V(.04, s * .20, -.95), V(.04, s * .98, .14), p)
+              forearm = lerp(V(.08, s * .20, -.95), V(.03, s * .98, .12), p)"""
+          # The replacement is inserted at the same indentation level as the existing
+          # exercise branches. Preserve the other 18 exercise trajectories byte-for-byte.
+          old_pose = "            " + old_pose.replace("\n", "\n            ")
+          new_pose = """\
+          elif kind == "lateral-raise":
+              # Abdução no plano escapular, com cotovelos suavemente flexionados.
+              # O ângulo entre úmero e antebraço permanece estável em todo o arco,
+              # evitando braços travados ou uma flexão que aparece/desaparece
+              # no meio da interpolação. No topo, o úmero chega à linha do ombro
+              # e o punho permanece discretamente abaixo do cotovelo.
+              elevation = math.radians(14.0 + 75.0 * p)
+              forearm_elevation = elevation - math.radians(12.0)
+              upper = V(.26, s * math.sin(elevation), -math.cos(elevation))
+              forearm = V(.26, s * math.sin(forearm_elevation), -math.cos(forearm_elevation))"""
+          new_pose = "            " + new_pose.replace("\n", "\n            ")
+          if source.count(old_pose) != 1:
+              raise SystemExit("The expected lateral-raise pose block was not found exactly once.")
+          source = source.replace(old_pose, new_pose, 1)
+
+          old_check = """\
+          assert abs(np.linalg.norm(joints[f"hand_{side}"]-joints[f"lowerarm_{side}"])-self.forearm_length[side]) < 2e-4
+          if slug == "supino-inclinado" and p in (0, 1):"""
+          old_check = "            " + old_check.replace("\n", "\n            ")
+          new_check = """\
+          assert abs(np.linalg.norm(joints[f"hand_{side}"]-joints[f"lowerarm_{side}"])-self.forearm_length[side]) < 2e-4
+          if slug == "elevacao-lateral":
+              upper = unit(joints[f"lowerarm_{side}"] - joints[f"upperarm_{side}"])
+              forearm = unit(joints[f"hand_{side}"] - joints[f"lowerarm_{side}"])
+              elbow_angle = math.degrees(math.acos(float(np.clip(np.dot(-upper, forearm), -1, 1))))
+              assert 164 <= elbow_angle <= 172, (
+                  f"{slug}: {side} elbow angle {elbow_angle:.1f}°; maintain a soft, stable bend"
+              )
+              hand = joints[f"hand_{side}"]
+              thigh = joints[f"thigh_{side}"]
+              assert abs(float(hand[1])) > abs(float(thigh[1])) + .10, (
+                  f"{slug}: {side} hand is too close to the thigh/body at p={p:.3f}"
+              )
+              if p >= .99:
+                  shoulder = joints[f"upperarm_{side}"]
+                  elbow = joints[f"lowerarm_{side}"]
+                  wrist = joints[f"hand_{side}"]
+                  assert abs(float(elbow[2] - shoulder[2])) <= .025, (
+                      f"{slug}: {side} elbow did not reach shoulder height"
+                  )
+                  assert -.09 <= float(wrist[2] - elbow[2]) <= -.02, (
+                      f"{slug}: {side} wrist should finish slightly below the elbow"
+                  )
+          if slug == "supino-inclinado" and p in (0, 1):"""
+          new_check = "            " + new_check.replace("\n", "\n            ")
+          if source.count(old_check) != 1:
+              raise SystemExit("The expected arm-length validation block was not found exactly once.")
+          source = source.replace(old_check, new_check, 1)
+
+          old_sampling = """\
+          for p in (0,.5,1):
+              renderer.check_pose(slug,p,0)
+          renderer.generate(slug)"""
+          old_sampling = "    " + old_sampling.replace("\n", "\n    ")
+          new_sampling = """\
+          if slug == "elevacao-lateral":
+              samples = np.linspace(0.0, 1.0, 13)
+              neutral = renderer.check_pose(slug, 0.0, 0.0)
+              for p in samples:
+                  joints = renderer.check_pose(slug, float(p), 0.0)
+                  for side in ("l", "r"):
+                      assert np.allclose(
+                          joints[f"foot_{side}"], neutral[f"foot_{side}"], atol=1e-5
+                      ), f"{slug}: {side} foot moved during an upper-body-only exercise"
+          else:
+              for p in (0,.5,1):
+                  renderer.check_pose(slug,p,0)
+          renderer.generate(slug)"""
+          new_sampling = "    " + new_sampling.replace("\n", "\n    ")
+          if source.count(old_sampling) != 1:
+              raise SystemExit("The expected render validation loop was not found exactly once.")
+          source = source.replace(old_sampling, new_sampling, 1)
+
+          path.write_text(source, encoding="utf-8")
+          print("Applied the lateral-raise-only pose correction and 13-phase regression checks.")
+          PY
+
+      - name: Render only the lateral raise
+        run: python scripts/render_exercise_catalog.py elevacao-lateral
+
+      - name: Validate the generated H.264 MP4
+        shell: bash
+        run: |
+          file="assets/exercises/elevacao-lateral.mp4"
+          codec="$(ffprobe -v error -select_streams v:0 -show_entries stream=codec_name -of csv=p=0 "$file")"
+          width="$(ffprobe -v error -select_streams v:0 -show_entries stream=width -of csv=p=0 "$file")"
+          height="$(ffprobe -v error -select_streams v:0 -show_entries stream=height -of csv=p=0 "$file")"
+          fps="$(ffprobe -v error -select_streams v:0 -show_entries stream=avg_frame_rate -of csv=p=0 "$file")"
+          pixel_format="$(ffprobe -v error -select_streams v:0 -show_entries stream=pix_fmt -of csv=p=0 "$file")"
+          frames="$(ffprobe -v error -select_streams v:0 -count_frames -show_entries stream=nb_read_frames -of csv=p=0 "$file")"
+          duration="$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$file")"
+          test "$codec" = "h264"
+          test "$width" = "1080"
+          test "$height" = "1080"
+          test "$fps" = "60/1"
+          test "$pixel_format" = "yuv420p"
+          test "$frames" = "372"
+          python -c "assert 6.1 <= float('$duration') <= 6.3, '$duration'"
+          printf 'Validated: %s, %sx%s, %s, %s frames, %ss, %s\n' "$codec" "$width" "$height" "$fps" "$frames" "$duration" "$pixel_format"
+
+      - name: Build a visual review contact sheet
+        run: |
+          mkdir -p review
+          ffmpeg -y -v error -i assets/exercises/elevacao-lateral.mp4 \
+            -vf "select='eq(n,0)+eq(n,72)+eq(n,144)+eq(n,216)+eq(n,300)+eq(n,371)',scale=360:360,tile=3x2" \
+            -frames:v 1 review/elevacao-lateral-contact-sheet.png
+
+      - name: Upload the MP4 and visual review frames
+        uses: actions/upload-artifact@v4
+        with:
+          name: elevacao-lateral-review
+          path: |
+            assets/exercises/elevacao-lateral.mp4
+            review/elevacao-lateral-contact-sheet.png
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Commit only the lateral raise renderer and video
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add scripts/render_exercise_catalog.py assets/exercises/elevacao-lateral.mp4
+          if git diff --cached --quiet; then
+            echo "No lateral-raise changes were generated."
+            exit 1
+          fi
+          git commit -m "fix(training): correct lateral raise execution"
+          git fetch origin fix/exercise-elevacao-lateral-execution
+          git rebase origin/fix/exercise-elevacao-lateral-execution
+          git push origin HEAD:fix/exercise-elevacao-lateral-execution
