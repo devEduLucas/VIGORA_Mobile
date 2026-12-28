@@ -47,13 +47,17 @@ export function HomeScreen() {
       : goTraining();
 
   return (
-    <AppPage contentStyle={{ gap: 24 }} scroll>
-      <Reveal index={0}>
-        <TopBar firstName={name} />
-        <Text style={styles.date}>{formatDateLong()}</Text>
-        <Text accessibilityRole="header" style={styles.greeting}>{greeting()}, {name}.</Text>
-      </Reveal>
-
+    <AppPage
+      contentStyle={{ gap: 24 }}
+      scroll
+      stickyHeader={
+        <Reveal index={0}>
+          <TopBar firstName={name} />
+          <Text style={styles.date}>{formatDateLong()}</Text>
+          <Text accessibilityRole="header" style={styles.greeting}>{greeting()}, {name}.</Text>
+        </Reveal>
+      }
+    >
       {error ? <ErrorNotice message={error} onRetry={load} /> : null}
       {refreshing && !loading ? (
         <ActivityIndicator color={colors.primary} accessibilityLabel="Atualizando painel" />
