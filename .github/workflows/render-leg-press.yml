@@ -3,8 +3,9 @@ name: Render leg press demonstration
 on:
   push:
     branches:
-      - feat/exercise-demo-catalog
+      - fix/exercise-leg-press-execution
     paths:
+      - "scripts/render_exercise_catalog.py"
       - ".github/workflows/render-leg-press.yml"
   workflow_dispatch:
 
@@ -12,8 +13,8 @@ permissions:
   contents: write
 
 concurrency:
-  group: render-leg-press-catalog-branch
-  cancel-in-progress: false
+  group: render-leg-press-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   render:
@@ -24,7 +25,7 @@ jobs:
       EGL_PLATFORM: surfaceless
       LIBGL_ALWAYS_SOFTWARE: "1"
       MESA_LOADER_DRIVER_OVERRIDE: llvmpipe
-      TARGET_BRANCH: ${{ github.ref_name }}
+      TARGET_BRANCH: fix/exercise-leg-press-execution
 
     steps:
       - name: Checkout the exercise-specific branch
