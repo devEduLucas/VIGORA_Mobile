@@ -84,7 +84,7 @@ MUSCLE_PROFILE = {
 HORIZONTAL_SUPINE = {"bench", "fly", "leg-press"}
 INCLINED_SUPINE = {"incline-bench"}
 HORIZONTAL_PRONE = {"leg-curl"}
-SEATED = {"lat-pulldown", "seated-row", "leg-extension", "stationary-bike", "abdominal-machine", "calf-raise"}
+SEATED = {"lat-pulldown", "seated-row", "leg-extension", "stationary-bike", "abdominal-machine", "calf-raise", "shoulder-press"}
 DUMBBELLS = {"incline-bench", "shoulder-press", "lateral-raise", "hammer-curl"}
 INCLINE_BENCH_ANGLE = math.radians(30)
 BARBELLS = {"bench", "bent-row", "biceps-curl", "romanian-deadlift"}
@@ -198,7 +198,7 @@ class ExerciseRenderer:
             rest_foot = self.H[f"ball_{side}"] - self.H[f"foot_{side}"]
             world[f"foot_{side}"] = aim(rest_foot, Y, G @ np.asarray(foot_direction, float), G @ Y)
 
-    def _set_arm(self, side, root, G, world, local, upper_direction, forearm_direction, grip=True):
+    def _set_arm(self, side, root, G, world, local, upper_direction, forearm_direction, grip=True, hand_direction=None):
         _, joints = self.joint_transforms(root, world, local)
         shoulder = joints[f"upperarm_{side}"]
         d1 = unit(G @ np.asarray(upper_direction, float))
@@ -216,7 +216,8 @@ class ExerciseRenderer:
         if grip:
             hd0 = self.H[f"middle_01_{side}"] - self.H[f"hand_{side}"]
             across0 = self.H[f"index_01_{side}"] - self.H[f"pinky_01_{side}"]
-            hand_target = G @ V(.35, 0, .94)
+            hand_axis = V(.35, 0, .94) if hand_direction is None else np.asarray(hand_direction, float)
+            hand_target = G @ unit(hand_axis)
             world[f"hand_{side}"] = aim(hd0, across0, hand_target, -Y if side == "l" else Y)
             s = 1 if side == "l" else -1
             axis = np.cross(hd0, s * np.cross(hd0, across0))
@@ -233,6 +234,16 @@ class ExerciseRenderer:
         if kind in {"treadmill-run", "stationary-bike"}:
             cycle = (seconds / DURATION) * (2 * math.pi * 2)
             return 0.0, cycle
+        if kind == "shoulder-press":
+            if seconds < .45:
+                return 0.0, 0.0
+            if seconds < 2.85:
+                return float(smooth((seconds - .45) / 2.40)), 0.0
+            if seconds < 3.15:
+                return 1.0, 0.0
+            if seconds < 5.55:
+                return float(1.0 - smooth((seconds - 3.15) / 2.40)), 0.0
+            return 0.0, 0.0
         if seconds < .5:
             return 0.0, 0.0
         if seconds < 3.5:
@@ -275,6 +286,9 @@ class ExerciseRenderer:
             torso_bend = .50 * p
         elif kind == "stationary-bike":
             torso_bend = .18
+        elif kind == "shoulder-press":
+            # O encosto mantém o tronco discretamente reclinado, sem compensação lombar.
+            torso_bend = -.08
         if abs(torso_bend) > 1e-8:
             world["spine_01"] = G @ rot(Y, torso_bend)
             world["neck_01"] = G @ rot(Y, torso_bend * .50)
@@ -310,7 +324,8 @@ class ExerciseRenderer:
                 phase = cycle + (0.0 if side == "l" else math.pi)
                 knee_target = hip + V(.32 + .08 * math.cos(phase), 0, -.36 + .08 * math.sin(phase))
                 ankle_target = knee_target + V(.10 + .21 * math.cos(phase + 1.4), 0, -.31 + .10 * math.sin(phase + 1.4))
-            elif kind in {"lat-pulldown", "seated-row", "abdominal-machine"}:
+            elif kind in {"lat-pulldown", "seated-row", "abdominal-machine", "shoulder-press"}:
+                # Base sentada: joelhos próximos de 90° e pés à frente do banco.
                 knee_target = hip + V(.28, 0, -.34)
                 ankle_target = knee_target + V(.34, 0, -.28)
             elif kind == "incline-bench":
@@ -344,8 +359,10 @@ class ExerciseRenderer:
                 upper = lerp(V(.05, s * .95, -.12), V(.14, s * .38, -.68), p)
                 forearm = lerp(V(.08, s * .92, .12), V(.36, s * .72, .38), p)
             elif kind == "shoulder-press":
-                upper = V(.05, s * .50, .86)
-                forearm = lerp(V(.10, -s * .50, .78), V(.05, -s * .14, .98), p)
+                # Na descida, o úmero fica aberto e o cotovelo flexionado;
+                # na subida, o braço inteiro acompanha o halter até acima da cabeça.
+                upper = lerp(V(.08, s * .96, -.12), V(.08, s * .26, .96), p)
+                forearm = lerp(V(.04, -s * .10, .99), V(.04, -s * .12, .99), p)
             elif kind == "lateral-raise":
                 upper = lerp(V(.04, s * .20, -.95), V(.04, s * .98, .14), p)
                 forearm = lerp(V(.08, s * .20, -.95), V(.03, s * .98, .12), p)
@@ -380,7 +397,11 @@ class ExerciseRenderer:
             else:
                 upper = V(.05, s * .20, -.97)
                 forearm = V(.05, s * .12, -.99)
-            self._set_arm(side, root, G, world, local, upper, forearm, grip=True)
+            hand_direction = V(.12, 0, .99) if kind == "shoulder-press" else None
+            self._set_arm(
+                side, root, G, world, local, upper, forearm,
+                grip=True, hand_direction=hand_direction,
+            )
 
         return root, world, local, G
 
@@ -484,6 +505,21 @@ class ExerciseRenderer:
 
         elif kind in BARBELLS:
             barbell(hand_mid)
+
+        elif kind == "shoulder-press":
+            # Banco com assento e encosto quase vertical, alinhado ao tronco.
+            pad(V(0, 0, .48), V(.43, .30, .055))
+            pad(V(-.16, 0, .95), V(.055, .30, .42), rotation=rot(Y, -.08))
+            for side in (-1, 1):
+                rod(V(-.20, side * .22, .47), V(-.25, side * .22, .87), .035, (.13, .15, .18))
+                rod(V(-.20, side * .22, .47), V(-.20, side * .22, .10), .04, (.10, .12, .15))
+                rod(V(-.58, side * .22, .10), V(.38, side * .22, .10), .035, (.10, .12, .15))
+
+            # O eixo de cada halter cruza o centro da palma, e não a articulação do punho.
+            grip_l = lerp(hand_l, joints["middle_01_l"], .65)
+            grip_r = lerp(hand_r, joints["middle_01_r"], .65)
+            dumbbell(grip_l)
+            dumbbell(grip_r)
 
         elif kind in DUMBBELLS:
             dumbbell(hand_l)
@@ -634,9 +670,38 @@ class ExerciseRenderer:
                         f"{slug}: {side} {bone} is not near floor level "
                         f"(z={joints[f'{bone}_{side}'][2]:.3f})"
                     )
+
+            if slug == "desenvolvimento-ombros":
+                upper = unit(joints[f"lowerarm_{side}"] - joints[f"upperarm_{side}"])
+                forearm = unit(joints[f"hand_{side}"] - joints[f"lowerarm_{side}"])
+                elbow_angle = math.degrees(math.acos(float(np.clip(np.dot(-upper, forearm), -1, 1))))
+                lower, upper_bound = (72, 100) if p == 0 else (150, 176)
+                assert lower <= elbow_angle <= upper_bound, (
+                    f"{slug}: {side} elbow angle {elbow_angle:.1f}° outside "
+                    f"{lower}°–{upper_bound}° at p={p}"
+                )
+
+                thigh = unit(joints[f"calf_{side}"] - joints[f"thigh_{side}"])
+                shank = unit(joints[f"foot_{side}"] - joints[f"calf_{side}"])
+                knee_angle = math.degrees(math.acos(float(np.clip(np.dot(-thigh, shank), -1, 1))))
+                assert 82 <= knee_angle <= 105, (
+                    f"{slug}: {side} knee angle {knee_angle:.1f}°; seated support must remain stable"
+                )
+                foot_axis = unit(joints[f"ball_{side}"] - joints[f"foot_{side}"])
+                assert abs(float(foot_axis[2])) <= .20, (
+                    f"{slug}: {side} foot is not held near-horizontal"
+                )
+                for bone in ("foot", "ball"):
+                    foot_z = float(joints[f"{bone}_{side}"][2])
+                    assert .02 <= foot_z <= .22, (
+                        f"{slug}: {side} {bone} is not at floor contact height (z={foot_z:.3f})"
+                    )
         return joints
 
     def studio_for(self, kind):
+        if kind == "shoulder-press":
+            # Enquadramento frontal oblíquo que mantém os halteres, o encosto e os pés visíveis.
+            return Studio(azimuth=-36, elevation=12, target=(0,0,1.00), height=2.45, dist=5.9)
         if kind == "incline-bench":
             # Perspectiva frontal oblíqua um pouco elevada para mostrar cotovelos,
             # punhos e trajetória dos dois halteres sem esconder o tronco.
