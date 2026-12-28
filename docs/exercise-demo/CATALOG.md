@@ -2,7 +2,7 @@
 
 ## Cobertura
 
-O catálogo oficial do VIGORA possui 20 exercícios principais. O agachamento usa o renderizador de referência do Claude; os outros 19 movimentos são renderizados sobre o mesmo personagem e o mesmo rig anatômico.
+O catálogo oficial do VIGORA possui 20 exercícios principais. O agachamento usa o renderizador de referência do Claude; os outros 19 movimentos são renderizados sobre o mesmo personagem e o mesmo rig anatômico. Cada movimento possui pose e ciclo próprios, com equipamentos coerentes com a variação principal cadastrada no backend.
 
 | Exercício | Slug | Demonstração |
 |---|---|---|
@@ -59,7 +59,9 @@ O MPFB2 declara os seus assets de modelo, morph targets, texturas, roupas e rigs
 ## Padrão de renderização
 
 - O mesmo personagem-base é utilizado em todas as execuções.
-- Apenas a pose das articulações e os grupos musculares de destaque mudam de exercício para exercício.
+- Apenas a pose das articulações, a execução, os equipamentos e os grupos musculares destacados mudam de exercício para exercício.
+- Banco reto/inclinado, barra, halteres, estruturas de polia com acessórios, bancos de remada, aparelhos de pernas, abdominal, esteira e bicicleta são representados conforme o movimento principal.
+- As demonstrações representam a variação principal do catálogo; variações alternativas do mesmo exercício reutilizam o vídeo-base.
 - Músculo principal em vermelho intenso; músculos secundários em vermelho suave.
 - MP4 H.264 em 1080 × 1080, 60 FPS e aproximadamente 6,2 segundos.
 - Repetição silenciosa e contínua no player Expo Video.
@@ -70,7 +72,8 @@ O MPFB2 declara os seus assets de modelo, morph targets, texturas, roupas e rigs
 - `scripts/render_squat_realistic.py`: renderizador do agachamento.
 - `scripts/render_exercise_catalog.py`: poses, animações e grupos musculares dos outros 19 movimentos.
 - `src/features/training/components/ExerciseDemo.tsx`: player compartilhado, selecionado pelo slug do exercício.
-- `src/features/training/screens/ExerciseDetailScreen.tsx`: integração da demonstração na tela de detalhes.
+- `src/features/training/screens/ExerciseDetailScreen.tsx`: integra o vídeo e a referência visual muscular abaixo de cada demonstração disponível.
+- `src/features/training/components/MuscleTargetMap.tsx`: reutiliza temporariamente a imagem anatômica do agachamento em todos os exercícios com demonstração; a legenda identifica a imagem como provisória para não confundir os músculos destacados com o alvo real dos demais exercícios.
 
 ## Geração local
 
@@ -90,4 +93,4 @@ O comando `--check` valida os 19 perfis, a geometria transformada e o compriment
 
 ## GitHub Actions
 
-O workflow `.github/workflows/render-exercise-catalog.yml` reconstrói e valida o personagem em cada job, verifica os perfis, renderiza os 19 exercícios em paralelo e renderiza separadamente o agachamento. Os MP4s e o `character.npz` são publicados em um único commit na branch `feat/exercise-demo-catalog`, evitando disputas de escrita entre os jobs.
+O workflow `.github/workflows/render-exercise-catalog.yml` reconstrói e valida o personagem em cada job, compara automaticamente os slugs do player mobile com os do renderizador, verifica os 19 perfis, renderiza os 19 exercícios em paralelo e valida o MP4 do agachamento de referência. Os MP4s e o `character.npz` são publicados em um único commit na branch `feat/exercise-demo-catalog`, evitando disputas de escrita entre os jobs.
