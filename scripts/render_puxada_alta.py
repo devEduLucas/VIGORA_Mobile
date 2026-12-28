@@ -35,7 +35,7 @@ def _pulldown_pose(self, slug: str, p: float, cycle: float):
         sign = 1.0 if side == "l" else -1.0
         hip = self.H[f"thigh_{side}"]
         knee_target = hip + catalog.V(0.37, sign * 0.035, -0.09)
-        ankle_target = knee_target + catalog.V(-0.03, sign * 0.02, -0.40)
+        ankle_target = knee_target + catalog.V(-0.03, sign * 0.02, -0.45)
         foot_direction = catalog.V(1.0, sign * 0.04, -0.20)
         self._set_leg(
             side, root, G, world, local,
