@@ -6,6 +6,7 @@ on:
       - feat/exercise-demo-catalog
     paths:
       - ".github/workflows/render-leg-press.yml"
+      - "scripts/render_exercise_catalog.py"
   workflow_dispatch:
 
 permissions:
