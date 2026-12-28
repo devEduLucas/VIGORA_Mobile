@@ -28,6 +28,20 @@ def _pulldown_pose(self, slug: str, p: float, cycle: float):
     if slug != "puxada-alta":
         return root, world, local, G
 
+    # Reposiciona as pernas para uma posição sentada natural: coxas quase
+    # horizontais, joelhos flexionados e canelas quase verticais. Os alvos são
+    # relativos às juntas originais; _set_leg preserva os comprimentos ósseos.
+    for side in ("l", "r"):
+        sign = 1.0 if side == "l" else -1.0
+        hip = self.H[f"thigh_{side}"]
+        knee_target = hip + catalog.V(0.37, sign * 0.035, -0.09)
+        ankle_target = knee_target + catalog.V(-0.03, sign * 0.02, -0.40)
+        foot_direction = catalog.V(1.0, sign * 0.04, -0.20)
+        self._set_leg(
+            side, root, G, world, local,
+            knee_target, ankle_target, foot_direction,
+        )
+
     # Tronco estável com leve inclinação posterior; cabeça permanece neutra.
     world["spine_01"] = G @ catalog.rot(catalog.Y, math.radians(-5.0))
     world["neck_01"] = G @ catalog.rot(catalog.Y, math.radians(1.5))
@@ -203,6 +217,23 @@ def _pulldown_check_pose(self, slug: str, p: float, cycle: float):
             assert abs(float(elbow[1])) > abs(float(shoulder[1])), (
                 f"Cotovelo {side} não permaneceu aberto para fora."
             )
+
+    # Confirma flexão próxima de 90° e simetria dos dois joelhos.
+    knee_angles = []
+    for side in ("l", "r"):
+        hip = joints[f"thigh_{side}"]
+        knee = joints[f"calf_{side}"]
+        ankle = joints[f"foot_{side}"]
+        thigh_dir = catalog.unit(knee - hip)
+        shank_dir = catalog.unit(ankle - knee)
+        knee_flexion = math.degrees(
+            math.acos(float(catalog.np.clip(thigh_dir @ shank_dir, -1.0, 1.0)))
+        )
+        assert 65.0 <= knee_flexion <= 105.0, (
+            f"Flexão do joelho {side} fora da posição sentada: {knee_flexion:.1f}°"
+        )
+        knee_angles.append(knee_flexion)
+    assert abs(knee_angles[0] - knee_angles[1]) <= 8.0, "Os joelhos perderam a simetria."
 
     # Verifica a malha dos pés contra o plano de chão (z=0), nos quadros testados.
     root, world, local, _ = self.pose(slug, p, cycle)
