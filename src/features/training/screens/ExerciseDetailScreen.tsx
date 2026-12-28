@@ -44,7 +44,7 @@ export function ExerciseDetailScreen() {
             {hasExerciseDemo(exercise.slug) ? (
               <View style={styles.demoSection}>
                 <ExerciseDemo slug={exercise.slug} />
-                {exercise.slug === "agachamento" ? <MuscleTargetMap /> : null}
+                <MuscleTargetMap />
               </View>
             ) : null}
             <View style={styles.detailGrid}>
