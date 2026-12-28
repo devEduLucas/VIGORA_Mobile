@@ -360,7 +360,12 @@ class ExerciseRenderer:
                 direction = unit(hip_to_ankle)
                 along = (upper_len**2 - lower_len**2 + reach**2) / (2.0 * reach)
                 height_sq = max(upper_len**2 - along**2, 0.0)
-                bend_direction = unit(V(-direction[2], 0.0, direction[0]))
+                # Projeção do eixo anterior no plano ortogonal à perna:
+                # permanece válido mesmo com pequena assimetria lateral do rig.
+                bend_direction = X - direction * float(np.dot(X, direction))
+                if np.linalg.norm(bend_direction) < 1e-8:
+                    bend_direction = Z - direction * float(np.dot(Z, direction))
+                bend_direction = unit(bend_direction)
                 if bend_direction[0] < 0:
                     bend_direction = -bend_direction
                 knee_world = hip_world + direction * along + bend_direction * math.sqrt(height_sq)
