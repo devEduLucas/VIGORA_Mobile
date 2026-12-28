@@ -262,11 +262,27 @@ class ExerciseRenderer:
             root_z = -.48
         else:
             root_z = 0.0
-        # No stiff, o centro do quadril é o pivô fixo da dobradiça. A pelve e o
-        # tronco inclinam em conjunto, enquanto a cadeia inferior preserva o apoio.
+        # No stiff, o centro do quadril é o pivô da dobradiça. Mantemos uma
+        # flexão leve e constante do joelho sem tirar o tornozelo do chão.
         hip_hinge = .82 * p if kind == "romanian-deadlift" else 0.0
+        pelvis_rotation = G @ rot(Y, hip_hinge)
+        if kind == "romanian-deadlift":
+            target_knee_angle = math.radians(170.0)
+            target_leg_reach = math.sqrt(
+                self.thigh_length["l"] ** 2 + self.shank_length["l"] ** 2
+                - 2 * self.thigh_length["l"] * self.shank_length["l"] * math.cos(target_knee_angle)
+            )
+            hip_drops = []
+            for side in ("l", "r"):
+                hip_at_pivot = self.HC + pelvis_rotation @ (self.H[f"thigh_{side}"] - self.HC)
+                ankle_at_floor = self.H[f"foot_{side}"]
+                horizontal = float(np.linalg.norm((ankle_at_floor - hip_at_pivot)[:2]))
+                target_vertical = math.sqrt(max(target_leg_reach ** 2 - horizontal ** 2, 1e-8))
+                current_vertical = float(hip_at_pivot[2] - ankle_at_floor[2])
+                hip_drops.append(current_vertical - target_vertical)
+            root_z = -float(np.mean(hip_drops))
         root = self.HC + V(0, 0, root_z)
-        world = {"pelvis": G @ rot(Y, hip_hinge)}
+        world = {"pelvis": pelvis_rotation}
         local = {}
 
         torso_bend = 0.0
@@ -297,9 +313,25 @@ class ExerciseRenderer:
             knee_target, ankle_target = knee.copy(), ankle.copy()
 
             if kind == "romanian-deadlift":
-                # Joelho destravado, sem deslocar o ponto de apoio do tornozelo.
-                knee_target = knee.copy()
-                ankle_target = ankle.copy()
+                # IK de duas articulações: o pé fica ancorado, o joelho flexiona
+                # 10° e a perna mantém seus comprimentos ósseos originais.
+                _, current_joints = self.joint_transforms(root, world, local)
+                hip_world = current_joints[f"thigh_{side}"]
+                ankle_world = self.H[f"foot_{side}"].copy()
+                hip_to_ankle = ankle_world - hip_world
+                reach = float(np.linalg.norm(hip_to_ankle))
+                direction = hip_to_ankle / reach
+                forward = X - float(np.dot(X, direction)) * direction
+                bend_direction = unit(forward)
+                upper_length = self.thigh_length[side]
+                lower_length = self.shank_length[side]
+                along = (
+                    upper_length ** 2 - lower_length ** 2 + reach ** 2
+                ) / (2 * reach)
+                height = math.sqrt(max(upper_length ** 2 - along ** 2, 0.0))
+                knee_world = hip_world + direction * along + bend_direction * height
+                knee_target = self.HC + G.T @ (knee_world - root)
+                ankle_target = self.HC + G.T @ (ankle_world - root)
             elif kind == "leg-press":
                 knee_target = hip + lerp(V(.25, 0, -.34), V(.02, 0, -.43), p)
                 ankle_target = hip + lerp(V(.58, 0, -.66), V(.02, 0, -.86), p)
@@ -669,8 +701,8 @@ class ExerciseRenderer:
                 thigh = unit(joints[f"calf_{side}"] - joints[f"thigh_{side}"])
                 shank = unit(joints[f"foot_{side}"] - joints[f"calf_{side}"])
                 knee_angle = math.degrees(math.acos(float(np.clip(np.dot(-thigh, shank), -1, 1))))
-                assert 160 <= knee_angle <= 180, (
-                    f"stiff: {side} knee angle {knee_angle:.1f}°; maintain a soft, stable knee"
+                assert 168 <= knee_angle <= 172, (
+                    f"stiff: {side} knee angle {knee_angle:.1f}°; target is a stable 170° soft knee"
                 )
 
                 # O eixo da barra atravessa o centro das duas pegadas, dentro da
