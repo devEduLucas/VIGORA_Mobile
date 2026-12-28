@@ -1,0 +1,121 @@
+name: Render elevacao lateral only
+
+on:
+  push:
+    branches:
+      - feat/exercise-demo-catalog
+    paths:
+      - ".github/workflows/render-elevacao-lateral.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: elevacao-lateral-render-catalog-branch
+  cancel-in-progress: false
+
+jobs:
+  render-elevacao-lateral:
+    name: Render and publish only elevacao-lateral
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      EGL_PLATFORM: surfaceless
+      LIBGL_ALWAYS_SOFTWARE: "1"
+      MESA_LOADER_DRIVER_OVERRIDE: llvmpipe
+    steps:
+      - name: Checkout the catalog PR branch
+        uses: actions/checkout@v4
+        with:
+          ref: feat/exercise-demo-catalog
+          fetch-depth: 0
+
+      - name: Checkout pinned original character assets
+        uses: actions/checkout@v4
+        with:
+          repository: makehumancommunity/mpfb2
+          ref: 30c159e4632ce72a6c0c6ec9650987cf432608cc
+          path: mpfb2
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install rendering system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg libegl1 libgl1 libgl1-mesa-dri libgles2 fonts-dejavu-core
+
+      - name: Install Python rendering dependencies
+        run: python -m pip install numpy scipy moderngl pillow
+
+      - name: Restore and verify the unchanged anatomical character
+        run: python scripts/restore_character_asset.py
+
+      - name: Validate lateral raise articulation, equipment anchors and 13 motion phases
+        run: python scripts/render_exercise_catalog.py --check-one elevacao-lateral
+
+      - name: Render only elevacao-lateral
+        run: python scripts/render_exercise_catalog.py elevacao-lateral
+
+      - name: Validate the generated H.264 MP4 with FFprobe
+        shell: bash
+        run: |
+          file="assets/exercises/elevacao-lateral.mp4"
+          codec="$(ffprobe -v error -select_streams v:0 -show_entries stream=codec_name -of csv=p=0 "$file")"
+          width="$(ffprobe -v error -select_streams v:0 -show_entries stream=width -of csv=p=0 "$file")"
+          height="$(ffprobe -v error -select_streams v:0 -show_entries stream=height -of csv=p=0 "$file")"
+          fps="$(ffprobe -v error -select_streams v:0 -show_entries stream=avg_frame_rate -of csv=p=0 "$file")"
+          pixel_format="$(ffprobe -v error -select_streams v:0 -show_entries stream=pix_fmt -of csv=p=0 "$file")"
+          frames="$(ffprobe -v error -select_streams v:0 -count_frames -show_entries stream=nb_read_frames -of csv=p=0 "$file")"
+          duration="$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$file")"
+          test "$codec" = "h264"
+          test "$width" = "1080"
+          test "$height" = "1080"
+          test "$fps" = "60/1"
+          test "$pixel_format" = "yuv420p"
+          test "$frames" = "372"
+          python -c "assert 6.1 <= float('$duration') <= 6.3, '$duration'"
+          printf 'Validated: %s, %sx%s, %s, %s frames, %ss, %s\n' "$codec" "$width" "$height" "$fps" "$frames" "$duration" "$pixel_format"
+
+      - name: Build six-frame visual review sheet
+        run: |
+          mkdir -p review
+          ffmpeg -y -v error -i assets/exercises/elevacao-lateral.mp4 \
+            -vf "select='eq(n,0)+eq(n,72)+eq(n,144)+eq(n,216)+eq(n,300)+eq(n,371)',scale=360:360,tile=3x2" \
+            -frames:v 1 review/elevacao-lateral-contact-sheet.png
+
+      - name: Upload the MP4 and visual review
+        uses: actions/upload-artifact@v4
+        with:
+          name: elevacao-lateral-catalog-review
+          path: |
+            assets/exercises/elevacao-lateral.mp4
+            review/elevacao-lateral-contact-sheet.png
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Publish only the lateral raise MP4 to the catalog PR branch
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets/exercises/elevacao-lateral.mp4
+          if git diff --cached --quiet; then
+            echo "The generated lateral raise MP4 is already current."
+            exit 0
+          fi
+          git commit -m "fix(training): render lateral raise demonstration"
+          git fetch origin feat/exercise-demo-catalog
+          for path in scripts/render_exercise_catalog.py scripts/character.py scripts/muscles.py scripts/restore_character_asset.py; do
+            local_script="$(git rev-parse "HEAD:$path")"
+            remote_script="$(git rev-parse "origin/feat/exercise-demo-catalog:$path")"
+            if [ "$local_script" != "$remote_script" ]; then
+              echo "Shared render source changed during this job ($path); refusing to publish a stale MP4."
+              exit 1
+            fi
+          done
+          git rebase origin/feat/exercise-demo-catalog
+          git push origin HEAD:feat/exercise-demo-catalog

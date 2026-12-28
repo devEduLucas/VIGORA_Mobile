@@ -89,6 +89,12 @@ DUMBBELLS = {"incline-bench", "shoulder-press", "lateral-raise", "hammer-curl"}
 INCLINE_BENCH_ANGLE = math.radians(30)
 BARBELLS = {"bench", "bent-row", "biceps-curl", "romanian-deadlift"}
 
+# Geometria específica da mesa flexora deitada.
+LEG_CURL_MAX_FLEXION = math.radians(96)
+LEG_CURL_ROLLER_RADIUS = .075
+LEG_CURL_CONTACT_OFFSET = .12
+LEG_CURL_PIVOT_LATERAL_OFFSET = .22
+
 
 def rot(axis: np.ndarray, angle: float) -> np.ndarray:
     return Rotation.from_rotvec(unit(axis) * angle).as_matrix()
@@ -177,7 +183,7 @@ class ExerciseRenderer:
     def map_point(self, root, global_rotation, local_point):
         return root + global_rotation @ (np.asarray(local_point, float) - self.HC)
 
-    def _set_leg(self, side, root, G, world, local, knee_local, ankle_local, foot_direction=None):
+    def _set_leg(self, side, root, G, world, local, knee_local, ankle_local, foot_direction=None, knee_flexion=None):
         _, joints = self.joint_transforms(root, world, local)
         hip = joints[f"thigh_{side}"]
         knee_target = self.map_point(root, G, knee_local)
@@ -188,8 +194,13 @@ class ExerciseRenderer:
 
         _, joints = self.joint_transforms(root, world, local)
         knee = joints[f"calf_{side}"]
-        ankle_target = self.map_point(root, G, ankle_local)
-        ankle_direction = unit(ankle_target - knee)
+        if knee_flexion is None:
+            ankle_target = self.map_point(root, G, ankle_local)
+            ankle_direction = unit(ankle_target - knee)
+        else:
+            thigh_direction = unit(knee - hip)
+            hinge_axis = unit(G @ Y)
+            ankle_direction = rot(hinge_axis, float(knee_flexion)) @ thigh_direction
         ankle_target = knee + ankle_direction * self.shank_length[side]
         rest_shank = self.H[f"foot_{side}"] - self.H[f"calf_{side}"]
         world[f"calf_{side}"] = aim(rest_shank, Y, ankle_target - knee, G @ Y)
@@ -228,8 +239,26 @@ class ExerciseRenderer:
                 for i, degrees in enumerate((60, 75, 55) if finger != "thumb" else (40, 30, 30), 1):
                     local[f"{finger}_0{i}_{side}"] = rot(thumb if finger == "thumb" else axis, math.radians(degrees))
 
+    def leg_curl_roller_centers(self, joints):
+        centers = {}
+        for side in ("l", "r"):
+            knee, ankle = joints[f"calf_{side}"], joints[f"foot_{side}"]
+            shank = unit(ankle - knee)
+            posterior = unit(np.cross(Y, shank))
+            centers[side] = ankle + posterior * LEG_CURL_CONTACT_OFFSET
+        return centers
+
+    def leg_curl_grip_centers(self, joints, G):
+        return {side: joints[f"hand_{side}"] + G @ V(.08, 0, .14) for side in ("l", "r")}
+
     def movement_progress(self, frame_index: int, kind: str):
         seconds = frame_index / FPS
+        if kind == "leg-curl":
+            if seconds < .35: return 0.0, 0.0
+            if seconds < 2.50: return float(smooth((seconds - .35) / 2.15)), 0.0
+            if seconds < 2.75: return 1.0, 0.0
+            if seconds < 5.65: return float(1.0 - smooth((seconds - 2.75) / 2.90)), 0.0
+            return 0.0, 0.0
         if kind in {"treadmill-run", "stationary-bike"}:
             cycle = (seconds / DURATION) * (2 * math.pi * 2)
             return 0.0, cycle
@@ -297,7 +326,7 @@ class ExerciseRenderer:
         if abs(torso_bend) > 1e-8:
             world["spine_01"] = G @ rot(Y, torso_bend)
             if kind == "romanian-deadlift":
-                # A cabeça acompanha o tronco, com discreta extensão cervical.
+                # A cabeça acompanha o tronco com discreta extensão cervical.
                 world["neck_01"] = G @ rot(Y, torso_bend - .07 * p)
             else:
                 world["neck_01"] = G @ rot(Y, torso_bend * .50)
@@ -311,6 +340,7 @@ class ExerciseRenderer:
             ankle = self.H[f"foot_{side}"]
             foot_dir = self.H[f"ball_{side}"] - ankle
             knee_target, ankle_target = knee.copy(), ankle.copy()
+            knee_flexion = None
 
             if kind == "romanian-deadlift":
                 # IK de duas articulações: o pé fica ancorado, o joelho flexiona
@@ -336,11 +366,18 @@ class ExerciseRenderer:
                 knee_target = hip + lerp(V(.25, 0, -.34), V(.02, 0, -.43), p)
                 ankle_target = hip + lerp(V(.58, 0, -.66), V(.02, 0, -.86), p)
             elif kind == "leg-extension":
-                knee_target = hip + V(.30, 0, -.36)
-                ankle_target = knee_target + lerp(V(.34, 0, -.28), V(.43, 0, .04), p)
+                # A coxa fica apoiada quase horizontalmente; o joelho permanece
+                # alinhado ao eixo da máquina enquanto a tíbia gira ao redor dele.
+                thigh_direction = V(math.cos(math.radians(5)), 0, -math.sin(math.radians(5)))
+                knee_target = hip + self.thigh_length[side] * thigh_direction
+                shin_start = unit(V(.07, 0, -.43))
+                shin_end = unit(V(.42, 0, -.09))
+                ankle_target = knee_target + self.shank_length[side] * unit(lerp(shin_start, shin_end, p))
             elif kind == "leg-curl":
-                knee_target = hip + V(.02, 0, -.43)
-                ankle_target = knee_target + lerp(V(.02, 0, -.42), V(.28, 0, -.23), p)
+                knee_target = hip + V(.02, s * .012, -.43)
+                knee_flexion = LEG_CURL_MAX_FLEXION * p
+                ankle_target = knee.copy()
+                foot_dir = V(.50, s * .08, -.86)
             elif kind == "calf-raise":
                 knee_target = hip + V(.26, 0, -.36)
                 ankle_target = knee_target + V(.32, 0, -.28) + V(0, 0, .075 * p)
@@ -365,16 +402,19 @@ class ExerciseRenderer:
                 # Corrige a orientação herdada do rig: dedos apontam para a
                 # frente, quase paralelos ao chão, com discreta rotação externa.
                 foot_dir = V(.50, s * .16, -.866)
-            elif kind in {"bench", "fly", "leg-press", "leg-curl"}:
+            elif kind in {"bench", "fly", "leg-press"}:
                 knee_target = hip + V(.02, 0, -.43)
                 ankle_target = knee_target + V(.02, 0, -.42)
 
-            self._set_leg(side, root, G, world, local, knee_target, ankle_target, foot_dir)
+            self._set_leg(side, root, G, world, local, knee_target, ankle_target, foot_dir, knee_flexion)
 
         # Braços: vetores de movimento relativos ao mesmo corpo articulado.
         for side in ("l", "r"):
             s = 1 if side == "l" else -1
-            if kind == "incline-bench":
+            if kind == "leg-curl":
+                upper = V(.04, s * .46, .89)
+                forearm = V(-.04, -s * .20, .98)
+            elif kind == "incline-bench":
                 # Cotovelos descem para fora do tronco na fase excêntrica;
                 # antebraços permanecem quase verticais e os halteres convergem
                 # suavemente no topo, sem transformar o exercício em um supino com barra.
@@ -390,8 +430,15 @@ class ExerciseRenderer:
                 upper = V(.05, s * .50, .86)
                 forearm = lerp(V(.10, -s * .50, .78), V(.05, -s * .14, .98), p)
             elif kind == "lateral-raise":
-                upper = lerp(V(.04, s * .20, -.95), V(.04, s * .98, .14), p)
-                forearm = lerp(V(.08, s * .20, -.95), V(.03, s * .98, .12), p)
+                # Abdução no plano escapular, com cotovelos suavemente flexionados.
+                # O ângulo entre úmero e antebraço permanece estável em todo o arco,
+                # evitando braços travados ou flexão que aparece/desaparece durante
+                # a interpolação. No topo, o úmero chega à linha do ombro e o punho
+                # permanece discretamente abaixo do cotovelo.
+                elevation = math.radians(14.0 + 75.0 * p)
+                forearm_elevation = elevation - math.radians(12.0)
+                upper = V(.26, s * math.sin(elevation), -math.cos(elevation))
+                forearm = V(.26, s * math.sin(forearm_elevation), -math.cos(forearm_elevation))
             elif kind in {"biceps-curl", "hammer-curl"}:
                 upper = V(.02, s * .12, -.99)
                 forearm = lerp(V(.54, s * .10, -.83), V(.34, -s * .12, .91), p)
@@ -405,8 +452,7 @@ class ExerciseRenderer:
                 upper = V(.05, s * .82, -.56)
                 forearm = lerp(V(.92, -s * .10, -.28), V(-.92, -s * .12, -.28), p)
             elif kind == "romanian-deadlift":
-                # A mão começa ligeiramente à frente das coxas; durante a descida
-                # o braço alinha com a gravidade para manter a barra próxima às pernas.
+                # Os braços acompanham a gravidade e mantêm a barra junto às pernas.
                 upper = V(.18 * (1 - p) - .04 * p, s * .10, -.98)
                 forearm = V(.34 * (1 - p) - .08 * p, s * .05, -.94)
             elif kind == "abdominal-machine":
@@ -468,6 +514,17 @@ class ExerciseRenderer:
             for p in tri:
                 vertices.append([*p,*normal,*col,specular,shine])
         return np.asarray(vertices,dtype="f4")
+
+    @staticmethod
+    def leg_extension_roller_center(joints, side):
+        """Centro do rolete no lado anterior da tíbia, próximo ao tornozelo."""
+        knee = np.asarray(joints[f"calf_{side}"], float)
+        ankle = np.asarray(joints[f"foot_{side}"], float)
+        shank = unit(ankle - knee)
+        normal = unit(V(-shank[2], 0, shank[0]))
+        # O rolete acompanha a tíbia: pequena distância proximal e afastamento
+        # normal constante para manter o contato sem atravessar a perna.
+        return ankle - shank * .105 + normal * .105
 
     def props(self, kind, joints, G, p, cycle):
         parts = []
@@ -573,23 +630,87 @@ class ExerciseRenderer:
             pad(foot_mid + V(.13, 0, 0), V(.055, .35, .25), (.07, .08, .10))
 
         elif kind == "leg-extension":
-            pad(V(-.04, 0, .48), V(.27, .31, .06))
+            # Assento e encosto preservam o apoio sentado, com a máquina à frente.
+            pad(V(-.04, 0, .48), V(.30, .31, .06))
             pad(V(-.27, 0, .77), V(.065, .31, .30))
-            rod(V(-.10, -.24, .10), V(-.10, -.24, .45), .04, (.10, .12, .15))
-            rod(V(-.10, .24, .10), V(-.10, .24, .45), .04, (.10, .12, .15))
-            ankle_mid = (joints["foot_l"] + joints["foot_r"]) / 2
-            roller = ankle_mid + V(.02, 0, .09)
-            rod(roller - Y * .33, roller + Y * .33, .072, (.12, .14, .17))
-            rod(V(.06, -.31, .50), V(.06, .31, .50), .025, (.72, .75, .79))
+            for side in (-1, 1):
+                rod(V(-.10, side * .27, .08), V(-.10, side * .27, .45), .04, (.10, .12, .15))
+                rod(V(.13, side * .27, .08), V(.13, side * .27, .45), .04, (.10, .12, .15))
+                rod(V(-.42, side * .31, .09), V(.20, side * .31, .09), .035, (.10, .12, .15))
+
+            knee_mid = (joints["calf_l"] + joints["calf_r"]) / 2
+            roller_l = self.leg_extension_roller_center(joints, "l")
+            roller_r = self.leg_extension_roller_center(joints, "r")
+            roller_mid = (roller_l + roller_r) / 2
+
+            # O eixo de rotação coincide com os joelhos; os braços laterais
+            # giram junto do rolete, sem alterar a posição das coxas.
+            rod(knee_mid - Y * .36, knee_mid + Y * .36, .035, (.15, .17, .20))
+            for side, roller in (("l", roller_l), ("r", roller_r)):
+                sign = 1 if side == "l" else -1
+                knee = joints[f"calf_{side}"]
+                pivot_outer = V(knee[0], sign * .36, knee[2])
+                roller_outer = V(roller[0], sign * .36, roller[2])
+                rod(pivot_outer, roller_outer, .028, (.24, .27, .31))
+                rod(pivot_outer - Y * .035, pivot_outer + Y * .035, .052, (.10, .12, .15))
+
+                # Pegadores laterais ancorados no centro das mãos fechadas.
+                hand = joints[f"hand_{side}"]
+                rod(hand - X * .075, hand + X * .075, .022, (.16, .18, .21))
+                mount = V(hand[0], sign * .38, .10)
+                rod(mount, hand, .026, (.10, .12, .15))
+
+            # Um único rolete transversal mantém o mesmo ponto de contato nas
+            # duas pernas durante toda a extensão e o retorno controlado.
+            rod(roller_mid - Y * .35, roller_mid + Y * .35, .072, (.12, .14, .17))
 
         elif kind == "leg-curl":
-            pad(V(0, 0, .20), V(.62, .31, .06))
-            for side in (-1, 1):
-                rod(V(.34, side * .24, .06), V(.34, side * .24, .20), .035, (.10, .12, .15))
-                rod(V(-.40, side * .24, .06), V(-.40, side * .24, .20), .035, (.10, .12, .15))
-            ankle_mid = (joints["foot_l"] + joints["foot_r"]) / 2
-            roller = ankle_mid + V(-.04, 0, .09)
-            rod(roller - Y * .33, roller + Y * .33, .075, (.12, .14, .17))
+            knee_mid = (joints["calf_l"] + joints["calf_r"]) / 2
+            shoulder_mid = (joints["upperarm_l"] + joints["upperarm_r"]) / 2
+            hip_mid = (joints["thigh_l"] + joints["thigh_r"]) / 2
+            grip_centers = self.leg_curl_grip_centers(joints, G)
+            roller_centers = self.leg_curl_roller_centers(joints)
+            roller = (roller_centers["l"] + roller_centers["r"]) / 2
+            bed_min = min(float(knee_mid[0]) - .08, float(hip_mid[0]) - .14)
+            bed_max = float(shoulder_mid[0]) + .18
+            if bed_max - bed_min < .90: bed_max = bed_min + .90
+            bed_center = (bed_min + bed_max) / 2
+            pad(V(bed_center, 0, .20), V((bed_max - bed_min) / 2, .31, .06), (.055, .062, .072))
+            rail_y = .39
+            for side_sign in (-1, 1):
+                y = side_sign * rail_y
+                rod(V(bed_min - .18, y, .075), V(bed_max + .16, y, .075), .035, (.10, .12, .15))
+                for x in (bed_min - .12, bed_max + .10):
+                    rod(V(x, y, .075), V(x, y, .145), .032, (.12, .14, .17))
+            rod(V(bed_min - .18, -rail_y, .075), V(bed_min - .18, rail_y, .075), .032)
+            rod(V(bed_max + .16, -rail_y, .075), V(bed_max + .16, rail_y, .075), .032)
+            for side in ("l", "r"):
+                sign = 1 if side == "l" else -1
+                grip = grip_centers[side]
+                rod(grip - Y * .075, grip + Y * .075, .027, (.20, .22, .25))
+                rod(grip - Y * .092, grip - Y * .078, .034, (.36, .38, .40))
+                rod(grip + Y * .078, grip + Y * .092, .034, (.36, .38, .40))
+                support_anchor = V(grip[0] + .04, sign * rail_y, .10)
+                rod(support_anchor, grip + Y * sign * .075, .026, (.10, .12, .15))
+            outer_y = max(abs(float(joints["calf_l"][1])), abs(float(joints["calf_r"][1]))) + LEG_CURL_PIVOT_LATERAL_OFFSET
+            rod(roller - Y * outer_y, roller + Y * outer_y, .018, (.62, .66, .70))
+            rod(roller - Y * .36, roller + Y * .36, LEG_CURL_ROLLER_RADIUS, (.12, .14, .17))
+            for side in ("l", "r"):
+                sign = 1 if side == "l" else -1
+                knee = joints[f"calf_{side}"]
+                pivot = knee + Y * sign * LEG_CURL_PIVOT_LATERAL_OFFSET
+                lever_end = roller + Y * sign * outer_y
+                rod(pivot - Y * .030, pivot + Y * .030, .052, (.22, .24, .27))
+                rod(pivot, lever_end, .027, (.13, .15, .18))
+            stack_x, stack_y = bed_min - .28, -rail_y - .18
+            stack_bottom, stack_top = .08, 1.18
+            for y in (stack_y - .11, stack_y + .11):
+                rod(V(stack_x, y, stack_bottom), V(stack_x, y, stack_top), .026, (.14, .16, .19))
+            rod(V(stack_x, stack_y - .14, stack_top), V(stack_x, stack_y + .14, stack_top), .032, (.20, .22, .25))
+            pad(V(stack_x, stack_y, .43), V(.105, .13, .30), (.075, .085, .10))
+            pulley = V(stack_x, stack_y, stack_top)
+            cable_end = roller + V(-.05, -outer_y, .02)
+            rod(pulley, cable_end, .006, (.58, .62, .66))
 
         elif kind == "abdominal-machine":
             pad(V(-.02, 0, .48), V(.25, .31, .06))
@@ -654,6 +775,28 @@ class ExerciseRenderer:
             assert abs(np.linalg.norm(joints[f"foot_{side}"]-joints[f"calf_{side}"])-self.shank_length[side]) < 2e-4
             assert abs(np.linalg.norm(joints[f"lowerarm_{side}"]-joints[f"upperarm_{side}"])-self.upper_length[side]) < 2e-4
             assert abs(np.linalg.norm(joints[f"hand_{side}"]-joints[f"lowerarm_{side}"])-self.forearm_length[side]) < 2e-4
+            if slug == "elevacao-lateral":
+                upper = unit(joints[f"lowerarm_{side}"] - joints[f"upperarm_{side}"])
+                forearm = unit(joints[f"hand_{side}"] - joints[f"lowerarm_{side}"])
+                elbow_angle = math.degrees(math.acos(float(np.clip(np.dot(-upper, forearm), -1, 1))))
+                assert 164 <= elbow_angle <= 172, (
+                    f"{slug}: {side} elbow angle {elbow_angle:.1f}°; maintain a soft, stable bend"
+                )
+                hand = joints[f"hand_{side}"]
+                thigh = joints[f"thigh_{side}"]
+                assert abs(float(hand[1])) > abs(float(thigh[1])) + .10, (
+                    f"{slug}: {side} hand is too close to the thigh/body at p={p:.3f}"
+                )
+                if p >= .99:
+                    shoulder = joints[f"upperarm_{side}"]
+                    elbow = joints[f"lowerarm_{side}"]
+                    wrist = joints[f"hand_{side}"]
+                    assert abs(float(elbow[2] - shoulder[2])) <= .025, (
+                        f"{slug}: {side} elbow did not reach shoulder height"
+                    )
+                    assert -.09 <= float(wrist[2] - elbow[2]) <= -.02, (
+                        f"{slug}: {side} wrist should finish slightly below the elbow"
+                    )
             if slug == "supino-inclinado" and p in (0, 1):
                 upper = unit(joints[f"lowerarm_{side}"] - joints[f"upperarm_{side}"])
                 forearm = unit(joints[f"hand_{side}"] - joints[f"lowerarm_{side}"])
@@ -679,6 +822,71 @@ class ExerciseRenderer:
                         f"{slug}: {side} {bone} is not near floor level "
                         f"(z={joints[f'{bone}_{side}'][2]:.3f})"
                     )
+        if slug == "cadeira-extensora":
+            for side in ("l", "r"):
+                hip = joints[f"thigh_{side}"]
+                knee = joints[f"calf_{side}"]
+                ankle = joints[f"foot_{side}"]
+                thigh_direction = unit(knee - hip)
+                shank_direction = unit(ankle - knee)
+                knee_flexion = math.degrees(math.acos(float(np.clip(
+                    np.dot(thigh_direction, shank_direction), -1.0, 1.0
+                ))))
+                thigh_slope = abs(math.degrees(math.atan2(
+                    thigh_direction[2], thigh_direction[0]
+                )))
+                assert thigh_slope <= 8.0, (
+                    f"{slug}: {side} thigh is not near-horizontal ({thigh_slope:.1f}°)"
+                )
+                assert knee[2] > .58, f"{slug}: {side} knee dropped below the seat support"
+                assert ankle[2] > .08, f"{slug}: {side} ankle is too close to the floor"
+                if p == 0:
+                    assert 70.0 <= knee_flexion <= 82.0, (
+                        f"{slug}: {side} starting knee flexion {knee_flexion:.1f}°"
+                    )
+                elif p == 1:
+                    assert 5.0 <= knee_flexion <= 12.0, (
+                        f"{slug}: {side} terminal knee flexion {knee_flexion:.1f}°"
+                    )
+                roller = self.leg_extension_roller_center(joints, side)
+                contact_offset = roller - (ankle - shank_direction * .105)
+                assert abs(np.linalg.norm(contact_offset) - .105) < 1e-6
+                assert abs(float(np.dot(contact_offset, shank_direction))) < 1e-6
+
+        if slug == "mesa-flexora":
+            base_root, base_world, base_local, _ = self.pose(slug, 0.0, cycle)
+            _, _, base_joints = self.body.pose(base_root, base_world, base_local)
+            roller_centers = self.leg_curl_roller_centers(joints)
+            roller_mid = (roller_centers["l"] + roller_centers["r"]) / 2
+            for side in ("l", "r"):
+                sign = 1 if side == "l" else -1
+                knee, ankle = joints[f"calf_{side}"], joints[f"foot_{side}"]
+                base_knee, base_ankle = base_joints[f"calf_{side}"], base_joints[f"foot_{side}"]
+                assert np.linalg.norm(knee - base_knee) < 2e-5
+                assert np.linalg.norm(joints[f"hand_{side}"] - base_joints[f"hand_{side}"]) < 2e-5
+                shank = unit(ankle - knee)
+                posterior = unit(np.cross(Y, shank))
+                assert abs(np.linalg.norm(roller_centers[side] - ankle) - LEG_CURL_CONTACT_OFFSET) < 1e-6
+                assert abs(float(np.dot(posterior, shank))) < 1e-6
+                thigh_axis = unit(knee - joints[f"thigh_{side}"])
+                knee_angle = math.degrees(math.acos(float(np.clip(np.dot(-thigh_axis, shank), -1, 1))))
+                expected_angle = 180.0 - math.degrees(LEG_CURL_MAX_FLEXION * p)
+                assert abs(knee_angle - expected_angle) < 1.5, f"{slug}: {side} knee angle {knee_angle:.1f}°"
+                assert float(ankle[2]) > .10 and float(base_ankle[2]) > .10
+                pivot = knee + Y * sign * LEG_CURL_PIVOT_LATERAL_OFFSET
+                outer_y = abs(float(knee[1])) + LEG_CURL_PIVOT_LATERAL_OFFSET
+                lever_end = roller_mid + Y * sign * outer_y
+                lever_length = float(np.linalg.norm(lever_end - pivot))
+                expected_lever = math.hypot(self.shank_length[side], LEG_CURL_CONTACT_OFFSET)
+                assert abs(lever_length - expected_lever) < .02
+                elbow_upper = unit(joints[f"lowerarm_{side}"] - joints[f"upperarm_{side}"])
+                elbow_forearm = unit(joints[f"hand_{side}"] - joints[f"lowerarm_{side}"])
+                elbow_angle = math.degrees(math.acos(float(np.clip(np.dot(-elbow_upper, elbow_forearm), -1, 1))))
+                assert 135 <= elbow_angle <= 158
+            if p >= .99:
+                for side in ("l", "r"):
+                    assert joints[f"foot_{side}"][2] - base_joints[f"foot_{side}"][2] > .30
+
         if slug == "stiff":
             expected_hinge = .82 * p
             actual_hinge = math.atan2(world["pelvis"][0, 2], world["pelvis"][2, 2])
@@ -690,7 +898,6 @@ class ExerciseRenderer:
             hand_l, hand_r = joints["hand_l"], joints["hand_r"]
             hand_mid = (hand_l + hand_r) / 2
             for side, hand in (("l", hand_l), ("r", hand_r)):
-                # Tornozelos e antepés devem continuar na pose de apoio original.
                 assert np.linalg.norm(joints[f"foot_{side}"] - self.H[f"foot_{side}"]) < 2e-3, (
                     f"stiff: {side} ankle drifted; feet must remain planted"
                 )
@@ -705,8 +912,6 @@ class ExerciseRenderer:
                     f"stiff: {side} knee angle {knee_angle:.1f}°; target is a stable 170° soft knee"
                 )
 
-                # O eixo da barra atravessa o centro das duas pegadas, dentro da
-                # extensão útil do cabo; as mãos não podem se desconectar da barra.
                 grip_offset = float(np.linalg.norm(hand[[0, 2]] - hand_mid[[0, 2]]))
                 assert grip_offset <= .02, (
                     f"stiff: {side} hand is outside the bar shaft axis ({grip_offset:.3f} m)"
@@ -721,8 +926,6 @@ class ExerciseRenderer:
                     "stiff: the bar must travel in front of the legs, not through them"
                 )
 
-            # Verifica o eixo do tubo contra a malha corporal fora da zona de contato
-            # das mãos/punhos. A barra tem raio de 14 mm e não pode atravessar o corpo.
             grip_bones = self.body.weight(
                 "hand_", "index_", "middle_", "ring_", "pinky_", "thumb_"
             ) > .05
@@ -743,17 +946,55 @@ class ExerciseRenderer:
             )
         return joints
 
+    def check_sequence(self, slug):
+        if slug == "elevacao-lateral":
+            progress_values = tuple(float(value) for value in np.linspace(0.0, 1.0, 13))
+        else:
+            progress_values = (0.0, 0.25, 0.5, 0.75, 1.0)
+        poses = {p: self.check_pose(slug, p, 0.0) for p in progress_values}
+        if slug == "elevacao-lateral":
+            neutral = poses[progress_values[0]]
+            for side in ("l", "r"):
+                for p in progress_values:
+                    assert np.allclose(
+                        poses[p][f"foot_{side}"],
+                        neutral[f"foot_{side}"],
+                        atol=1e-5,
+                    ), f"{slug}: {side} foot moved during an upper-body-only exercise"
+        elif slug == "cadeira-extensora":
+            for side in ("l", "r"):
+                knee_positions = [poses[p][f"calf_{side}"] for p in progress_values]
+                ankle_positions = [poses[p][f"foot_{side}"] for p in progress_values]
+                assert max(
+                    np.linalg.norm(position - knee_positions[0]) for position in knee_positions
+                ) < 1e-5, f"{slug}: {side} knee pivot drifted during the repetition"
+                assert np.linalg.norm(ankle_positions[-1] - ankle_positions[0]) > .20, (
+                    f"{slug}: {side} ankle travel is too small"
+                )
+                lever_lengths = [
+                    np.linalg.norm(self.leg_extension_roller_center(poses[p], side) - poses[p][f"calf_{side}"])
+                    for p in progress_values
+                ]
+                assert max(lever_lengths) - min(lever_lengths) < 1e-5, (
+                    f"{slug}: {side} machine lever length changed during interpolation"
+                )
+        return poses
+
     def studio_for(self, kind):
         if kind == "romanian-deadlift":
-            # Vista lateral oblíqua: deixa visíveis quadril, joelhos, pés e percurso
-            # da barra no plano sagital, mantendo o mesmo estúdio e iluminação.
+            # Vista lateral oblíqua para visualizar quadril, joelhos, pés e barra.
             return Studio(azimuth=-72, elevation=12, target=(0,0,.88), height=2.08, dist=6.0)
+        if kind == "leg-curl":
+            return Studio(azimuth=-38, elevation=13, target=(0,0,.48), height=2.08, dist=6.0)
         if kind == "incline-bench":
             # Perspectiva frontal oblíqua um pouco elevada para mostrar cotovelos,
             # punhos e trajetória dos dois halteres sem esconder o tronco.
             return Studio(azimuth=-36, elevation=15, target=(0,0,.45), height=2.05, dist=6.0)
         if kind in HORIZONTAL_SUPINE or kind in INCLINED_SUPINE or kind in HORIZONTAL_PRONE:
             return Studio(azimuth=-36, elevation=7, target=(0,0,.10), height=2.0, dist=6.0)
+        if kind == "leg-extension":
+            # Perfil aberto, com margem adicional para os pés no ponto de extensão.
+            return Studio(azimuth=-68, elevation=8, target=(0,0,.72), height=2.15, dist=6.3)
         if kind in SEATED:
             return Studio(azimuth=-36, elevation=7, target=(0,0,.70), height=2.0, dist=6.0)
         return Studio(azimuth=-36, elevation=7)
@@ -794,6 +1035,13 @@ class ExerciseRenderer:
 
 def main():
     renderer=ExerciseRenderer()
+    if len(sys.argv)==3 and sys.argv[1]=="--check-one":
+        slug = sys.argv[2]
+        if slug not in EXERCISES:
+            raise SystemExit("Unknown exercise slug: " + slug)
+        renderer.check_sequence(slug)
+        print(f"Validated {slug}: articulated lengths, joint path and equipment contact anchors.")
+        return
     if len(sys.argv)==2 and sys.argv[1]=="--check":
         if set(EXERCISES) != set(MUSCLE_PROFILE):
             raise AssertionError("Every rendered exercise must have exactly one muscle profile.")
@@ -808,7 +1056,6 @@ def main():
             )
         for slug,kind in EXERCISES.items():
             if slug == "stiff":
-                # Amostra densa da interpolação para detectar colisões entre extremos.
                 samples = ((float(p), 0.0) for p in np.linspace(0.0, 1.0, 9))
             else:
                 samples = ((0,0),(.5,0),(1,0),(.0,math.pi/2))
@@ -828,8 +1075,14 @@ def main():
         print("Supported: "+", ".join(EXERCISES))
         raise SystemExit(2)
     slug=sys.argv[1]
-    for p in (0,.5,1):
-        renderer.check_pose(slug,p,0)
+    if slug == "stiff":
+        samples = np.linspace(0, 1, 9)
+    elif slug == "mesa-flexora":
+        samples = np.linspace(0, 1, 17)
+    else:
+        samples = (0, .5, 1)
+    for p in samples:
+        renderer.check_pose(slug, float(p), 0)
     renderer.generate(slug)
 
 
