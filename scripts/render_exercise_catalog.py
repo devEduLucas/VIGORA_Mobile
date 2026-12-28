@@ -1255,7 +1255,7 @@ class ExerciseRenderer:
 
     def studio_for(self, kind):
         if kind == "leg-press":
-            return Studio(azimuth=-38, elevation=12, target=(0, 0, .92), height=2.18, dist=6.0)
+            return Studio(azimuth=110, elevation=8, target=(0, 0, .92), height=2.18, dist=6.0)
         if kind == "romanian-deadlift":
             # Perfil lateral ligeiramente oblíquo: prioriza quadril, coluna,
             # joelhos, pés e trajetória dos dois halteres no plano sagital.
