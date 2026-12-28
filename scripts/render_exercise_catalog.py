@@ -282,6 +282,7 @@ class ExerciseRenderer:
         # As pernas são orientadas pelo comprimento original dos ossos e por alvos
         # de articulação; a malha continua sendo a mesma malha MakeHuman do ZIP.
         for side in ("l", "r"):
+            s = 1 if side == "l" else -1
             hip = self.H[f"thigh_{side}"]
             knee = self.H[f"calf_{side}"]
             ankle = self.H[f"foot_{side}"]
@@ -312,7 +313,16 @@ class ExerciseRenderer:
             elif kind in {"lat-pulldown", "seated-row", "abdominal-machine"}:
                 knee_target = hip + V(.28, 0, -.34)
                 ankle_target = knee_target + V(.34, 0, -.28)
-            elif kind in {"bench", "incline-bench", "fly", "leg-press", "leg-curl"}:
+            elif kind == "incline-bench":
+                # Pés firmes no chão: coxas seguem para a frente, joelhos
+                # flexionados perto de 90 graus e canelas quase verticais.
+                # A abertura lateral evita que os joelhos colapsem para dentro.
+                knee_target = hip + V(.215, s * .08, -.372)
+                ankle_target = knee_target + V(-.372, s * .03, -.215)
+                # Corrige a orientação herdada do rig: dedos apontam para a
+                # frente, quase paralelos ao chão, com discreta rotação externa.
+                foot_dir = V(.50, s * .16, -.866)
+            elif kind in {"bench", "fly", "leg-press", "leg-curl"}:
                 knee_target = hip + V(.02, 0, -.43)
                 ankle_target = knee_target + V(.02, 0, -.42)
 
@@ -608,6 +618,22 @@ class ExerciseRenderer:
                     f"{slug}: {side} elbow angle {elbow_angle:.1f}° outside "
                     f"{lower}°–{upper_bound}° at p={p}"
                 )
+
+                thigh = unit(joints[f"calf_{side}"] - joints[f"thigh_{side}"])
+                shank = unit(joints[f"foot_{side}"] - joints[f"calf_{side}"])
+                knee_angle = math.degrees(math.acos(float(np.clip(np.dot(-thigh, shank), -1, 1))))
+                assert 82 <= knee_angle <= 102, (
+                    f"{slug}: {side} knee angle {knee_angle:.1f}°; legs must remain flexed"
+                )
+                foot_axis = unit(joints[f"ball_{side}"] - joints[f"foot_{side}"])
+                assert abs(float(foot_axis[2])) <= .20, (
+                    f"{slug}: {side} foot points vertically; sole must stay near horizontal"
+                )
+                for bone in ("foot", "ball"):
+                    assert -.10 <= float(joints[f"{bone}_{side}"][2]) <= .16, (
+                        f"{slug}: {side} {bone} is not near floor level "
+                        f"(z={joints[f'{bone}_{side}'][2]:.3f})"
+                    )
         return joints
 
     def studio_for(self, kind):
