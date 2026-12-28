@@ -20,7 +20,7 @@ jobs:
   render:
     name: Validate, render and publish only leg press
     runs-on: ubuntu-22.04
-    timeout-minutes: 60
+    timeout-minutes: 35
     env:
       EGL_PLATFORM: surfaceless
       LIBGL_ALWAYS_SOFTWARE: "1"
@@ -46,11 +46,28 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Install render dependencies
+      - name: Verify and provision bounded render dependencies
+        shell: bash
         run: |
-          sudo apt-get update
-          sudo apt-get install -y ffmpeg libegl1 libgl1 libgl1-mesa-dri libgles2 fonts-dejavu-core
-          python -m pip install numpy scipy moderngl pillow
+          set -euo pipefail
+          missing=0
+          command -v ffmpeg >/dev/null 2>&1 || missing=1
+          command -v ffprobe >/dev/null 2>&1 || missing=1
+          for library in "libEGL.so.1" "libGL.so.1" "libGLESv2.so.2"; do
+            ldconfig -p | grep -Fq "$library" || missing=1
+          done
+          test -f /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf || missing=1
+          if [ "$missing" -ne 0 ]; then
+            sudo timeout 180s apt-get update \
+              -o Acquire::Retries=2 \
+              -o Acquire::http::Timeout=20 \
+              -o Acquire::https::Timeout=20
+            sudo timeout 240s apt-get install -y --no-install-recommends \
+              ffmpeg libegl1 libgl1 libgl1-mesa-dri libgles2 fonts-dejavu-core
+          fi
+          timeout 240s python -m pip install --disable-pip-version-check numpy scipy moderngl pillow
+          ffmpeg -version | head -n 1
+          ffprobe -version | head -n 1
 
       - name: Restore and verify the unchanged anatomical character
         run: python scripts/restore_character_asset.py
