@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  Modal,
   Pressable,
   StyleSheet,
   Text,
@@ -12,16 +11,13 @@ import { api, ApiError, toQuery } from "../../../shared/api/apiClient";
 import { ApiPage, ExerciseSummary, WorkoutDetail, WorkoutSummary } from "../../../shared/api/models";
 import {
   ActionButton,
-  AppCard,
   AppPage,
-  EmptyState,
   ErrorNotice,
   LoadingState,
-  PageHeading,
-  ScreenEntrance,
-  SectionHeading,
-  TopBar,
 } from "../../../shared/components/app/AppUi";
+import { VigoraLogo } from "../../../shared/components/VigoraLogo";
+import { BottomSheet, EmptyBlock, inputStyle } from "../components/TrainingUi";
+import { Ionicons } from "@react-native-vector-icons/ionicons";
 import { colors } from "../../../shared/theme/colors";
 
 type TrainingMode = "workouts" | "catalog";
@@ -32,7 +28,7 @@ export function TrainingScreen() {
   const [exercises, setExercises] = useState<ExerciseSummary[]>([]);
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
-  const [searching, setSearching] = useState(false);
+  const [searching, setSearching] = useState(true);
   const [error, setError] = useState("");
   const [workoutsUnavailable, setWorkoutsUnavailable] = useState(false);
   const [catalogUnavailable, setCatalogUnavailable] = useState(false);
@@ -115,238 +111,150 @@ export function TrainingScreen() {
     }
   }
 
+  const closeCreate = () => { setCreateVisible(false); setError(""); };
+
   return (
     <AppPage
-      contentStyle={{ gap: 20 }}
+      contentStyle={{ gap: 12 }}
       stickyHeader={
-        <ScreenEntrance>
-          <TopBar />
-          <PageHeading
-            eyebrow="MOVIMENTO E CONSISTÊNCIA"
-            title="Treinamento"
-            description="Organize suas fichas e descubra novas formas de se movimentar."
-            right={<Text style={styles.titleMark}>✣</Text>}
-          />
-        </ScreenEntrance>
+        <View>
+          <View style={styles.topRow}>
+            <VigoraLogo compact />
+            <Pressable accessibilityRole="button" accessibilityLabel="Abrir perfil" onPress={() => router.navigate("/(app)/(tabs)/profile")} style={styles.profile}>
+              <Ionicons name="person-outline" size={20} color={colors.primary} />
+            </Pressable>
+          </View>
+          <Text style={styles.title}>Treinamento</Text>
+          <View style={styles.tabs}>
+            {([["workouts", "Minhas fichas"], ["catalog", "Exercícios"]] as const).map(([key, label]) => (
+              <Pressable key={key} accessibilityRole="tab" accessibilityState={{ selected: mode === key }} onPress={() => setMode(key)} style={[styles.tab, mode === key && styles.tabActive]}>
+                <Text style={[styles.tabText, mode === key && styles.tabTextActive]}>{label}</Text>
+              </Pressable>
+            ))}
+          </View>
+        </View>
       }
     >
-      <View style={styles.segment}>
-        <Pressable
-          onPress={() => setMode("workouts")}
-          style={[styles.segmentItem, mode === "workouts" && styles.segmentActive]}
-        >
-          <Text style={[styles.segmentText, mode === "workouts" && styles.segmentTextActive]}>Minhas fichas</Text>
-        </Pressable>
-        <Pressable
-          onPress={() => setMode("catalog")}
-          style={[styles.segmentItem, mode === "catalog" && styles.segmentActive]}
-        >
-          <Text style={[styles.segmentText, mode === "catalog" && styles.segmentTextActive]}>Exercícios</Text>
-        </Pressable>
-      </View>
-
-      {error ? <ErrorNotice message={error} onRetry={() => mode === "workouts" ? loadWorkouts() : loadExercises(search)} /> : null}
+      {error && !createVisible ? <ErrorNotice message={error} onRetry={() => mode === "workouts" ? loadWorkouts() : loadExercises(search)} /> : null}
 
       {mode === "workouts" ? (
-        <>
-          <View>
-            <SectionHeading
-              title="Sua biblioteca"
-              action="Nova ficha +"
-              onAction={() => setCreateVisible(true)}
-            />
-            {loading ? (
-              <LoadingState label="Carregando suas fichas..." />
-            ) : workoutsUnavailable ? (
-              <AppCard>
-                <EmptyState
-                  title="Fichas indisponíveis"
-                  description="Não foi possível consultar suas fichas agora."
-                  action="Tentar novamente"
-                  onAction={loadWorkouts}
-                />
-              </AppCard>
-            ) : workouts.length === 0 ? (
-              <AppCard>
-                <EmptyState
-                  title="Seu treino começa com um plano"
-                  description="Crie sua primeira ficha para separar exercícios por dia e acompanhar sua rotina."
-                  action="Criar primeira ficha"
-                  onAction={() => setCreateVisible(true)}
-                />
-              </AppCard>
-            ) : (
-              <View style={{ gap: 12 }}>
-                {workouts.map((workout) => (
-                  <Pressable
-                    key={workout.id}
-                    onPress={() => router.push({ pathname: "/(app)/workout/[id]", params: { id: workout.id } })}
-                    style={({ pressed }) => pressed && styles.cardPressed}
-                  >
-                    <AppCard style={styles.workoutCard}>
-                      <View style={styles.workoutTop}>
-                        <View style={styles.workoutSymbol}>
-                          <Text style={styles.workoutSymbolText}>✣</Text>
-                        </View>
-                        <View style={styles.workoutStatus}>
-                          <View style={[styles.statusDot, workout.active ? styles.statusActive : styles.statusInactive]} />
-                          <Text style={[styles.statusText, workout.active && styles.statusTextActive]}>
-                            {workout.active ? "ATIVA" : "ARQUIVADA"}
-                          </Text>
-                        </View>
-                      </View>
-                      <Text style={styles.workoutName}>{workout.name}</Text>
-                      <Text style={styles.workoutDescription}>
-                        {workout.description || "Adicione dias e exercícios para montar essa rotina."}
-                      </Text>
-                      <View style={styles.workoutBottom}>
-                        <Text style={styles.workoutVersion}>Versão {workout.version}</Text>
-                        <Text style={styles.openLink}>Abrir ficha ↗</Text>
-                      </View>
-                    </AppCard>
-                  </Pressable>
-                ))}
-              </View>
-            )}
-          </View>
-          <AppCard style={styles.tipCard}>
-            <Text style={styles.tipEyebrow}>DICA VIGORA</Text>
-            <Text style={styles.tipTitle}>O melhor treino é aquele que cabe na sua rotina.</Text>
-            <Text style={styles.tipText}>Organize os dias, escolha os exercícios e evolua no seu próprio ritmo.</Text>
-          </AppCard>
-        </>
+        loading ? (
+          <LoadingState label="Carregando suas fichas..." />
+        ) : workoutsUnavailable ? (
+          <EmptyBlock icon="cloud-offline-outline" title="Fichas indisponíveis" description="Não foi possível consultar suas fichas agora." action="Tentar novamente" onAction={loadWorkouts} />
+        ) : workouts.length === 0 ? (
+          <EmptyBlock icon="barbell-outline" title="Nenhuma ficha" description="Crie sua primeira ficha para separar os exercícios por dia." action="Criar primeira ficha" onAction={() => setCreateVisible(true)} />
+        ) : (
+          <>
+            <View style={styles.listHead}>
+              <Text style={styles.count}>{workouts.length} {workouts.length === 1 ? "ficha" : "fichas"}</Text>
+              <Pressable accessibilityRole="button" onPress={() => setCreateVisible(true)} hitSlop={8} style={styles.newButton}>
+                <Ionicons name="add" size={18} color={colors.primary} />
+                <Text style={styles.newText}>Nova ficha</Text>
+              </Pressable>
+            </View>
+            {workouts.map((workout) => (
+              <Pressable
+                key={workout.id}
+                accessibilityRole="button"
+                onPress={() => router.push({ pathname: "/(app)/workout/[id]", params: { id: workout.id } })}
+                style={({ pressed }) => [styles.card, pressed && styles.pressed]}
+              >
+                <View style={[styles.accent, !workout.active && styles.accentOff]} />
+                <View style={styles.flex}>
+                  <Text style={[styles.cardName, !workout.active && styles.muted]}>{workout.name}</Text>
+                  {workout.description ? <Text style={styles.description} numberOfLines={2}>{workout.description}</Text> : null}
+                  <View style={styles.metaRow}>
+                    <Text style={[styles.badge, !workout.active && styles.badgeOff]}>{workout.active ? "Ativa" : "Arquivada"}</Text>
+                    <Text style={styles.meta}>Versão {workout.version}</Text>
+                  </View>
+                </View>
+                <Ionicons name="chevron-forward" size={20} color={colors.textSubtle} />
+              </Pressable>
+            ))}
+          </>
+        )
       ) : (
-        <View>
-          <TextInput
-            value={search}
-            onChangeText={setSearch}
-            placeholder="Buscar exercício, grupo muscular..."
-            placeholderTextColor={colors.placeholder}
-            style={styles.searchInput}
-            autoCapitalize="none"
-            returnKeyType="search"
-          />
-          <SectionHeading title="Catálogo de exercícios" />
+        <>
+          <View style={styles.search}>
+            <Ionicons name="search" size={18} color={colors.textSubtle} />
+            <TextInput value={search} onChangeText={setSearch} placeholder="Buscar exercício ou grupo muscular" placeholderTextColor={colors.placeholder} style={styles.searchInput} autoCapitalize="none" returnKeyType="search" />
+            {search ? (
+              <Pressable accessibilityRole="button" accessibilityLabel="Limpar busca" hitSlop={10} onPress={() => setSearch("")}>
+                <Ionicons name="close-circle" size={18} color={colors.textSubtle} />
+              </Pressable>
+            ) : null}
+          </View>
           {searching ? (
             <LoadingState label="Pesquisando exercícios..." />
           ) : catalogUnavailable ? (
-            <AppCard>
-              <EmptyState
-                title="Catálogo indisponível"
-                description="Não foi possível carregar os exercícios agora."
-                action="Tentar novamente"
-                onAction={() => loadExercises(search)}
-              />
-            </AppCard>
+            <EmptyBlock icon="cloud-offline-outline" title="Catálogo indisponível" description="Não foi possível carregar os exercícios agora." action="Tentar novamente" onAction={() => loadExercises(search)} />
           ) : exercises.length === 0 ? (
-            <AppCard>
-              <EmptyState
-                title="Nenhum exercício encontrado"
-                description="Experimente buscar por outro nome ou grupo muscular."
-              />
-            </AppCard>
+            <EmptyBlock icon="search" title="Nenhum exercício encontrado" description="Busque por outro nome ou grupo muscular." />
           ) : (
-            <View style={{ gap: 10 }}>
+            <View>
               {exercises.map((exercise) => (
                 <Pressable
                   key={exercise.id}
+                  accessibilityRole="button"
                   onPress={() => router.push({ pathname: "/(app)/exercise/[id]", params: { id: exercise.id } })}
-                  style={({ pressed }) => pressed && styles.cardPressed}
+                  style={({ pressed }) => [styles.row, pressed && styles.pressed]}
                 >
-                  <AppCard style={styles.exerciseCard}>
-                    <View style={styles.exerciseTop}>
-                      <Text style={styles.exerciseCategory}>{exercise.category}</Text>
-                      <Text style={styles.exerciseCount}>{exercise.variationCount} variações</Text>
-                    </View>
-                    <Text style={styles.exerciseName}>{exercise.name}</Text>
-                    <Text style={styles.exerciseDescription} numberOfLines={2}>
-                      {exercise.description || "Toque para consultar as variações disponíveis."}
-                    </Text>
-                  </AppCard>
+                  <View style={styles.flex}>
+                    <Text style={styles.rowName}>{exercise.name}</Text>
+                    <Text style={styles.meta}>{exercise.category} · {exercise.variationCount} {exercise.variationCount === 1 ? "variação" : "variações"}</Text>
+                    {exercise.description ? <Text style={styles.meta} numberOfLines={1}>{exercise.description}</Text> : null}
+                  </View>
+                  <Ionicons name="chevron-forward" size={18} color={colors.textSubtle} />
                 </Pressable>
               ))}
             </View>
           )}
-        </View>
+        </>
       )}
 
-      <Modal visible={createVisible} animationType="slide" transparent onRequestClose={() => setCreateVisible(false)}>
-        <View style={styles.modalBackdrop}>
-          <View style={styles.modalCard}>
-            <View style={styles.modalHandle} />
-            <Text style={styles.modalEyebrow}>NOVA ROTINA</Text>
-            <Text style={styles.modalTitle}>Crie sua ficha</Text>
-            <Text style={styles.modalDescription}>Dê um nome que ajude a identificar seu plano de treinamento.</Text>
-            <TextInput
-              value={workoutName}
-              onChangeText={setWorkoutName}
-              placeholder="Ex.: Divisão A/B"
-              placeholderTextColor={colors.placeholder}
-              style={styles.modalInput}
-              maxLength={140}
-            />
-            <TextInput
-              value={description}
-              onChangeText={setDescription}
-              placeholder="Descrição (opcional)"
-              placeholderTextColor={colors.placeholder}
-              style={[styles.modalInput, styles.descriptionInput]}
-              multiline
-              maxLength={600}
-            />
-            <ActionButton title={saving ? "Criando..." : "Criar ficha"} onPress={createWorkout} disabled={saving || !workoutName.trim()} />
-            <Pressable onPress={() => setCreateVisible(false)} style={styles.cancelButton}>
-              <Text style={styles.cancelText}>Cancelar</Text>
-            </Pressable>
-          </View>
-        </View>
-      </Modal>
+      <BottomSheet
+        visible={createVisible}
+        title="Nova ficha"
+        error={error}
+        onClose={closeCreate}
+        footer={<ActionButton title={saving ? "Criando..." : "Criar ficha"} onPress={createWorkout} disabled={saving || !workoutName.trim()} />}
+      >
+        <TextInput value={workoutName} onChangeText={setWorkoutName} placeholder="Nome (ex.: Divisão A/B)" placeholderTextColor={colors.placeholder} style={inputStyle} maxLength={140} />
+        <TextInput value={description} onChangeText={setDescription} placeholder="Descrição (opcional)" placeholderTextColor={colors.placeholder} style={[inputStyle, styles.multiline]} multiline maxLength={600} />
+      </BottomSheet>
     </AppPage>
   );
 }
 
 const styles = StyleSheet.create({
-  titleMark: { color: colors.primary, fontSize: 31, fontWeight: "900" },
-  segment: { flexDirection: "row", backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, padding: 4, borderRadius: 15 },
-  segmentItem: { flex: 1, alignItems: "center", paddingVertical: 10, borderRadius: 11 },
-  segmentActive: { backgroundColor: colors.primaryMuted, borderWidth: 1, borderColor: "rgba(168,242,61,0.2)" },
-  segmentText: { color: colors.textSubtle, fontSize: 11, fontWeight: "800" },
-  segmentTextActive: { color: colors.primary },
-  workoutCard: { padding: 17 },
-  cardPressed: { opacity: 0.78, transform: [{ scale: 0.992 }] },
-  workoutTop: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  workoutSymbol: { width: 42, height: 42, borderRadius: 14, backgroundColor: colors.primaryMuted, alignItems: "center", justifyContent: "center" },
-  workoutSymbolText: { color: colors.primary, fontSize: 23, fontWeight: "900" },
-  workoutStatus: { flexDirection: "row", alignItems: "center", gap: 6 },
-  statusDot: { width: 6, height: 6, borderRadius: 6 },
-  statusActive: { backgroundColor: colors.primary },
-  statusInactive: { backgroundColor: colors.textSubtle },
-  statusText: { color: colors.textSubtle, fontSize: 8, fontWeight: "900", letterSpacing: 1 },
-  statusTextActive: { color: colors.primary },
-  workoutName: { color: colors.text, fontSize: 18, fontWeight: "900", marginTop: 13 },
-  workoutDescription: { color: colors.textMuted, fontSize: 11, lineHeight: 17, marginTop: 5 },
-  workoutBottom: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 12, marginTop: 14 },
-  workoutVersion: { color: colors.textSubtle, fontSize: 9 },
-  openLink: { color: colors.primary, fontSize: 10, fontWeight: "900" },
-  tipCard: { backgroundColor: "#122218", borderColor: "rgba(168,242,61,0.18)" },
-  tipEyebrow: { color: colors.primary, fontSize: 8, fontWeight: "900", letterSpacing: 1.4 },
-  tipTitle: { color: colors.text, fontSize: 16, lineHeight: 21, fontWeight: "900", marginTop: 8 },
-  tipText: { color: colors.textMuted, fontSize: 10, lineHeight: 16, marginTop: 6 },
-  searchInput: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 14, minHeight: 50, paddingHorizontal: 15, color: colors.text, fontSize: 12, marginBottom: 18 },
-  exerciseCard: { paddingVertical: 14 },
-  exerciseTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  exerciseCategory: { color: colors.primary, fontSize: 8, fontWeight: "900", letterSpacing: 1 },
-  exerciseCount: { color: colors.textSubtle, fontSize: 9 },
-  exerciseName: { color: colors.text, fontSize: 14, fontWeight: "800", marginTop: 8 },
-  exerciseDescription: { color: colors.textMuted, fontSize: 10, lineHeight: 15, marginTop: 4 },
-  modalBackdrop: { flex: 1, justifyContent: "flex-end", backgroundColor: "rgba(0,0,0,0.72)" },
-  modalCard: { backgroundColor: colors.backgroundElevated, borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 22, paddingBottom: 32, borderWidth: 1, borderColor: colors.border, gap: 12 },
-  modalHandle: { width: 42, height: 4, borderRadius: 4, backgroundColor: colors.borderStrong, alignSelf: "center", marginBottom: 6 },
-  modalEyebrow: { color: colors.primary, fontSize: 8, fontWeight: "900", letterSpacing: 1.7 },
-  modalTitle: { color: colors.text, fontSize: 23, fontWeight: "900" },
-  modalDescription: { color: colors.textMuted, fontSize: 11, lineHeight: 17, marginBottom: 3 },
-  modalInput: { minHeight: 49, borderRadius: 13, borderWidth: 1, borderColor: colors.borderStrong, backgroundColor: colors.surface, color: colors.text, paddingHorizontal: 14, fontSize: 12 },
-  descriptionInput: { minHeight: 76, paddingTop: 13, textAlignVertical: "top" },
-  cancelButton: { alignItems: "center", paddingVertical: 10 },
-  cancelText: { color: colors.textSubtle, fontSize: 11, fontWeight: "800" },
+  flex: { flex: 1, gap: 4 },
+  topRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  profile: { width: 42, height: 42, borderRadius: 21, alignItems: "center", justifyContent: "center", backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
+  title: { color: colors.text, fontSize: 30, fontWeight: "900", letterSpacing: -0.8, marginTop: 14 },
+  tabs: { flexDirection: "row", gap: 24, marginTop: 10, marginBottom: -14 },
+  tab: { paddingVertical: 12, borderBottomWidth: 3, borderBottomColor: "transparent" },
+  tabActive: { borderBottomColor: colors.primary },
+  tabText: { color: colors.textSubtle, fontSize: 14, fontWeight: "700" },
+  tabTextActive: { color: colors.text },
+  listHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  count: { color: colors.textMuted, fontSize: 13 },
+  newButton: { flexDirection: "row", alignItems: "center", gap: 4, paddingVertical: 8, paddingHorizontal: 12, borderRadius: 20, backgroundColor: colors.primaryMuted },
+  newText: { color: colors.primary, fontSize: 13, fontWeight: "800" },
+  card: { flexDirection: "row", alignItems: "center", gap: 14, padding: 18, borderRadius: 20, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
+  pressed: { opacity: 0.7 },
+  accent: { width: 4, alignSelf: "stretch", borderRadius: 4, backgroundColor: colors.primary },
+  accentOff: { backgroundColor: colors.borderStrong },
+  cardName: { color: colors.text, fontSize: 20, fontWeight: "800", letterSpacing: -0.3 },
+  muted: { color: colors.textMuted },
+  description: { color: colors.textMuted, fontSize: 13, lineHeight: 19 },
+  metaRow: { flexDirection: "row", alignItems: "center", gap: 10, marginTop: 6 },
+  badge: { color: colors.primary, fontSize: 11, fontWeight: "800", backgroundColor: colors.primaryMuted, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8, overflow: "hidden" },
+  badgeOff: { color: colors.textMuted, backgroundColor: colors.surfaceRaised },
+  meta: { color: colors.textSubtle, fontSize: 12 },
+  search: { flexDirection: "row", alignItems: "center", gap: 10, ...inputStyle, borderColor: colors.border },
+  searchInput: { flex: 1, color: colors.text, fontSize: 14, paddingVertical: 12 },
+  row: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: colors.border },
+  rowName: { color: colors.text, fontSize: 16, fontWeight: "700" },
+  multiline: { minHeight: 90, paddingTop: 14, textAlignVertical: "top" },
 });
