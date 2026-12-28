@@ -265,7 +265,10 @@ class ExerciseRenderer:
         else:
             angle = .10 if kind == "stationary-bike" else 0.0
         G = rot(Y, angle)
-        if kind in SEATED:
+        if kind == "shoulder-press":
+            # Quadril mais baixo para assento real e pernas com joelhos flexionados.
+            root_z = -.35
+        elif kind in SEATED:
             root_z = -.19
         elif kind in HORIZONTAL_SUPINE or kind in HORIZONTAL_PRONE:
             root_z = -.60
@@ -324,8 +327,12 @@ class ExerciseRenderer:
                 phase = cycle + (0.0 if side == "l" else math.pi)
                 knee_target = hip + V(.32 + .08 * math.cos(phase), 0, -.36 + .08 * math.sin(phase))
                 ankle_target = knee_target + V(.10 + .21 * math.cos(phase + 1.4), 0, -.31 + .10 * math.sin(phase + 1.4))
-            elif kind in {"lat-pulldown", "seated-row", "abdominal-machine", "shoulder-press"}:
-                # Base sentada: joelhos próximos de 90° e pés à frente do banco.
+            elif kind == "shoulder-press":
+                # Coxas quase horizontais; canelas descem com os pés firmes à frente do banco.
+                knee_target = hip + V(.40, s * .06, -.05)
+                ankle_target = knee_target + V(0, s * .02, -.43)
+                foot_dir = V(1, s * .10, 0)
+            elif kind in {"lat-pulldown", "seated-row", "abdominal-machine"}:
                 knee_target = hip + V(.28, 0, -.34)
                 ankle_target = knee_target + V(.34, 0, -.28)
             elif kind == "incline-bench":
