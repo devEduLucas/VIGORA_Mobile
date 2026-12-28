@@ -474,22 +474,18 @@ export function NutritionScreen() {
   }
 
   return (
-    <AppPage contentStyle={{ gap: 18 }}>
-      <ScreenEntrance>
-        <TopBar />
-        <PageHeading
-          eyebrow="ALIMENTAÇÃO E EQUILÍBRIO"
-          title="Nutrição"
-          description="Acompanhe o que você come e seu ritmo ao longo da semana."
-          right={
-            <View style={styles.todayPill}>
-              <View style={styles.todayDot} />
-              <Text style={styles.todayPillText}>HOJE</Text>
-            </View>
-          }
-        />
-      </ScreenEntrance>
-
+    <AppPage
+      contentStyle={{ gap: 18 }}
+      stickyHeader={
+        <ScreenEntrance>
+          <TopBar />
+          <PageHeading
+            eyebrow="ALIMENTAÇÃO E EQUILÍBRIO"
+            title="Nutrição"
+          />
+        </ScreenEntrance>
+      }
+    >
       {error ? <ErrorNotice message={error} onRetry={load} /> : null}
 
       {loading ? (
@@ -552,9 +548,7 @@ export function NutritionScreen() {
                 <Text style={styles.cardEyebrow}>ACOMPANHAMENTO SEMANAL</Text>
                 <Text style={styles.weekRange}>{formatWeekRange(weekDates)}</Text>
               </View>
-              <View style={styles.weekSymbol}>
-                <Text style={styles.weekSymbolText}>7D</Text>
-              </View>
+
             </View>
 
             {weeklyUnavailable ? (
@@ -583,32 +577,22 @@ export function NutritionScreen() {
                   </View>
                 </View>
 
-                <View
+                <Text
                   style={[
-                    styles.weekStatus,
+                    styles.weekStatusText,
                     weeklyTarget > 0 &&
                       weeklyCalories > weeklyTarget &&
-                      styles.weekStatusExceeded,
+                      styles.weekStatusTextExceeded,
                   ]}
                 >
-                  <View
-                    style={[
-                      styles.weekStatusDot,
-                      weeklyTarget > 0 &&
-                        weeklyCalories > weeklyTarget &&
-                        styles.weekStatusDotExceeded,
-                    ]}
-                  />
-                  <Text style={styles.weekStatusText}>
-                    {weeklyTarget <= 0
-                      ? "Defina uma meta para acompanhar sua semana."
-                      : weeklyCalories > weeklyTarget
-                        ? `Meta excedida em ${formatKcal(weeklyCalories - weeklyTarget)} kcal.`
-                        : weeklyCalories === weeklyTarget
-                          ? "Meta semanal atingida."
-                          : `Restam ${formatKcal(weeklyTarget - weeklyCalories)} kcal até sua meta.`}
-                  </Text>
-                </View>
+                  {weeklyTarget <= 0
+                    ? "Defina uma meta para acompanhar sua semana."
+                    : weeklyCalories > weeklyTarget
+                      ? `Você ultrapassou sua meta semanal em ${formatKcal(weeklyCalories - weeklyTarget)} kcal.`
+                      : weeklyCalories === weeklyTarget
+                        ? "Sua meta semanal foi atingida."
+                        : `Restam ${formatKcal(weeklyTarget - weeklyCalories)} kcal para atingir sua meta semanal.`}
+                </Text>
               </>
             )}
             <Pressable onPress={openGoalModal} style={styles.weekGoalAction}>
@@ -1026,28 +1010,6 @@ export function NutritionScreen() {
 }
 
 const styles = StyleSheet.create({
-  todayPill: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    backgroundColor: colors.primaryMuted,
-    borderRadius: 18,
-    paddingVertical: 7,
-    paddingHorizontal: 10,
-    marginBottom: 3,
-  },
-  todayDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: colors.primary,
-  },
-  todayPillText: {
-    color: colors.primary,
-    fontSize: 8,
-    fontWeight: "900",
-    letterSpacing: 1,
-  },
   dailyCard: {
     backgroundColor: "#13231A",
     borderColor: "rgba(168,242,61,0.28)",
@@ -1142,19 +1104,6 @@ const styles = StyleSheet.create({
     fontWeight: "800",
     marginTop: 5,
   },
-  weekSymbol: {
-    width: 38,
-    height: 38,
-    borderRadius: 14,
-    backgroundColor: colors.primaryMuted,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  weekSymbolText: {
-    color: colors.primary,
-    fontSize: 11,
-    fontWeight: "900",
-  },
   weekNumbers: {
     flexDirection: "row",
     alignItems: "center",
@@ -1187,32 +1136,15 @@ const styles = StyleSheet.create({
     height: 43,
     backgroundColor: colors.border,
   },
-  weekStatus: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    borderRadius: 12,
-    backgroundColor: colors.primaryMuted,
-    padding: 11,
-  },
-  weekStatusExceeded: {
-    backgroundColor: "rgba(255,119,119,0.10)",
-  },
-  weekStatusDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 4,
-    backgroundColor: colors.primary,
-  },
-  weekStatusDotExceeded: {
-    backgroundColor: colors.danger,
-  },
   weekStatusText: {
-    flex: 1,
-    color: colors.text,
-    fontSize: 10,
-    lineHeight: 15,
+    color: colors.textMuted,
+    fontSize: 11,
+    lineHeight: 17,
     fontWeight: "700",
+    paddingTop: 1,
+  },
+  weekStatusTextExceeded: {
+    color: colors.danger,
   },
   weekUnavailable: {
     color: colors.textMuted,
