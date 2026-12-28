@@ -976,12 +976,12 @@ class ExerciseRenderer:
         return joints
 
     def check_sequence(self, slug):
-        if slug == "elevacao-lateral":
-            progress_values = tuple(float(value) for value in np.linspace(0.0, 1.0, 13))
+        if slug in {"elevacao-lateral", "crucifixo"}:
+            progress_values = tuple(float(value) for value in np.linspace(0.0, 1.0, 17))
         else:
             progress_values = (0.0, 0.25, 0.5, 0.75, 1.0)
         poses = {p: self.check_pose(slug, p, 0.0) for p in progress_values}
-        if slug == "elevacao-lateral":
+        if slug in {"elevacao-lateral", "crucifixo"}:
             neutral = poses[progress_values[0]]
             for side in ("l", "r"):
                 for p in progress_values:
@@ -990,6 +990,14 @@ class ExerciseRenderer:
                         neutral[f"foot_{side}"],
                         atol=1e-5,
                     ), f"{slug}: {side} foot moved during an upper-body-only exercise"
+            if slug == "crucifixo":
+                hand_gaps = [
+                    float(np.linalg.norm(poses[p]["hand_l"] - poses[p]["hand_r"]))
+                    for p in progress_values
+                ]
+                assert all(b < a for a, b in zip(hand_gaps, hand_gaps[1:])), (
+                    f"{slug}: handle separation must decrease continuously during adduction"
+                )
         elif slug == "cadeira-extensora":
             for side in ("l", "r"):
                 knee_positions = [poses[p][f"calf_{side}"] for p in progress_values]

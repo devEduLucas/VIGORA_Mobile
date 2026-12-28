@@ -57,6 +57,9 @@ jobs:
       - name: Restore and verify the original anatomical character
         run: python scripts/restore_character_asset.py
 
+      - name: Validate the crucifixo movement at 17 interpolation samples
+        run: python scripts/render_exercise_catalog.py --check-one crucifixo
+
       - name: Render only the seated machine fly
         run: python scripts/render_exercise_catalog.py crucifixo
 
@@ -103,5 +106,9 @@ jobs:
           git add assets/exercises/crucifixo.mp4
           changed="$(git diff --cached --name-only)"
           test "$changed" = "assets/exercises/crucifixo.mp4"
+          if git diff --cached --quiet; then
+            echo "The generated crucifixo MP4 is already up to date."
+            exit 0
+          fi
           git commit -m "fix(training): render corrected crucifixo demonstration"
           git push origin HEAD:fix/exercise-crucifixo-execution
