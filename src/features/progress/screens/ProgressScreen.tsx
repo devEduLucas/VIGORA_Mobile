@@ -138,17 +138,20 @@ export function ProgressScreen() {
   const latestMeasure = measures[0];
 
   return (
-    <AppPage contentStyle={{ gap: 20 }}>
-      <ScreenEntrance>
-        <TopBar />
-        <PageHeading
-          eyebrow="SEU CAMINHO, SEUS RESULTADOS"
-          title="Evolução"
-          description="Acompanhe o que você vem construindo, sem comparações."
-          right={<Text style={styles.titleMark}>↗</Text>}
-        />
-      </ScreenEntrance>
-
+    <AppPage
+      contentStyle={{ gap: 20 }}
+      stickyHeader={
+        <ScreenEntrance>
+          <TopBar />
+          <PageHeading
+            eyebrow="SEU CAMINHO, SEUS RESULTADOS"
+            title="Evolução"
+            description="Acompanhe o que você vem construindo, sem comparações."
+            right={<Text style={styles.titleMark}>↗</Text>}
+          />
+        </ScreenEntrance>
+      }
+    >
       {error ? <ErrorNotice message={error} onRetry={load} /> : null}
 
       {loading ? <LoadingState label="Organizando seu histórico..." /> : (
