@@ -127,6 +127,9 @@ def _pulldown_props(self, kind, joints, G, p, cycle):
         rod(catalog.V(0.50, sign * 0.58, 0.06), catalog.V(0.78, sign * 0.58, 0.06), 0.035, frame_color)
     rod(catalog.V(0.50, -0.58, 2.18), catalog.V(0.50, 0.58, 2.18), 0.040, frame_color)
     rod(catalog.V(0.50, -0.58, 0.06), catalog.V(0.50, 0.58, 0.06), 0.040, frame_color)
+    # Plataforma larga de apoio plantar; fica sobre a travessa inferior e sob
+    # os dois pés, evitando contato pontual com apenas um tubo da estrutura.
+    pad(catalog.V(0.50, 0.0, 0.045), catalog.V(0.25, 0.40, 0.035), (0.14, 0.16, 0.19))
     rod(catalog.V(0.50, -0.08, 2.12), catalog.V(0.50, 0.08, 2.12), 0.065, metal)
     rod(catalog.V(0.50, -0.08, 2.12), catalog.V(0.50, -0.08, 2.12 + 1e-4), 0.065, dark)
 
