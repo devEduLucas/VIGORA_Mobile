@@ -1,0 +1,99 @@
+name: Render cadeira extensora only
+
+on:
+  push:
+    branches:
+      - fix/exercise-cadeira-extensora-execution
+    paths:
+      - "scripts/render_exercise_catalog.py"
+      - ".github/workflows/render-cadeira-extensora.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: cadeira-extensora-render-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  render-cadeira-extensora:
+    name: Render and validate cadeira-extensora
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    env:
+      EGL_PLATFORM: surfaceless
+      LIBGL_ALWAYS_SOFTWARE: "1"
+      MESA_LOADER_DRIVER_OVERRIDE: llvmpipe
+    steps:
+      - name: Checkout the exercise-specific branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install rendering system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg libegl1 libgl1 libgl1-mesa-dri libgles2
+
+      - name: Install Python dependencies
+        run: python -m pip install numpy scipy moderngl pillow
+
+      - name: Validate only cadeira-extensora poses and contact geometry
+        run: python scripts/render_exercise_catalog.py --check-one cadeira-extensora
+
+      - name: Render only cadeira-extensora
+        run: python scripts/render_exercise_catalog.py cadeira-extensora
+
+      - name: Validate the generated MP4
+        shell: bash
+        run: |
+          file="assets/exercises/cadeira-extensora.mp4"
+          codec="$(ffprobe -v error -select_streams v:0 -show_entries stream=codec_name -of csv=p=0 "$file")"
+          width="$(ffprobe -v error -select_streams v:0 -show_entries stream=width -of csv=p=0 "$file")"
+          height="$(ffprobe -v error -select_streams v:0 -show_entries stream=height -of csv=p=0 "$file")"
+          fps="$(ffprobe -v error -select_streams v:0 -show_entries stream=avg_frame_rate -of csv=p=0 "$file")"
+          frames="$(ffprobe -v error -select_streams v:0 -count_frames -show_entries stream=nb_read_frames -of csv=p=0 "$file")"
+          duration="$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$file")"
+          test "$codec" = "h264"
+          test "$width" = "1080"
+          test "$height" = "1080"
+          test "$fps" = "60/1"
+          test "$frames" = "372"
+          python -c "assert 6.1 <= float('$duration') <= 6.3, '$duration'"
+
+      - name: Generate six-frame visual review sheet
+        run: |
+          ffmpeg -y -v error -i assets/exercises/cadeira-extensora.mp4 \
+            -vf "fps=1,scale=360:360,tile=3x2" -frames:v 1 /tmp/cadeira-extensora-review.jpg
+
+      - name: Upload rendered video and visual review
+        uses: actions/upload-artifact@v4
+        with:
+          name: cadeira-extensora-render-review
+          path: |
+            assets/exercises/cadeira-extensora.mp4
+            /tmp/cadeira-extensora-review.jpg
+          if-no-files-found: error
+          retention-days: 5
+
+      - name: Publish only the assigned MP4 to this branch
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets/exercises/cadeira-extensora.mp4
+          if git diff --cached --quiet; then
+            echo "The generated cadeira-extensora MP4 is already current."
+            git rev-parse HEAD:assets/exercises/cadeira-extensora.mp4
+            exit 0
+          fi
+          git commit -m "fix(training): render cadeira extensora demonstration"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
+          git rev-parse HEAD:assets/exercises/cadeira-extensora.mp4
