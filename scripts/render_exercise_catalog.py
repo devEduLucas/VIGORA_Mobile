@@ -352,8 +352,15 @@ class ExerciseRenderer:
                 upper = V(.05, s * .50, .86)
                 forearm = lerp(V(.10, -s * .50, .78), V(.05, -s * .14, .98), p)
             elif kind == "lateral-raise":
-                upper = lerp(V(.04, s * .20, -.95), V(.04, s * .98, .14), p)
-                forearm = lerp(V(.08, s * .20, -.95), V(.03, s * .98, .12), p)
+                # Abdução no plano escapular, com cotovelos suavemente flexionados.
+                # O ângulo entre úmero e antebraço permanece estável em todo o arco,
+                # evitando braços travados ou flexão que aparece/desaparece durante
+                # a interpolação. No topo, o úmero chega à linha do ombro e o punho
+                # permanece discretamente abaixo do cotovelo.
+                elevation = math.radians(14.0 + 75.0 * p)
+                forearm_elevation = elevation - math.radians(12.0)
+                upper = V(.26, s * math.sin(elevation), -math.cos(elevation))
+                forearm = V(.26, s * math.sin(forearm_elevation), -math.cos(forearm_elevation))
             elif kind in {"biceps-curl", "hammer-curl"}:
                 upper = V(.02, s * .12, -.99)
                 forearm = lerp(V(.54, s * .10, -.83), V(.34, -s * .12, .91), p)
@@ -650,6 +657,28 @@ class ExerciseRenderer:
             assert abs(np.linalg.norm(joints[f"foot_{side}"]-joints[f"calf_{side}"])-self.shank_length[side]) < 2e-4
             assert abs(np.linalg.norm(joints[f"lowerarm_{side}"]-joints[f"upperarm_{side}"])-self.upper_length[side]) < 2e-4
             assert abs(np.linalg.norm(joints[f"hand_{side}"]-joints[f"lowerarm_{side}"])-self.forearm_length[side]) < 2e-4
+            if slug == "elevacao-lateral":
+                upper = unit(joints[f"lowerarm_{side}"] - joints[f"upperarm_{side}"])
+                forearm = unit(joints[f"hand_{side}"] - joints[f"lowerarm_{side}"])
+                elbow_angle = math.degrees(math.acos(float(np.clip(np.dot(-upper, forearm), -1, 1))))
+                assert 164 <= elbow_angle <= 172, (
+                    f"{slug}: {side} elbow angle {elbow_angle:.1f}°; maintain a soft, stable bend"
+                )
+                hand = joints[f"hand_{side}"]
+                thigh = joints[f"thigh_{side}"]
+                assert abs(float(hand[1])) > abs(float(thigh[1])) + .10, (
+                    f"{slug}: {side} hand is too close to the thigh/body at p={p:.3f}"
+                )
+                if p >= .99:
+                    shoulder = joints[f"upperarm_{side}"]
+                    elbow = joints[f"lowerarm_{side}"]
+                    wrist = joints[f"hand_{side}"]
+                    assert abs(float(elbow[2] - shoulder[2])) <= .025, (
+                        f"{slug}: {side} elbow did not reach shoulder height"
+                    )
+                    assert -.09 <= float(wrist[2] - elbow[2]) <= -.02, (
+                        f"{slug}: {side} wrist should finish slightly below the elbow"
+                    )
             if slug == "supino-inclinado" and p in (0, 1):
                 upper = unit(joints[f"lowerarm_{side}"] - joints[f"upperarm_{side}"])
                 forearm = unit(joints[f"hand_{side}"] - joints[f"lowerarm_{side}"])
@@ -709,9 +738,21 @@ class ExerciseRenderer:
         return joints
 
     def check_sequence(self, slug):
-        progress_values = (0.0, 0.25, 0.5, 0.75, 1.0)
+        if slug == "elevacao-lateral":
+            progress_values = tuple(float(value) for value in np.linspace(0.0, 1.0, 13))
+        else:
+            progress_values = (0.0, 0.25, 0.5, 0.75, 1.0)
         poses = {p: self.check_pose(slug, p, 0.0) for p in progress_values}
-        if slug == "cadeira-extensora":
+        if slug == "elevacao-lateral":
+            neutral = poses[progress_values[0]]
+            for side in ("l", "r"):
+                for p in progress_values:
+                    assert np.allclose(
+                        poses[p][f"foot_{side}"],
+                        neutral[f"foot_{side}"],
+                        atol=1e-5,
+                    ), f"{slug}: {side} foot moved during an upper-body-only exercise"
+        elif slug == "cadeira-extensora":
             for side in ("l", "r"):
                 knee_positions = [poses[p][f"calf_{side}"] for p in progress_values]
                 ankle_positions = [poses[p][f"foot_{side}"] for p in progress_values]
