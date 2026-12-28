@@ -185,7 +185,7 @@ class ExerciseRenderer:
     def map_point(self, root, global_rotation, local_point):
         return root + global_rotation @ (np.asarray(local_point, float) - self.HC)
 
-    def _set_leg(self, side, root, G, world, local, knee_local, ankle_local, foot_direction=None):
+    def _set_leg(self, side, root, G, world, local, knee_local, ankle_local, foot_direction=None, knee_flexion=None):
         _, joints = self.joint_transforms(root, world, local)
         hip = joints[f"thigh_{side}"]
         knee_target = self.map_point(root, G, knee_local)
@@ -196,8 +196,16 @@ class ExerciseRenderer:
 
         _, joints = self.joint_transforms(root, world, local)
         knee = joints[f"calf_{side}"]
-        ankle_target = self.map_point(root, G, ankle_local)
-        ankle_direction = unit(ankle_target - knee)
+        if knee_flexion is None:
+            ankle_target = self.map_point(root, G, ankle_local)
+            ankle_direction = unit(ankle_target - knee)
+        else:
+            # Constrói a direção da tíbia a partir do eixo real do fêmur já
+            # resolvido pelo rig. A rotação acontece no eixo lateral do joelho,
+            # preservando exatamente o ângulo articular solicitado.
+            thigh_direction = unit(knee - hip)
+            hinge_axis = unit(G @ Y)
+            ankle_direction = rot(hinge_axis, -float(knee_flexion)) @ (-thigh_direction)
         ankle_target = knee + ankle_direction * self.shank_length[side]
         rest_shank = self.H[f"foot_{side}"] - self.H[f"calf_{side}"]
         world[f"calf_{side}"] = aim(rest_shank, Y, ankle_target - knee, G @ Y)
@@ -325,6 +333,7 @@ class ExerciseRenderer:
             ankle = self.H[f"foot_{side}"]
             foot_dir = self.H[f"ball_{side}"] - ankle
             knee_target, ankle_target = knee.copy(), ankle.copy()
+            knee_flexion = None
 
             if kind == "leg-press":
                 knee_target = hip + lerp(V(.25, 0, -.34), V(.02, 0, -.43), p)
@@ -338,9 +347,8 @@ class ExerciseRenderer:
                 # aproximadamente 96° de flexão, elevando o calcanhar em direção
                 # aos glúteos sem deslocar a coxa ou a pelve.
                 knee_target = hip + V(.02, s * .012, -.43)
-                flexion = LEG_CURL_MAX_FLEXION * p
-                shank_direction = V(-math.sin(flexion), s * .012, -math.cos(flexion))
-                ankle_target = knee_target + unit(shank_direction) * self.shank_length[side]
+                knee_flexion = LEG_CURL_MAX_FLEXION * p
+                ankle_target = knee.copy()
                 # Tornozelo neutro, com os pés apontados para a extremidade distal
                 # da máquina; evita que os dedos girem para dentro do rolo.
                 foot_dir = V(.50, s * .08, -.86)
@@ -372,7 +380,7 @@ class ExerciseRenderer:
                 knee_target = hip + V(.02, 0, -.43)
                 ankle_target = knee_target + V(.02, 0, -.42)
 
-            self._set_leg(side, root, G, world, local, knee_target, ankle_target, foot_dir)
+            self._set_leg(side, root, G, world, local, knee_target, ankle_target, foot_dir, knee_flexion)
 
         # Braços: vetores de movimento relativos ao mesmo corpo articulado.
         for side in ("l", "r"):
