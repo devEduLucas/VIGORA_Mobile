@@ -455,7 +455,7 @@ class ExerciseRenderer:
             if kind == "incline-bench":
                 pad(V(.24, 0, .20), V(.42, .22, .055))
                 # O encosto sobe em direção à cabeça e encontra o assento sem degrau.
-                pad(V(-.27, 0, .43), V(.45, .22, .055), rotation=rot(Y, INCLINE_BENCH_ANGLE))
+                pad(V(-.27, 0, .43), V(.45, .22, .055), rotation=rot(Y, -INCLINE_BENCH_ANGLE))
                 rod(V(.25, -.18, .05), V(.25, -.18, .17), .035, (.13, .15, .18))
                 rod(V(.25, .18, .05), V(.25, .18, .17), .035, (.13, .15, .18))
                 rod(V(-.45, -.18, .12), V(-.12, -.18, .39), .035, (.13, .15, .18))
