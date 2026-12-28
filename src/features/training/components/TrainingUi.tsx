@@ -1,5 +1,5 @@
 import type { ComponentProps, ReactNode } from "react";
-import { Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@react-native-vector-icons/ionicons";
 import { ActionButton, ErrorNotice } from "../../../shared/components/app/AppUi";
@@ -10,10 +10,10 @@ export function BottomSheet({ visible, title, error, onClose, children, footer }
 }) {
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
-  // O painel e a área rolável acompanham a altura realmente disponível quando o teclado aparece.
+  // O KeyboardAvoidingView reserva o espaço do teclado e o painel encolhe para caber no restante.
   return (
-    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-      <View style={styles.backdrop}>
+    <Modal visible={visible} animationType="slide" transparent statusBarTranslucent navigationBarTranslucent onRequestClose={onClose}>
+      <KeyboardAvoidingView behavior="padding" style={[styles.backdrop, { paddingTop: insets.top }]}>
         <View style={[styles.sheet, { maxHeight: height * 0.9, paddingBottom: insets.bottom + 16 }]}>
           <View style={styles.handle} />
           <View style={styles.head}>
@@ -28,7 +28,7 @@ export function BottomSheet({ visible, title, error, onClose, children, footer }
           </ScrollView>
           {footer}
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
@@ -53,7 +53,7 @@ export const inputStyle = {
 
 const styles = StyleSheet.create({
   backdrop: { flex: 1, justifyContent: "flex-end", backgroundColor: "rgba(0,0,0,0.72)" },
-  sheet: { padding: 20, paddingTop: 10, gap: 14, borderTopLeftRadius: 28, borderTopRightRadius: 28, borderWidth: 1, borderColor: colors.borderStrong, backgroundColor: colors.backgroundElevated },
+  sheet: { flexShrink: 1, padding: 20, paddingTop: 10, gap: 14, borderTopLeftRadius: 28, borderTopRightRadius: 28, borderWidth: 1, borderColor: colors.borderStrong, backgroundColor: colors.backgroundElevated },
   handle: { width: 42, height: 4, borderRadius: 4, alignSelf: "center", backgroundColor: colors.borderStrong },
   head: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   title: { color: colors.text, fontSize: 20, fontWeight: "900" },
