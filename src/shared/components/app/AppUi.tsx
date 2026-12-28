@@ -19,17 +19,35 @@ export function AppPage({
   children,
   contentStyle,
   scroll = true,
+  stickyHeader,
 }: {
   children: ReactNode;
   contentStyle?: ViewStyle;
   scroll?: boolean;
+  stickyHeader?: ReactNode;
 }) {
-  const content = <View style={[styles.pageContent, contentStyle]}>{children}</View>;
+  const content = (
+    <View
+      style={[
+        styles.pageContent,
+        stickyHeader ? styles.pageContentBelowHeader : null,
+        contentStyle,
+      ]}
+    >
+      {children}
+    </View>
+  );
 
   return (
     <SafeAreaView style={styles.safeArea} edges={["top"]}>
+      {stickyHeader ? (
+        <View style={styles.stickyHeader}>
+          {stickyHeader}
+        </View>
+      ) : null}
       {scroll ? (
         <ScrollView
+          style={styles.scrollView}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={styles.scrollContent}
@@ -275,8 +293,24 @@ export function InfoPill({ text }: { text: string }) {
 
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.background },
+  stickyHeader: {
+    paddingHorizontal: 20,
+    paddingTop: 10,
+    paddingBottom: 14,
+    backgroundColor: colors.background,
+    borderBottomWidth: 1,
+    borderBottomColor: "rgba(58,81,64,0.52)",
+    zIndex: 10,
+    elevation: 4,
+    shadowColor: "#000000",
+    shadowOpacity: 0.14,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 5 },
+  },
+  scrollView: { flex: 1 },
   scrollContent: { flexGrow: 1 },
   pageContent: { paddingHorizontal: 20, paddingTop: 10, paddingBottom: 132, gap: 20 },
+  pageContentBelowHeader: { paddingTop: 16 },
   topBar: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", minHeight: 42 },
   avatar: {
     width: 39, height: 39, borderRadius: 20, alignItems: "center", justifyContent: "center",
