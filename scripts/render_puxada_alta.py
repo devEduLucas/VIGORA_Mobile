@@ -142,11 +142,8 @@ def _pulldown_props(self, kind, joints, G, p, cycle):
 
     # Apoio acolchoado calculado sobre as coxas: acompanha a geometria real do
     # rig e mantém a contenção das pernas sem atravessar os joelhos.
-    thigh_mid = (
-        joints["thigh_l"] + joints["calf_l"]
-        + joints["thigh_r"] + joints["calf_r"]
-    ) / 4.0
-    knee_pad_center = thigh_mid + catalog.V(0.08, 0.0, 0.095)
+    knee_mid = (joints["calf_l"] + joints["calf_r"]) / 2.0
+    knee_pad_center = knee_mid + catalog.V(0.05, 0.0, 0.025)
     pad(knee_pad_center, catalog.V(0.14, 0.36, 0.045), (0.07, 0.08, 0.10))
     for sign in (-1.0, 1.0):
         rod(
@@ -156,15 +153,19 @@ def _pulldown_props(self, kind, joints, G, p, cycle):
             frame_color,
         )
 
-    # Cabo e barra são construídos a partir dos mesmos punhos usados pelo IK.
-    # Assim, os pontos de contato mão/barra coincidem em todos os quadros.
+    # Barra e mangas passam pelo centro das palmas, não pela articulação do
+    # punho. O deslocamento segue a mesma direção usada para orientar os dedos
+    # fechados no grip do rig, preservando contato mão/barra em todos os quadros.
     hand_l, hand_r = joints["hand_l"], joints["hand_r"]
-    hand_mid = (hand_l + hand_r) / 2.0
-    bar_axis = catalog.unit(hand_l - hand_r)
-    rod(catalog.V(0.50, 0.0, 2.12), hand_mid, 0.006, (0.62, 0.66, 0.70))
-    rod(hand_r - bar_axis * 0.16, hand_l + bar_axis * 0.16, 0.023, metal)
-    for hand in (hand_l, hand_r):
-        rod(hand - bar_axis * 0.075, hand + bar_axis * 0.075, 0.032, dark)
+    grip_direction = catalog.unit(G @ catalog.V(0.35, 0.0, 0.94))
+    palm_l = hand_l + grip_direction * 0.065
+    palm_r = hand_r + grip_direction * 0.065
+    palm_mid = (palm_l + palm_r) / 2.0
+    bar_axis = catalog.unit(palm_l - palm_r)
+    rod(catalog.V(0.50, 0.0, 2.12), palm_mid, 0.006, (0.62, 0.66, 0.70))
+    rod(palm_r - bar_axis * 0.16, palm_l + bar_axis * 0.16, 0.023, metal)
+    for palm in (palm_l, palm_r):
+        rod(palm - bar_axis * 0.075, palm + bar_axis * 0.075, 0.032, dark)
     for sign in (-1.0, 1.0):
         rod(hand_mid + bar_axis * sign * 0.58, hand_mid + bar_axis * sign * 0.62, 0.038, dark)
 
