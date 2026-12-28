@@ -239,7 +239,7 @@ class ExerciseRenderer:
                 for i, degrees in enumerate((60, 75, 55) if finger != "thumb" else (40, 30, 30), 1):
                     local[f"{finger}_0{i}_{side}"] = rot(thumb if finger == "thumb" else axis, math.radians(degrees))
 
-    def _set_arm_to_target(self, side, root, G, world, local, wrist_target):
+    def _set_arm_to_target(self, side, root, G, world, local, wrist_target, pole=-Z):
         """Resolve um braço em dois segmentos sem alterar os comprimentos do rig."""
         _, joints = self.joint_transforms(root, world, local)
         shoulder = joints[f"upperarm_{side}"]
@@ -253,7 +253,7 @@ class ExerciseRenderer:
         direction = unit(delta)
         wrist_target = shoulder + direction * distance
 
-        bend = -Z - float(np.dot(-Z, direction)) * direction
+        bend = pole - float(np.dot(pole, direction)) * direction
         if np.linalg.norm(bend) < 1e-7:
             bend = Y - float(np.dot(Y, direction)) * direction
         bend = unit(bend)
@@ -310,6 +310,12 @@ class ExerciseRenderer:
             if seconds < 3.25: return 1.0, 0.0
             if seconds < 5.75: return float(1.0 - smooth((seconds - 3.25) / 2.50)), 0.0
             return 0.0, 0.0
+        if kind == "lat-pulldown":
+            if seconds < .25: return 0.0, 0.0
+            if seconds < 1.55: return float(smooth((seconds - .25) / 1.30)), 0.0
+            if seconds < 2.05: return 1.0, 0.0
+            if seconds < 3.35: return float(1.0 - smooth((seconds - 2.05) / 1.30)), 0.0
+            return 0.0, 0.0
         if kind == "leg-curl":
             if seconds < .35: return 0.0, 0.0
             if seconds < 2.50: return float(smooth((seconds - .35) / 2.15)), 0.0
@@ -345,7 +351,7 @@ class ExerciseRenderer:
         if kind == "leg-press":
             root_z = -.19
         elif kind in SEATED:
-            root_z = -.415 if kind == "fly" else -.19
+            root_z = -.415 if kind in {"fly", "lat-pulldown"} else -.19
         elif kind in HORIZONTAL_SUPINE or kind in HORIZONTAL_PRONE:
             root_z = -.60
         elif kind in INCLINED_SUPINE:
@@ -372,6 +378,8 @@ class ExerciseRenderer:
             torso_bend = .18
         elif kind == "fly":
             torso_bend = -.06
+        elif kind == "lat-pulldown":
+            torso_bend = -.08 - .06 * p
         if kind == "romanian-deadlift":
             # A dobradiça acontece na articulação do quadril: pelve, coluna e
             # cabeça acompanham a mesma rotação, preservando a coluna neutra.
@@ -470,7 +478,11 @@ class ExerciseRenderer:
                 phase = cycle + (0.0 if side == "l" else math.pi)
                 knee_target = hip + V(.32 + .08 * math.cos(phase), 0, -.36 + .08 * math.sin(phase))
                 ankle_target = knee_target + V(.10 + .21 * math.cos(phase + 1.4), 0, -.31 + .10 * math.sin(phase + 1.4))
-            elif kind in {"lat-pulldown", "seated-row", "abdominal-machine"}:
+            elif kind == "lat-pulldown":
+                knee_target = hip + V(.40, s * .05, -.07)
+                ankle_target = knee_target + V(.05, s * .02, -.40)
+                foot_dir = V(1, s * .12, -.12)
+            elif kind in {"seated-row", "abdominal-machine"}:
                 knee_target = hip + V(.28, 0, -.34)
                 ankle_target = knee_target + V(.34, 0, -.28)
             elif kind == "fly":
@@ -542,8 +554,16 @@ class ExerciseRenderer:
                 upper = V(.02, s * .12, -.99)
                 forearm = lerp(V(.45, s * .10, .88), V(.05, s * .08, -.99), p)
             elif kind == "lat-pulldown":
-                upper = lerp(V(.05, s * .55, .83), V(.08, s * .92, -.28), p)
-                forearm = lerp(V(.10, -s * .22, .97), V(.12, -s * .30, .94), p)
+                shoulder = self.joint_transforms(root, world, local)[1][f"upperarm_{side}"]
+                length = self.upper_length[side] + self.forearm_length[side]
+                x, y, z = lerp(V(.20, .47, .85), V(.30, .47, .28), p)
+                x += .05 * math.sin(math.pi * p)  # contorna a cabeça
+                self._set_arm_to_target(
+                    side, root, G, world, local,
+                    shoulder + G @ (length * V(x, s * y, z)),
+                    pole=V(-.25, s * .75, -.60),
+                )
+                continue
             elif kind in {"seated-row", "bent-row"}:
                 upper = V(.05, s * .82, -.56)
                 forearm = lerp(V(.92, -s * .10, -.28), V(-.92, -s * .12, -.28), p)
@@ -733,14 +753,66 @@ class ExerciseRenderer:
             cable_attachment(hand_mid, .44)
 
         elif kind == "lat-pulldown":
-            pulley_tower(top=2.18)
-            pad(V(-.02, 0, .53), V(.25, .34, .06))
-            pad(V(-.26, 0, .83), V(.06, .30, .34))
-            pad(V(.30, 0, .76), V(.12, .36, .055))
-            rod(V(.50, 0, 2.12), hand_mid, .007, (.62, .66, .70))
-            rod(hand_mid - Y * .62, hand_mid + Y * .62, .023, (.72, .75, .79))
+            white, black, steel = (.72, .74, .76), (.025, .028, .033), (.42, .45, .49)
+            grip_l = self.stiff_dumbbell_grip_center(joints, "l")
+            grip_r = self.stiff_dumbbell_grip_center(joints, "r")
+            mid = (grip_l + grip_r) / 2
+            half = float(grip_l[1] - grip_r[1]) / 2
+
+            # Barra longa: centro reto e pontas anguladas passando pelas palmas
+            points = [mid + V(0, y, z) for y, z in (
+                (-half - .13, -.050), (-half + .15, .058),
+                (half - .15, .058), (half + .13, -.050))]
+            points[0:1] = [points[0], grip_r]
+            points[-1:] = [grip_l, points[-1]]
+            for a, b in zip(points, points[1:]):
+                rod(a, b, .016, black)
+            swivel = mid + V(0, 0, .058)
+
+            # Torre, lança superior e polias
+            top, mast = 1.68, .70
+            for y in (-.21, .21):
+                rod(V(mast, y, .05), V(mast, y, top), .035, white)
+            rod(V(mast, -.21, top), V(mast, .21, top), .035, white)
+            front = .20
+            for y in (-.035, .035):
+                rod(V(front - .06, y, top), V(mast + .06, y, top), .030, white)
+            for x in (front, mast):
+                rod(V(x, -.028, top), V(x, .028, top), .065, steel)
+
+            # Correias: polia -> barra e polia -> pilha de pesos
+            length = self.upper_length["l"] + self.forearm_length["l"]
+            travel = p * (.85 - .28) * length
+            stack = .52 + travel
+            eye = swivel + V(0, 0, .09)
+            rod(V(front, 0, top - .05), eye, .009, black)
+            rod(eye, swivel, .022, steel)
+            rod(V(front, 0, top + .06), V(mast, 0, top + .06), .009, black)
+            rod(V(mast, 0, top), V(mast, 0, stack + .14), .009, black)
+
+            # Guias, pilha móvel e placas em repouso
+            for y in (-.10, .10):
+                rod(V(mast, y, .08), V(mast, y, top), .012, steel)
+            pad(V(mast, 0, stack), V(.07, .15, .12), black)
+            pad(V(mast, 0, .22), V(.07, .15, .13), black)
+
+            # Base, assento e tampa traseira
+            rod(V(-.28, 0, .06), V(mast, 0, .06), .040, white)
+            rod(V(mast, -.30, .06), V(mast, .30, .06), .040, white)
+            rod(V(-.31, 0, .06), V(-.27, 0, .06), .052, black)
+            rod(V(-.05, 0, .06), V(-.05, 0, .34), .038, white)
+            pad(V(-.06, 0, .395), V(.20, .21, .055), black)
+
+            # Rolo sobre as coxas, preso à torre por braços brancos curvos
+            knee = (joints["calf_l"] + joints["calf_r"]) / 2
+            roll = V(float(knee[0]) - .11, 0, float(knee[2]) + .115)
+            rod(roll - Y * .25, roll + Y * .25, .050, black)
             for side in (-1, 1):
-                rod(hand_mid + Y * side * .47, hand_mid + Y * side * .58, .032, (.12, .14, .17))
+                end = roll + Y * side * .27
+                bend = V(float(knee[0]) + .12, side * .31, roll[2])
+                rod(end - Y * side * .03, end, .026, white)
+                rod(end, bend, .026, white)
+                rod(bend, V(mast, side * .21, roll[2]), .026, white)
 
         elif kind == "seated-row":
             for side in (-1, 1):
@@ -1117,6 +1189,11 @@ class ExerciseRenderer:
                 )
             assert abs(float(joints["ball_l"][1] - joints["ball_r"][1])) > .15
 
+        if slug == "puxada-alta":
+            left, right = joints["hand_l"], joints["hand_r"]
+            assert abs(float(left[2] - right[2])) < .02 and abs(float(left[0] - right[0])) < .02, "barra torta"
+            assert abs(float(left[1] + right[1])) < .02, "pegada assimétrica"
+
         if slug == "crucifixo":
             hand_gap = float(np.linalg.norm(joints["hand_l"] - joints["hand_r"]))
             assert hand_gap >= .16, f"{slug}: the two machine handles overlap ({hand_gap:.3f} m)"
@@ -1314,7 +1391,7 @@ class ExerciseRenderer:
         cache=Path(tempfile.gettempdir())/f"vigora_character_{slug}_{digest.hexdigest()[:12]}"
         cache.mkdir(exist_ok=True)
         frames=[]
-        for i in range(TOTAL_FRAMES):
+        for i in range(216 if slug == "puxada-alta" else TOTAL_FRAMES):
             p,cycle=self.movement_progress(i,kind)
             filename=cache/f"{i:04d}.png"
             if not filename.exists():
