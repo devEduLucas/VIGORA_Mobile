@@ -522,12 +522,19 @@ class ExerciseRenderer:
         if kind in {"bench", "incline-bench", "fly"}:
             if kind == "incline-bench":
                 pad(V(.24, 0, .20), V(.42, .22, .055))
-                # O encosto sobe em direção à cabeça e encontra o assento sem degrau.
-                pad(V(-.27, 0, .43), V(.45, .22, .055), rotation=rot(Y, -INCLINE_BENCH_ANGLE))
+                # O encosto sobe na direção da cabeça: seu eixo acompanha o tronco
+                # apoiado (30°), com a extremidade inferior encontrando o assento.
+                pad(V(-.27, 0, .43), V(.45, .22, .055), rotation=rot(Y, INCLINE_BENCH_ANGLE))
+                # Pés dianteiros do assento e dois montantes sob o encosto inclinado.
                 rod(V(.25, -.18, .05), V(.25, -.18, .17), .035, (.13, .15, .18))
                 rod(V(.25, .18, .05), V(.25, .18, .17), .035, (.13, .15, .18))
-                rod(V(-.45, -.18, .12), V(-.12, -.18, .39), .035, (.13, .15, .18))
-                rod(V(-.45, .18, .12), V(-.12, .18, .39), .035, (.13, .15, .18))
+                rod(V(-.45, -.18, .06), V(-.45, -.18, .49), .035, (.13, .15, .18))
+                rod(V(-.45, .18, .06), V(-.45, .18, .49), .035, (.13, .15, .18))
+                rod(V(-.12, -.18, .06), V(-.12, -.18, .30), .035, (.13, .15, .18))
+                rod(V(-.12, .18, .06), V(-.12, .18, .30), .035, (.13, .15, .18))
+                # Travessas no piso mantêm a estrutura estável e fora da trajetória dos pés.
+                rod(V(-.48, -.18, .06), V(.30, -.18, .06), .035, (.13, .15, .18))
+                rod(V(-.48, .18, .06), V(.30, .18, .06), .035, (.13, .15, .18))
             else:
                 pad(V(0, 0, .22), V(.78, .22, .055))
                 for x in (-.50, .48):
@@ -753,31 +760,51 @@ class ExerciseRenderer:
                     assert -.09 <= float(wrist[2] - elbow[2]) <= -.02, (
                         f"{slug}: {side} wrist should finish slightly below the elbow"
                     )
-            if slug == "supino-inclinado" and p in (0, 1):
+            if slug == "supino-inclinado":
                 upper = unit(joints[f"lowerarm_{side}"] - joints[f"upperarm_{side}"])
                 forearm = unit(joints[f"hand_{side}"] - joints[f"lowerarm_{side}"])
                 elbow_angle = math.degrees(math.acos(float(np.clip(np.dot(-upper, forearm), -1, 1))))
-                lower, upper_bound = (158, 172) if p == 0 else (88, 103)
-                assert lower <= elbow_angle <= upper_bound, (
-                    f"{slug}: {side} elbow angle {elbow_angle:.1f}° outside "
-                    f"{lower}°–{upper_bound}° at p={p}"
-                )
-
-                thigh = unit(joints[f"calf_{side}"] - joints[f"thigh_{side}"])
-                shank = unit(joints[f"foot_{side}"] - joints[f"calf_{side}"])
-                knee_angle = math.degrees(math.acos(float(np.clip(np.dot(-thigh, shank), -1, 1))))
-                assert 82 <= knee_angle <= 102, (
-                    f"{slug}: {side} knee angle {knee_angle:.1f}°; legs must remain flexed"
-                )
-                foot_axis = unit(joints[f"ball_{side}"] - joints[f"foot_{side}"])
-                assert abs(float(foot_axis[2])) <= .20, (
-                    f"{slug}: {side} foot points vertically; sole must stay near horizontal"
-                )
-                for bone in ("foot", "ball"):
-                    assert -.10 <= float(joints[f"{bone}_{side}"][2]) <= .16, (
-                        f"{slug}: {side} {bone} is not near floor level "
-                        f"(z={joints[f'{bone}_{side}'][2]:.3f})"
+                if p <= 1e-6:
+                    assert 158 <= elbow_angle <= 174, (
+                        f"{slug}: {side} top elbow angle {elbow_angle:.1f}°; keep a soft lockout"
                     )
+                elif p >= 1.0 - 1e-6:
+                    assert 88 <= elbow_angle <= 105, (
+                        f"{slug}: {side} bottom elbow angle {elbow_angle:.1f}°; lower beside the upper chest"
+                    )
+
+                hip = joints[f"thigh_{side}"]
+                knee = joints[f"calf_{side}"]
+                ankle = joints[f"foot_{side}"]
+                toe = joints[f"ball_{side}"]
+                thigh_axis = unit(knee - hip)
+                shin_axis = unit(ankle - knee)
+                knee_angle = math.degrees(math.acos(float(np.clip(np.dot(-thigh_axis, shin_axis), -1, 1))))
+                assert 86 <= knee_angle <= 96, (
+                    f"{slug}: {side} knee angle {knee_angle:.1f}°; feet must stay planted with knees flexed"
+                )
+                assert abs(float(thigh_axis[2])) <= .10, (
+                    f"{slug}: {side} thigh is not close to horizontal"
+                )
+                assert abs(float(shin_axis[0])) <= .12 and float(shin_axis[2]) <= -.97, (
+                    f"{slug}: {side} lower leg must descend almost vertically to the floor"
+                )
+                foot_axis = unit(toe - ankle)
+                assert float(foot_axis[0]) >= .93 and abs(float(foot_axis[2])) <= .12, (
+                    f"{slug}: {side} foot must point forward with its sole close to horizontal"
+                )
+                assert -.045 <= float(ankle[2]) <= .09, (
+                    f"{slug}: {side} ankle is not grounded (z={ankle[2]:.3f})"
+                )
+                assert -.045 <= float(toe[2]) <= .09, (
+                    f"{slug}: {side} forefoot is not grounded (z={toe[2]:.3f})"
+                )
+                assert float(knee[0] - hip[0]) >= .34, (
+                    f"{slug}: {side} knee is not positioned forward of the hip"
+                )
+                assert abs(float(knee[1] - hip[1])) <= .16, (
+                    f"{slug}: {side} knee has collapsed inward/outward"
+                )
         if slug == "cadeira-extensora":
             for side in ("l", "r"):
                 hip = joints[f"thigh_{side}"]
@@ -882,9 +909,9 @@ class ExerciseRenderer:
         if kind == "leg-curl":
             return Studio(azimuth=-38, elevation=13, target=(0,0,.48), height=2.08, dist=6.0)
         if kind == "incline-bench":
-            # Perspectiva frontal oblíqua um pouco elevada para mostrar cotovelos,
-            # punhos e trajetória dos dois halteres sem esconder o tronco.
-            return Studio(azimuth=-36, elevation=15, target=(0,0,.45), height=2.05, dist=6.0)
+            # Ângulo lateral-frontal baixo o bastante para mostrar o banco,
+            # joelhos e solas apoiadas, sem esconder a trajetória dos halteres.
+            return Studio(azimuth=-42, elevation=10, target=(0,0,.43), height=2.16, dist=6.0)
         if kind in HORIZONTAL_SUPINE or kind in INCLINED_SUPINE or kind in HORIZONTAL_PRONE:
             return Studio(azimuth=-36, elevation=7, target=(0,0,.10), height=2.0, dist=6.0)
         if kind == "leg-extension":
