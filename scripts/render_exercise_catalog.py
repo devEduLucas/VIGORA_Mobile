@@ -262,22 +262,30 @@ class ExerciseRenderer:
             root_z = -.48
         else:
             root_z = 0.0
-        root = self.HC + V(0, 0, root_z)
-        world = {"pelvis": G.copy()}
+        # No stiff, o quadril recua enquanto pelve e tronco inclinam como uma
+        # unidade. Isso cria a dobradiça no quadril sem arredondar a lombar.
+        hip_hinge = .82 * p if kind == "romanian-deadlift" else 0.0
+        hip_retreat = (.035 + .075 * p) if kind == "romanian-deadlift" else 0.0
+        root = self.HC + V(-hip_retreat, 0, root_z)
+        world = {"pelvis": G @ rot(Y, hip_hinge)}
         local = {}
 
         torso_bend = 0.0
         if kind == "bent-row":
             torso_bend = .48 * p
         elif kind == "romanian-deadlift":
-            torso_bend = .44 * p
+            torso_bend = hip_hinge
         elif kind == "abdominal-machine":
             torso_bend = .50 * p
         elif kind == "stationary-bike":
             torso_bend = .18
         if abs(torso_bend) > 1e-8:
             world["spine_01"] = G @ rot(Y, torso_bend)
-            world["neck_01"] = G @ rot(Y, torso_bend * .50)
+            if kind == "romanian-deadlift":
+                # A cabeça acompanha o tronco, com discreta extensão cervical.
+                world["neck_01"] = G @ rot(Y, torso_bend - .07 * p)
+            else:
+                world["neck_01"] = G @ rot(Y, torso_bend * .50)
 
         # As pernas são orientadas pelo comprimento original dos ossos e por alvos
         # de articulação; a malha continua sendo a mesma malha MakeHuman do ZIP.
@@ -289,7 +297,12 @@ class ExerciseRenderer:
             foot_dir = self.H[f"ball_{side}"] - ankle
             knee_target, ankle_target = knee.copy(), ankle.copy()
 
-            if kind == "leg-press":
+            if kind == "romanian-deadlift":
+                # Compensa o recuo do root nos alvos locais: joelhos e tornozelos
+                # permanecem ancorados no espaço, sem deslizar nem levantar os pés.
+                knee_target = knee + V(hip_retreat, 0, 0)
+                ankle_target = ankle + V(hip_retreat, 0, 0)
+            elif kind == "leg-press":
                 knee_target = hip + lerp(V(.25, 0, -.34), V(.02, 0, -.43), p)
                 ankle_target = hip + lerp(V(.58, 0, -.66), V(.02, 0, -.86), p)
             elif kind == "leg-extension":
@@ -362,8 +375,10 @@ class ExerciseRenderer:
                 upper = V(.05, s * .82, -.56)
                 forearm = lerp(V(.92, -s * .10, -.28), V(-.92, -s * .12, -.28), p)
             elif kind == "romanian-deadlift":
-                upper = V(.04, s * .12, -.99)
-                forearm = V(.05, s * .08, -.99)
+                # A mão começa ligeiramente à frente das coxas; durante a descida
+                # o braço alinha com a gravidade para manter a barra próxima às pernas.
+                upper = V(.18 * (1 - p) - .04 * p, s * .10, -.98)
+                forearm = V(.34 * (1 - p) - .08 * p, s * .05, -.94)
             elif kind == "abdominal-machine":
                 upper = V(.42, s * .52, -.72)
                 forearm = V(.34, -s * .30, -.82)
@@ -634,9 +649,75 @@ class ExerciseRenderer:
                         f"{slug}: {side} {bone} is not near floor level "
                         f"(z={joints[f'{bone}_{side}'][2]:.3f})"
                     )
+        if slug == "stiff":
+            expected_hinge = .82 * p
+            actual_hinge = math.atan2(world["pelvis"][0, 2], world["pelvis"][2, 2])
+            assert abs(actual_hinge - expected_hinge) < 1e-4, (
+                f"stiff: hip hinge {math.degrees(actual_hinge):.1f}° does not match "
+                f"the target {math.degrees(expected_hinge):.1f}°"
+            )
+
+            hand_l, hand_r = joints["hand_l"], joints["hand_r"]
+            hand_mid = (hand_l + hand_r) / 2
+            for side, hand in (("l", hand_l), ("r", hand_r)):
+                # Tornozelos e antepés devem continuar na pose de apoio original.
+                assert np.linalg.norm(joints[f"foot_{side}"] - self.H[f"foot_{side}"]) < 2e-3, (
+                    f"stiff: {side} ankle drifted; feet must remain planted"
+                )
+                assert np.linalg.norm(joints[f"ball_{side}"] - self.H[f"ball_{side}"]) < 2e-3, (
+                    f"stiff: {side} forefoot drifted; sole must remain grounded"
+                )
+
+                thigh = unit(joints[f"calf_{side}"] - joints[f"thigh_{side}"])
+                shank = unit(joints[f"foot_{side}"] - joints[f"calf_{side}"])
+                knee_angle = math.degrees(math.acos(float(np.clip(np.dot(-thigh, shank), -1, 1))))
+                assert 160 <= knee_angle <= 180, (
+                    f"stiff: {side} knee angle {knee_angle:.1f}°; maintain a soft, stable knee"
+                )
+
+                # O eixo da barra atravessa o centro das duas pegadas, dentro da
+                # extensão útil do cabo; as mãos não podem se desconectar da barra.
+                grip_offset = float(np.linalg.norm(hand[[0, 2]] - hand_mid[[0, 2]]))
+                assert grip_offset <= .02, (
+                    f"stiff: {side} hand is outside the bar shaft axis ({grip_offset:.3f} m)"
+                )
+                assert abs(float(hand[1] - hand_mid[1])) <= .52, (
+                    f"stiff: {side} hand is outside the bar's central grip section"
+                )
+
+            if p >= .4:
+                knee_front = max(float(joints["calf_l"][0]), float(joints["calf_r"][0]))
+                assert float(hand_mid[0]) > knee_front + .02, (
+                    "stiff: the bar must travel in front of the legs, not through them"
+                )
+
+            # Verifica o eixo do tubo contra a malha corporal fora da zona de contato
+            # das mãos/punhos. A barra tem raio de 14 mm e não pode atravessar o corpo.
+            grip_bones = self.body.weight(
+                "hand_", "index_", "middle_", "ring_", "pinky_", "thumb_"
+            ) > .05
+            near_grip = (
+                (np.linalg.norm(vertices - hand_l, axis=1) < .10)
+                | (np.linalg.norm(vertices - hand_r, axis=1) < .10)
+            )
+            shaft_zone = np.abs(vertices[:, 1] - hand_mid[1]) < .52
+            body_without_grip = vertices[shaft_zone & ~grip_bones & ~near_grip]
+            assert len(body_without_grip), "stiff: could not build the bar/body clearance sample"
+            radial_distance = np.hypot(
+                body_without_grip[:, 0] - hand_mid[0],
+                body_without_grip[:, 2] - hand_mid[2],
+            )
+            clearance = float(radial_distance.min()) - .014
+            assert clearance > .002, (
+                f"stiff: bar shaft intersects the body (clearance {clearance:.3f} m)"
+            )
         return joints
 
     def studio_for(self, kind):
+        if kind == "romanian-deadlift":
+            # Vista lateral oblíqua: deixa visíveis quadril, joelhos, pés e percurso
+            # da barra no plano sagital, mantendo o mesmo estúdio e iluminação.
+            return Studio(azimuth=-72, elevation=12, target=(0,0,.88), height=2.08, dist=6.0)
         if kind == "incline-bench":
             # Perspectiva frontal oblíqua um pouco elevada para mostrar cotovelos,
             # punhos e trajetória dos dois halteres sem esconder o tronco.
@@ -696,7 +777,12 @@ def main():
                 f"unexpected={sorted(frontend_slugs - expected_slugs)}"
             )
         for slug,kind in EXERCISES.items():
-            for p,cycle in ((0,0),(.5,0),(1,0),(.0,math.pi/2)):
+            if slug == "stiff":
+                # Amostra densa da interpolação para detectar colisões entre extremos.
+                samples = ((float(p), 0.0) for p in np.linspace(0.0, 1.0, 9))
+            else:
+                samples = ((0,0),(.5,0),(1,0),(.0,math.pi/2))
+            for p,cycle in samples:
                 renderer.check_pose(slug,p,cycle)
             if not (ROOT / "assets" / "exercises" / f"{slug}.mp4").exists():
                 raise AssertionError(f"Missing rendered video asset: {slug}.mp4")

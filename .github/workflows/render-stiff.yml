@@ -1,0 +1,127 @@
+name: Render stiff exercise demonstration
+
+on:
+  push:
+    branches:
+      - fix/exercise-stiff-execution
+    paths:
+      - "scripts/render_exercise_catalog.py"
+      - "scripts/character.py"
+      - "scripts/muscles.py"
+      - "scripts/restore_character_asset.py"
+      - ".github/workflows/render-stiff.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: render-stiff-exercise-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  render:
+    name: Validate and render only stiff
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      EGL_PLATFORM: surfaceless
+      LIBGL_ALWAYS_SOFTWARE: "1"
+      MESA_LOADER_DRIVER_OVERRIDE: llvmpipe
+    steps:
+      - name: Checkout this isolated exercise branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+          fetch-depth: 0
+
+      - name: Checkout pinned MPFB2 source assets
+        uses: actions/checkout@v4
+        with:
+          repository: makehumancommunity/mpfb2
+          ref: 30c159e4632ce72a6c0c6ec9650987cf432608cc
+          path: mpfb2
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install rendering system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg libegl1 libgl1 libgl1-mesa-dri libgles2 fonts-dejavu-core
+
+      - name: Install Python dependencies
+        run: python -m pip install numpy scipy moderngl pillow
+
+      - name: Restore and verify the original anatomical character
+        run: python scripts/restore_character_asset.py
+
+      - name: Validate the catalog and the stiff movement at nine interpolation samples
+        run: python scripts/render_exercise_catalog.py --check
+
+      - name: Render only the stiff demonstration
+        run: python scripts/render_exercise_catalog.py stiff
+
+      - name: Validate and decode the final MP4
+        shell: bash
+        run: |
+          file="assets/exercises/stiff.mp4"
+          codec="$(ffprobe -v error -select_streams v:0 -show_entries stream=codec_name -of csv=p=0 "$file")"
+          width="$(ffprobe -v error -select_streams v:0 -show_entries stream=width -of csv=p=0 "$file")"
+          height="$(ffprobe -v error -select_streams v:0 -show_entries stream=height -of csv=p=0 "$file")"
+          fps="$(ffprobe -v error -select_streams v:0 -show_entries stream=avg_frame_rate -of csv=p=0 "$file")"
+          frames="$(ffprobe -v error -select_streams v:0 -show_entries stream=nb_frames -of csv=p=0 "$file")"
+          pix_fmt="$(ffprobe -v error -select_streams v:0 -show_entries stream=pix_fmt -of csv=p=0 "$file")"
+          duration="$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$file")"
+          test "$codec" = "h264"
+          test "$width" = "1080"
+          test "$height" = "1080"
+          test "$fps" = "60/1"
+          test "$frames" = "372"
+          test "$pix_fmt" = "yuv420p"
+          python -c "assert 6.1 <= float('$duration') <= 6.3, '$duration'"
+          ffmpeg -v error -i "$file" -f null -
+
+      - name: Build a visual review contact sheet
+        run: |
+          mkdir -p render-review
+          for point in 0.4 1.7 3.4 4.8 5.9; do
+            ffmpeg -y -v error -ss "$point" -i assets/exercises/stiff.mp4 -frames:v 1 -vf scale=360:360 "render-review/stiff-${point}.jpg"
+          done
+          python - <<'PY'
+          from PIL import Image, ImageDraw
+          from pathlib import Path
+          files = sorted(Path("render-review").glob("stiff-*.jpg"))
+          sheet = Image.new("RGB", (3 * 380, 2 * 410), (12, 14, 18))
+          draw = ImageDraw.Draw(sheet)
+          for index, path in enumerate(files):
+              image = Image.open(path).convert("RGB").resize((360, 360))
+              x, y = (index % 3) * 380 + 10, (index // 3) * 410 + 10
+              sheet.paste(image, (x, y))
+              draw.text((x, y + 365), path.stem, fill=(230, 230, 230))
+          sheet.save("render-review/stiff-contact-sheet.jpg", quality=92)
+          PY
+          cp assets/exercises/stiff.mp4 render-review/stiff.mp4
+
+      - name: Upload MP4 and visual review
+        uses: actions/upload-artifact@v4
+        with:
+          name: stiff-render-review-${{ github.run_number }}
+          path: render-review/
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Publish the corrected stiff MP4 to this branch only
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- assets/exercises/stiff.mp4
+          if git diff --cached --quiet; then
+            echo "The stiff MP4 is already up to date."
+            exit 0
+          fi
+          git commit -m "fix(training): regenerate stiff exercise demonstration"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
