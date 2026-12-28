@@ -18,109 +18,111 @@ concurrency:
 
 jobs:
   render:
-    name: Render and validate only leg press
+    name: Validate, render and publish only leg press
     runs-on: ubuntu-22.04
     timeout-minutes: 60
     env:
       EGL_PLATFORM: surfaceless
       LIBGL_ALWAYS_SOFTWARE: "1"
       MESA_LOADER_DRIVER_OVERRIDE: llvmpipe
-      BRANCH: fix/exercise-leg-press-execution
+      TARGET_BRANCH: fix/exercise-leg-press-execution
 
     steps:
-      - name: Checkout the exercise branch
+      - name: Checkout the exercise-specific branch
         uses: actions/checkout@v4
         with:
           ref: ${{ github.ref }}
           fetch-depth: 0
 
-      - name: Checkout the pinned original character source
+      - name: Checkout pinned character asset source
         uses: actions/checkout@v4
         with:
           repository: makehumancommunity/mpfb2
           ref: 30c159e4632ce72a6c0c6ec9650987cf432608cc
           path: mpfb2
 
-      - name: Set up Python
+      - name: Set up Python 3.12
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
 
-      - name: Install renderer system dependencies
+      - name: Install render dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y ffmpeg libegl1 libgl1 libgl1-mesa-dri libgles2 fonts-dejavu-core
+          python -m pip install numpy scipy moderngl pillow
 
-      - name: Install Python dependencies
-        run: python -m pip install numpy scipy moderngl pillow
-
-      - name: Restore and verify the unchanged VIGORA character
+      - name: Restore and verify the unchanged anatomical character
         run: python scripts/restore_character_asset.py
 
-      - name: Render only leg press
+      - name: Validate the complete leg press pose sequence
+        run: python scripts/render_exercise_catalog.py --check-one leg-press
+
+      - name: Render only the assigned exercise
         run: python scripts/render_exercise_catalog.py leg-press
 
-      - name: Validate the rendered MP4
+      - name: Validate MP4 encoding, frame count and duration
         shell: bash
         run: |
+          set -euo pipefail
           file="assets/exercises/leg-press.mp4"
           codec="$(ffprobe -v error -select_streams v:0 -show_entries stream=codec_name -of csv=p=0 "$file")"
           width="$(ffprobe -v error -select_streams v:0 -show_entries stream=width -of csv=p=0 "$file")"
           height="$(ffprobe -v error -select_streams v:0 -show_entries stream=height -of csv=p=0 "$file")"
           fps="$(ffprobe -v error -select_streams v:0 -show_entries stream=avg_frame_rate -of csv=p=0 "$file")"
-          frames="$(ffprobe -v error -select_streams v:0 -show_entries stream=nb_frames -of csv=p=0 "$file")"
+          pix_fmt="$(ffprobe -v error -select_streams v:0 -show_entries stream=pix_fmt -of csv=p=0 "$file")"
+          frames="$(ffprobe -v error -count_frames -select_streams v:0 -show_entries stream=nb_read_frames -of csv=p=0 "$file")"
           duration="$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$file")"
           test "$codec" = "h264"
           test "$width" = "1080"
           test "$height" = "1080"
           test "$fps" = "60/1"
+          test "$pix_fmt" = "yuv420p"
           test "$frames" = "372"
           python -c "assert 6.1 <= float('$duration') <= 6.3, '$duration'"
           ffmpeg -v error -i "$file" -f null -
+          printf 'Validated: %s, %sx%s, %s, %s frames, %ss, %s\n' "$codec" "$width" "$height" "$fps" "$frames" "$duration" "$pix_fmt"
 
-      - name: Create a visual review sheet from six animation moments
-        shell: bash
+      - name: Create a nine-frame visual review sheet
         run: |
-          mkdir -p /tmp/leg-press-review
-          for timestamp in 0.6 1.6 2.8 3.6 4.8 5.9; do
-            ffmpeg -y -v error -ss "$timestamp" -i assets/exercises/leg-press.mp4 -frames:v 1 "/tmp/leg-press-review/frame-$timestamp.png"
-          done
-          python - <<'PY'
-          from pathlib import Path
-          from PIL import Image, ImageDraw
-          files = sorted(Path("/tmp/leg-press-review").glob("*.png"))
-          if len(files) != 6:
-              raise SystemExit(f"Expected six review frames, got {len(files)}")
-          sheet = Image.new("RGB", (1080, 760), "#101318")
-          draw = ImageDraw.Draw(sheet)
-          for index, path in enumerate(files):
-              image = Image.open(path).convert("RGB")
-              image.thumbnail((350, 350))
-              x = 10 + (index % 3) * 360
-              y = 10 + (index // 3) * 375
-              sheet.paste(image, (x + (350-image.width)//2, y))
-              draw.text((x, y + 352), path.stem, fill="#ffffff")
-          sheet.save("/tmp/leg-press-review/contact-sheet.jpg", quality=92)
-          PY
+          mkdir -p review
+          ffmpeg -y -v error -i assets/exercises/leg-press.mp4 \
+            -vf "select='eq(n,0)+eq(n,45)+eq(n,90)+eq(n,135)+eq(n,186)+eq(n,225)+eq(n,270)+eq(n,315)+eq(n,371)',scale=360:360,tile=3x3" \
+            -frames:v 1 review/leg-press-review.png
 
-      - name: Upload rendered video and visual review
+      - name: Upload rendered MP4 and visual review
         uses: actions/upload-artifact@v4
         with:
           name: leg-press-render-review
           path: |
             assets/exercises/leg-press.mp4
-            /tmp/leg-press-review/contact-sheet.jpg
+            review/leg-press-review.png
           if-no-files-found: error
-          retention-days: 5
+          retention-days: 7
 
-      - name: Publish only the leg press MP4 to this branch
+      - name: Publish only leg-press.mp4 to this branch
         shell: bash
         run: |
+          set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -- assets/exercises/leg-press.mp4
           test "$(git diff --cached --name-only)" = "assets/exercises/leg-press.mp4"
+          if git diff --cached --quiet; then
+            echo "Generated video is unchanged; no publish commit required."
+            exit 0
+          fi
           git commit -m "fix(training): render corrected leg press demonstration"
-          git fetch origin "$BRANCH"
-          git rebase "origin/$BRANCH"
-          git push origin "HEAD:$BRANCH"
+          git fetch origin "$TARGET_BRANCH"
+          for path in scripts/render_exercise_catalog.py scripts/character.py scripts/muscles.py scripts/restore_character_asset.py; do
+            local_sha="$(git rev-parse "HEAD:$path")"
+            remote_sha="$(git rev-parse "origin/$TARGET_BRANCH:$path")"
+            if [ "$local_sha" != "$remote_sha" ]; then
+              echo "Render inputs changed during this run ($path); refusing to publish stale output."
+              exit 1
+            fi
+          done
+          git rebase "origin/$TARGET_BRANCH"
+          git push origin "HEAD:$TARGET_BRANCH"
+          printf 'Published leg-press MP4 blob: '
+          git rev-parse "HEAD:assets/exercises/leg-press.mp4"

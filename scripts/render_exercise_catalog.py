@@ -81,7 +81,7 @@ MUSCLE_PROFILE = {
     "bicicleta-ergometrica": (("quads",), ("glutes", "calves")),
 }
 
-HORIZONTAL_SUPINE = {"bench", "fly", "leg-press"}
+HORIZONTAL_SUPINE = {"bench", "fly"}
 INCLINED_SUPINE = {"incline-bench"}
 HORIZONTAL_PRONE = {"leg-curl"}
 SEATED = {"lat-pulldown", "seated-row", "leg-extension", "stationary-bike", "abdominal-machine", "calf-raise"}
@@ -274,7 +274,10 @@ class ExerciseRenderer:
 
     def pose(self, slug: str, p: float, cycle: float):
         kind = EXERCISES[slug]
-        if kind in HORIZONTAL_SUPINE:
+        if kind == "leg-press":
+            # Tronco sentado, com inclinação para trás e apoio contínuo do dorso.
+            angle = -math.radians(18.0)
+        elif kind in HORIZONTAL_SUPINE:
             angle = -math.pi / 2
         elif kind in INCLINED_SUPINE:
             angle = -math.pi / 2 + INCLINE_BENCH_ANGLE
@@ -283,7 +286,7 @@ class ExerciseRenderer:
         else:
             angle = .10 if kind == "stationary-bike" else 0.0
         G = rot(Y, angle)
-        if kind in SEATED:
+        if kind == "leg-press" or kind in SEATED:
             root_z = -.19
         elif kind in HORIZONTAL_SUPINE or kind in HORIZONTAL_PRONE:
             root_z = -.60
@@ -320,24 +323,32 @@ class ExerciseRenderer:
             knee_flexion = None
 
             if kind == "leg-press":
-                # IK de dois segmentos com os comprimentos reais do fêmur e da tíbia.
+                # IK em dois segmentos no trilho inclinado. p aumenta na descida:
+                # o joelho flexiona de 170° para aproximadamente 95°; na subida,
+                # a mesma trajetória é percorrida no sentido inverso.
+                drive_world = unit(V(.8660254, 0.0, .5))
+                knee_bend_world = unit(np.cross(drive_world, Y))
+                leg_axis = G.T @ drive_world
+                knee_bend_axis = G.T @ knee_bend_world
+                knee_angle = math.radians(170.0 - 75.0 * float(p))
                 upper_length = self.thigh_length[side]
                 lower_length = self.shank_length[side]
-                reach = float(lerp(
-                    .72 * (upper_length + lower_length),
-                    .985 * (upper_length + lower_length),
-                    p,
-                ))
-                leg_axis = unit(V(1, 0, -1))
-                knee_bend_axis = unit(V(1, 0, 1))
+                reach = math.sqrt(
+                    upper_length * upper_length
+                    + lower_length * lower_length
+                    - 2.0 * upper_length * lower_length * math.cos(knee_angle)
+                )
                 along = (
-                    upper_length**2 - lower_length**2 + reach**2
+                    upper_length * upper_length
+                    - lower_length * lower_length
+                    + reach * reach
                 ) / (2.0 * reach)
-                offset = math.sqrt(max(0.0, upper_length**2 - along**2))
+                offset = math.sqrt(max(upper_length * upper_length - along * along, 0.0))
                 knee_target = hip + leg_axis * along + knee_bend_axis * offset
                 ankle_target = hip + leg_axis * reach
-                # Eixo do pé tangente ao plano inclinado da plataforma.
-                foot_dir = V(1, 0, 1)
+                # Dedos alinhados à tangente da plataforma; a sola fica voltada
+                # contra o sentido de avanço do trenó.
+                foot_dir = G.T @ knee_bend_world
             elif kind == "leg-extension":
                 # A coxa fica apoiada quase horizontalmente; o joelho permanece
                 # alinhado ao eixo da máquina enquanto a tíbia gira ao redor dele.
@@ -375,7 +386,7 @@ class ExerciseRenderer:
                 # Corrige a orientação herdada do rig: dedos apontam para a
                 # frente, quase paralelos ao chão, com discreta rotação externa.
                 foot_dir = V(.50, s * .16, -.866)
-            elif kind in {"bench", "fly", "leg-press"}:
+            elif kind in {"bench", "fly"}:
                 knee_target = hip + V(.02, 0, -.43)
                 ankle_target = knee_target + V(.02, 0, -.42)
 
@@ -388,9 +399,10 @@ class ExerciseRenderer:
                 upper = V(.04, s * .46, .89)
                 forearm = V(-.04, -s * .20, .98)
             elif kind == "leg-press":
-                # Braços permanecem junto ao tronco; os punhos chegam às alças laterais.
-                upper = V(.04, s * .42, -.90)
-                forearm = V(.38, -s * .14, -.91)
+                # As mãos permanecem nas alças laterais acima dos ombros,
+                # estabilizando o tronco sem acompanhar o deslocamento do trenó.
+                upper = V(-.10, s * .48, .87)
+                forearm = V(-.04, s * .10, .99)
             elif kind == "incline-bench":
                 # Cotovelos descem para fora do tronco na fase excêntrica;
                 # antebraços permanecem quase verticais e os halteres convergem
@@ -504,18 +516,16 @@ class ExerciseRenderer:
 
     @staticmethod
     def leg_press_contact_geometry(joints, G):
-        """Plano da sola e orientação global da face interna da plataforma."""
-        push_dir = unit(G @ unit(V(1, 0, -1)))
-        foot_mid = (joints["foot_l"] + joints["foot_r"]) / 2.0
+        """Plano das solas e orientação ortogonal da face de apoio."""
+        push_dir = unit(V(.8660254, 0.0, .5))
+        toe_axis = unit(np.cross(push_dir, Y))
+        face_normal = -push_dir
+        plate_rotation = np.column_stack((toe_axis, Y, face_normal))
+        ankle_mid = (joints["foot_l"] + joints["foot_r"]) / 2.0
         ball_mid = (joints["ball_l"] + joints["ball_r"]) / 2.0
-        sole_mid = (foot_mid + ball_mid) / 2.0
-        plate_rotation = np.column_stack((
-            push_dir,
-            Y,
-            unit(np.cross(push_dir, Y)),
-        ))
-        plate_center = sole_mid + push_dir * .037
-        return push_dir, sole_mid, plate_center, plate_rotation
+        sole_mid = (ankle_mid + ball_mid) / 2.0
+        plate_center = sole_mid + push_dir * .05
+        return push_dir, toe_axis, sole_mid, plate_center, plate_rotation
 
     @staticmethod
     def leg_press_handle_geometry(joints, side):
@@ -631,51 +641,49 @@ class ExerciseRenderer:
             rod(apex, hand_r, .018, (.72, .75, .79))
 
         elif kind == "leg-press":
-            # Banco e encosto recebem o tronco e a cabeça sem atravessar a malha.
-            pad(V(-.10, 0, .22), V(.65, .32, .065))
-
             hip_mid = (joints["thigh_l"] + joints["thigh_r"]) / 2.0
-            push_dir, sole_mid, plate_center, plate_rotation = self.leg_press_contact_geometry(joints, G)
-            # Face interna da plataforma no mesmo plano calculado para as solas.
-            pad(plate_center, V(.037, .32, .22), (.07, .08, .10), rotation=plate_rotation)
+            push_dir, toe_axis, sole_mid, plate_center, plate_rotation = self.leg_press_contact_geometry(joints, G)
 
-            # Trilhos e pesos no lado posterior da máquina; câmera do lado do encosto.
-            carriage_center = plate_center - push_dir * .13 + V(0, 0, -.11)
-            track_origin = sole_mid - push_dir * float(np.dot(sole_mid - hip_mid, push_dir))
-            far_rails = (-.62, -.80)
-            for rail_y in far_rails:
-                side_offset = Y * rail_y
-                rail_start = track_origin + push_dir * .30 + V(0, 0, -.22) + side_offset
-                rail_end = track_origin + push_dir * 1.02 + V(0, 0, -.22) + side_offset
-                rod(rail_start, rail_end, .026, (.10, .12, .15))
-                rod(V(-.58, rail_y, .075), V(.52, rail_y, .075), .032, (.10, .12, .15))
-                rod(V(-.50, rail_y, .075), rail_start, .028, (.13, .15, .18))
-                rod(V(.47, rail_y, .075), rail_end, .028, (.13, .15, .18))
+            # Assento firme sob a pelve e encosto no mesmo plano de reclinação do tronco.
+            seat_center = hip_mid + V(-.02, 0.0, -.17)
+            back_center = hip_mid + G @ V(-.16, 0.0, .24)
+            pad(seat_center, V(.24, .34, .055), (.045, .052, .061))
+            pad(back_center, V(.065, .34, .34), (.045, .052, .061), rotation=G)
 
-            # Travessas baixas sustentam a máquina sem passar sobre o corpo.
-            for x in (-.50, .47):
-                rod(V(x, -.80, .075), V(x, .52, .075), .032, (.10, .12, .15))
-            sled_y = -.73
-            rod(
-                carriage_center + Y * sled_y,
-                plate_center - push_dir * .037 + Y * sled_y,
-                .026,
-                (.18, .20, .23),
-            )
-            # Discos menores, concentrados no lado distante do ponto de vista.
-            for offset in (.94, 1.08):
-                weight_center = carriage_center - Y * offset
+            # Trilhos paralelos à direção do empurrão, fora da largura das pernas.
+            rail_start = hip_mid + push_dir * .43
+            rail_end = hip_mid + push_dir * 1.16
+            for side in (-1, 1):
+                sign = float(side)
+                lateral = Y * (sign * .52)
+                rod(rail_start + lateral, rail_end + lateral, .032, (.10, .12, .15))
+                floor_start = V(rail_start[0] - .04, sign * .52, .07)
+                floor_end = V(rail_end[0] + .04, sign * .52, .07)
+                rod(floor_start, rail_start + lateral, .035, (.12, .14, .17))
+                rod(floor_end, rail_end + lateral, .035, (.12, .14, .17))
+                rod(floor_start, floor_end, .035, (.10, .12, .15))
+            rod(rail_start - Y * .52, rail_start + Y * .52, .035, (.13, .15, .18))
+            rod(rail_end - Y * .52, rail_end + Y * .52, .035, (.13, .15, .18))
+
+            # Plataforma inclinada: o eixo dos dedos fica no plano da face e a
+            # normal da plataforma permanece oposta à direção do trilho.
+            pad(plate_center, V(.34, .43, .05), (.07, .08, .10), rotation=plate_rotation)
+            for side in (-1, 1):
+                sign = float(side)
                 rod(
-                    weight_center - Y * .035,
-                    weight_center + Y * .035,
-                    .105,
-                    (.12, .14, .17),
+                    plate_center - push_dir * .12 + Y * sign * .37,
+                    plate_center - push_dir * .12 + Y * sign * .52,
+                    .035,
+                    (.14, .16, .19),
                 )
 
-            # Alças bilaterais no punho; o centro do eixo coincide com a mão.
+            # Manoplas à altura da cabeça; os eixos atravessam os centros das mãos.
             for side in ("l", "r"):
                 handle_start, handle_end = self.leg_press_handle_geometry(joints, side)
-                rod(handle_start, handle_end, .023, (.72, .75, .79))
+                rod(handle_start, handle_end, .025, (.72, .75, .79))
+                sign = 1.0 if side == "l" else -1.0
+                mount = back_center + G @ V(-.04, sign * .40, .06)
+                rod(mount, joints[f"hand_{side}"], .026, (.10, .12, .15))
 
         elif kind == "leg-extension":
             # Assento e encosto preservam o apoio sentado, com a máquina à frente.
@@ -955,29 +963,43 @@ class ExerciseRenderer:
                 for side in ("l", "r"):
                     assert joints[f"foot_{side}"][2] - base_joints[f"foot_{side}"][2] > .30
         if slug == "leg-press":
-            push_dir, sole_mid, plate_center, _ = self.leg_press_contact_geometry(joints, G)
-            plate_face = plate_center - push_dir * .037
-            assert np.linalg.norm(plate_face - sole_mid) < 1e-6, "leg-press: plate face must meet sole plane"
+            push_dir, toe_axis, sole_mid, plate_center, _ = self.leg_press_contact_geometry(joints, G)
+            plate_face = plate_center - push_dir * .05
+            assert np.linalg.norm(plate_face - sole_mid) < 1e-6, (
+                "leg-press: footplate face must stay tangent to both soles"
+            )
+            expected_angle = 170.0 - 75.0 * float(p)
             for side in ("l", "r"):
                 hip = joints[f"thigh_{side}"]
                 knee = joints[f"calf_{side}"]
                 ankle = joints[f"foot_{side}"]
-                thigh_vector = unit(hip - knee)
-                shank_vector = unit(ankle - knee)
-                knee_angle = math.degrees(math.acos(float(np.clip(np.dot(thigh_vector, shank_vector), -1, 1))))
-                if p <= 1e-6:
-                    assert 88 <= knee_angle <= 108, f"leg-press: deep flexion {knee_angle:.1f}°"
-                elif p >= 1.0 - 1e-6:
-                    assert 150 <= knee_angle <= 175, f"leg-press: controlled extension {knee_angle:.1f}°"
-                foot_axis = unit(joints[f"ball_{side}"] - ankle)
-                assert abs(float(np.dot(foot_axis, push_dir))) < .08, "leg-press: foot must stay tangent to plate"
-                side_sole = (ankle + joints[f"ball_{side}"]) / 2.0
+                toe = joints[f"ball_{side}"]
+                knee_angle = math.degrees(math.acos(float(np.clip(
+                    np.dot(unit(hip - knee), unit(ankle - knee)), -1.0, 1.0
+                ))))
+                assert abs(knee_angle - expected_angle) < .2, (
+                    f"leg-press: {side} knee angle {knee_angle:.1f}°, expected {expected_angle:.1f}°"
+                )
+                foot_axis = unit(toe - ankle)
+                assert float(np.dot(foot_axis, toe_axis)) > .995, (
+                    f"leg-press: {side} foot axis must remain tangent to the plate"
+                )
+                assert abs(float(np.dot(foot_axis, push_dir))) < .015, (
+                    f"leg-press: {side} foot axis must be perpendicular to the sled path"
+                )
+                side_sole = (ankle + toe) / 2.0
                 contact_gap = abs(float(np.dot(side_sole - plate_face, push_dir)))
-                assert contact_gap < .012, f"leg-press: {side} sole contact gap {contact_gap:.3f} m"
+                assert contact_gap < .012, (
+                    f"leg-press: {side} foot contact gap {contact_gap:.3f} m"
+                )
                 handle_start, handle_end = self.leg_press_handle_geometry(joints, side)
                 handle_mid = (handle_start + handle_end) / 2.0
-                assert np.linalg.norm(handle_mid - joints[f"hand_{side}"]) < 1e-8, "leg-press: wrist handle anchor drifted"
-            assert abs(joints["ball_l"][1] - joints["ball_r"][1]) > .15, "leg-press: feet must remain separated"
+                assert np.linalg.norm(handle_mid - joints[f"hand_{side}"]) < 1e-8, (
+                    f"leg-press: {side} hand lost its handle anchor"
+                )
+            assert abs(float(joints["ball_l"][1] - joints["ball_r"][1])) > .15, (
+                "leg-press: feet must remain hip-width apart"
+            )
 
         return joints
 
@@ -996,6 +1018,37 @@ class ExerciseRenderer:
                         neutral[f"foot_{side}"],
                         atol=1e-5,
                     ), f"{slug}: {side} foot moved during an upper-body-only exercise"
+        elif slug == "leg-press":
+            for side in ("l", "r"):
+                angles = []
+                for p in progress_values:
+                    hip = poses[p][f"thigh_{side}"]
+                    knee = poses[p][f"calf_{side}"]
+                    ankle = poses[p][f"foot_{side}"]
+                    angles.append(math.degrees(math.acos(float(np.clip(
+                        np.dot(unit(hip - knee), unit(ankle - knee)), -1.0, 1.0
+                    )))))
+                assert all(
+                    later < earlier for earlier, later in zip(angles, angles[1:])
+                ), f"leg-press: {side} knee must flex continuously as p increases"
+            first_root, first_world, first_local, first_G = self.pose(slug, 0.0, 0.0)
+            last_root, last_world, last_local, last_G = self.pose(slug, 1.0, 0.0)
+            _, _, first_joints = self.body.pose(first_root, first_world, first_local)
+            _, _, last_joints = self.body.pose(last_root, last_world, last_local)
+            first_push = self.leg_press_contact_geometry(first_joints, first_G)[0]
+            first_plate = self.leg_press_contact_geometry(first_joints, first_G)[3]
+            last_plate = self.leg_press_contact_geometry(last_joints, last_G)[3]
+            sled_travel = float(np.dot(last_plate - first_plate, first_push))
+            assert sled_travel < -.12, (
+                f"leg-press: sled should move toward the torso during eccentric phase ({sled_travel:.3f} m)"
+            )
+            for side in ("l", "r"):
+                for p in progress_values:
+                    assert np.allclose(
+                        poses[p][f"hand_{side}"],
+                        poses[progress_values[0]][f"hand_{side}"],
+                        atol=1e-5,
+                    ), f"leg-press: {side} hand must remain fixed on its handle"
         elif slug == "cadeira-extensora":
             for side in ("l", "r"):
                 knee_positions = [poses[p][f"calf_{side}"] for p in progress_values]
@@ -1017,8 +1070,8 @@ class ExerciseRenderer:
 
     def studio_for(self, kind):
         if kind == "leg-press":
-            # Visão pelo lado do encosto: a plataforma fica atrás do ponto de contato.
-            return Studio(azimuth=145, elevation=25, target=(0,0,.48), height=2.35, dist=5.9)
+            # Visão frontal oblíqua com o corpo inteiro, a plataforma e os apoios visíveis.
+            return Studio(azimuth=-38, elevation=12, target=(0, 0, .92), height=2.18, dist=6.0)
         if kind == "leg-curl":
             return Studio(azimuth=-38, elevation=13, target=(0,0,.48), height=2.08, dist=6.0)
         if kind == "incline-bench":
