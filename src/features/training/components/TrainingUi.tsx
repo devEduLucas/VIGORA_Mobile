@@ -10,11 +10,11 @@ export function BottomSheet({ visible, title, error, onClose, children, footer }
 }) {
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
-  // O corpo tem altura máxima em número e não encolhe: os campos não somem com o teclado aberto.
+  // O painel e a área rolável acompanham a altura realmente disponível quando o teclado aparece.
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
       <View style={styles.backdrop}>
-        <View style={[styles.sheet, { paddingBottom: insets.bottom + 16 }]}>
+        <View style={[styles.sheet, { maxHeight: height * 0.9, paddingBottom: insets.bottom + 16 }]}>
           <View style={styles.handle} />
           <View style={styles.head}>
             <Text style={styles.title}>{title}</Text>
@@ -57,7 +57,7 @@ const styles = StyleSheet.create({
   handle: { width: 42, height: 4, borderRadius: 4, alignSelf: "center", backgroundColor: colors.borderStrong },
   head: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   title: { color: colors.text, fontSize: 20, fontWeight: "900" },
-  body: { flexGrow: 0, flexShrink: 0 },
+  body: { flexGrow: 0, flexShrink: 1, minHeight: 0 },
   bodyContent: { gap: 12 },
   empty: { alignItems: "center", gap: 10, paddingVertical: 40, paddingHorizontal: 16 },
   emptyTitle: { color: colors.text, fontSize: 16, fontWeight: "800", textAlign: "center" },
