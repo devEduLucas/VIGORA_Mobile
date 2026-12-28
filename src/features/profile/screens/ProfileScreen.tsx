@@ -190,16 +190,19 @@ export function ProfileScreen() {
   const email = profile?.email || user?.email || "E-mail não disponível";
 
   return (
-    <AppPage contentStyle={{ gap: 20 }}>
-      <ScreenEntrance>
-        <TopBar firstName={fullName} showProfile={false} />
-        <PageHeading
-          eyebrow="SUA CONTA VIGORA"
-          title="Perfil"
-          description="Seus dados, preferências e configurações pessoais."
-        />
-      </ScreenEntrance>
-
+    <AppPage
+      contentStyle={{ gap: 20 }}
+      stickyHeader={
+        <ScreenEntrance>
+          <TopBar firstName={fullName} showProfile={false} />
+          <PageHeading
+            eyebrow="SUA CONTA VIGORA"
+            title="Perfil"
+            description="Seus dados, preferências e configurações pessoais."
+          />
+        </ScreenEntrance>
+      }
+    >
       {error ? <ErrorNotice message={error} onRetry={load} /> : null}
       {loading ? <LoadingState label="Carregando seu perfil..." /> : (
         <>
