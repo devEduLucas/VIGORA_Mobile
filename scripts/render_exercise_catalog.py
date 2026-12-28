@@ -81,10 +81,10 @@ MUSCLE_PROFILE = {
     "bicicleta-ergometrica": (("quads",), ("glutes", "calves")),
 }
 
-HORIZONTAL_SUPINE = {"bench", "fly", "leg-press"}
+HORIZONTAL_SUPINE = {"bench", "leg-press"}
 INCLINED_SUPINE = {"incline-bench"}
 HORIZONTAL_PRONE = {"leg-curl"}
-SEATED = {"lat-pulldown", "seated-row", "leg-extension", "stationary-bike", "abdominal-machine", "calf-raise"}
+SEATED = {"lat-pulldown", "seated-row", "leg-extension", "stationary-bike", "abdominal-machine", "calf-raise", "fly"}
 DUMBBELLS = {"incline-bench", "shoulder-press", "lateral-raise", "hammer-curl"}
 INCLINE_BENCH_ANGLE = math.radians(30)
 BARBELLS = {"bench", "bent-row", "biceps-curl", "romanian-deadlift"}
@@ -228,6 +228,31 @@ class ExerciseRenderer:
                 for i, degrees in enumerate((60, 75, 55) if finger != "thumb" else (40, 30, 30), 1):
                     local[f"{finger}_0{i}_{side}"] = rot(thumb if finger == "thumb" else axis, math.radians(degrees))
 
+    def _set_arm_to_target(self, side, root, G, world, local, wrist_target):
+        """Resolve um braço em 2 segmentos, preservando os comprimentos do rig."""
+        _, joints = self.joint_transforms(root, world, local)
+        shoulder = joints[f"upperarm_{side}"]
+        upper_length = self.upper_length[side]
+        forearm_length = self.forearm_length[side]
+        delta = np.asarray(wrist_target, float) - shoulder
+        distance = float(np.linalg.norm(delta))
+        minimum = abs(upper_length - forearm_length) + 1e-5
+        maximum = upper_length + forearm_length - 1e-5
+        distance = float(np.clip(distance, minimum, maximum))
+        direction = unit(delta)
+        wrist_target = shoulder + direction * distance
+        bend = -Z - float(np.dot(-Z, direction)) * direction
+        if np.linalg.norm(bend) < 1e-7:
+            bend = Y - float(np.dot(Y, direction)) * direction
+        bend = unit(bend)
+        along = (upper_length**2 - forearm_length**2 + distance**2) / (2.0 * distance)
+        height = math.sqrt(max(upper_length**2 - along**2, 0.0))
+        elbow = shoulder + direction * along + bend * height
+        self._set_arm(
+            side, root, G, world, local,
+            unit(elbow - shoulder), unit(wrist_target - elbow), grip=True,
+        )
+
     def movement_progress(self, frame_index: int, kind: str):
         seconds = frame_index / FPS
         if kind in {"treadmill-run", "stationary-bike"}:
@@ -275,6 +300,8 @@ class ExerciseRenderer:
             torso_bend = .50 * p
         elif kind == "stationary-bike":
             torso_bend = .18
+        elif kind == "fly":
+            torso_bend = -.06
         if abs(torso_bend) > 1e-8:
             world["spine_01"] = G @ rot(Y, torso_bend)
             world["neck_01"] = G @ rot(Y, torso_bend * .50)
@@ -313,6 +340,12 @@ class ExerciseRenderer:
             elif kind in {"lat-pulldown", "seated-row", "abdominal-machine"}:
                 knee_target = hip + V(.28, 0, -.34)
                 ankle_target = knee_target + V(.34, 0, -.28)
+            elif kind == "fly":
+                # Coxas quase horizontais e canelas aproximadamente verticais:
+                # flexão de joelho próxima de 100 graus para uma posição sentada.
+                knee_target = hip + V(.40, 0, -.07)
+                ankle_target = knee_target + V(.05, 0, -.40)
+                foot_dir = V(1, 0, -.45)
             elif kind == "incline-bench":
                 # Pés firmes no chão: coxas seguem para a frente, joelhos
                 # flexionados perto de 90 graus e canelas quase verticais.
@@ -322,7 +355,7 @@ class ExerciseRenderer:
                 # Corrige a orientação herdada do rig: dedos apontam para a
                 # frente, quase paralelos ao chão, com discreta rotação externa.
                 foot_dir = V(.50, s * .16, -.866)
-            elif kind in {"bench", "fly", "leg-press", "leg-curl"}:
+            elif kind in {"bench", "leg-press", "leg-curl"}:
                 knee_target = hip + V(.02, 0, -.43)
                 ankle_target = knee_target + V(.02, 0, -.42)
 
@@ -341,8 +374,14 @@ class ExerciseRenderer:
                 upper = V(-.05, s * .88, -.48)
                 forearm = lerp(V(.58, -s * .28, .42), V(.72, -s * .24, .18), p)
             elif kind == "fly":
-                upper = lerp(V(.05, s * .95, -.12), V(.14, s * .38, -.68), p)
-                forearm = lerp(V(.08, s * .92, .12), V(.36, s * .72, .38), p)
+                # Movimento de adução horizontal: arco simétrico em torno do
+                # ombro, com cotovelos discretamente flexionados e pegada firme.
+                shoulder = self.joint_transforms(root, world, local)[1][f"upperarm_{side}"]
+                theta = lerp(math.radians(84), math.radians(18), p)
+                radius = .96 * (self.upper_length[side] + self.forearm_length[side])
+                wrist_target = shoulder + G @ V(radius * math.cos(theta), s * radius * math.sin(theta), 0)
+                self._set_arm_to_target(side, root, G, world, local, wrist_target)
+                continue
             elif kind == "shoulder-press":
                 upper = V(.05, s * .50, .86)
                 forearm = lerp(V(.10, -s * .50, .78), V(.05, -s * .14, .98), p)
@@ -461,7 +500,7 @@ class ExerciseRenderer:
         hand_l, hand_r = joints["hand_l"], joints["hand_r"]
         hand_mid = (hand_l + hand_r) / 2
 
-        if kind in {"bench", "incline-bench", "fly"}:
+        if kind in {"bench", "incline-bench"}:
             if kind == "incline-bench":
                 pad(V(.24, 0, .20), V(.42, .22, .055))
                 # O encosto sobe em direção à cabeça e encontra o assento sem degrau.
@@ -478,9 +517,30 @@ class ExerciseRenderer:
             if kind == "bench":
                 barbell(hand_mid + V(.04, 0, .02))
             else:
-                # Supino inclinado e crucifixo usam um halter independente em cada mão.
                 dumbbell(hand_l)
                 dumbbell(hand_r)
+
+        elif kind == "fly":
+            # Máquina peitoral sentada, com encosto, assento e braços articulados.
+            pad(V(-.10, 0, .62), V(.29, .25, .055))
+            pad(V(-.18, 0, 1.06), V(.05, .25, .39))
+            for side in (-1, 1):
+                rod(V(-.18, side * .18, .10), V(-.18, side * .18, .56), .035, (.13, .15, .18))
+                rod(V(-.18, side * .18, .10), V(.20, side * .18, .10), .032, (.13, .15, .18))
+                rod(V(-.45, side * .68, .08), V(-.45, side * .68, 1.68), .05, (.10, .12, .15))
+                rod(V(-.45, side * .68, .08), V(.12, side * .68, .08), .04, (.10, .12, .15))
+            rod(V(-.45, -.68, 1.68), V(-.45, .68, 1.68), .045, (.12, .14, .17))
+            for side_name, side in (("l", 1), ("r", -1)):
+                shoulder = joints[f"upperarm_{side_name}"]
+                hand = joints[f"hand_{side_name}"]
+                pivot = shoulder + V(-.12, 0, 0)
+                lever_end = hand + V(-.12, 0, 0)
+                rod(V(-.45, side * .68, 1.42), pivot + V(0, side * .22, 0), .04, (.15, .17, .20))
+                rod(pivot - Z * .09, pivot + Z * .09, .055, (.17, .19, .22))
+                rod(pivot, lever_end, .027, (.24, .27, .30))
+                rod(lever_end, hand, .018, (.55, .58, .62))
+                rod(hand - Z * .12, hand + Z * .12, .031, (.09, .11, .14))
+                rod(hand + Z * .09, hand + Z * .125, .036, (.22, .24, .27))
 
         elif kind in BARBELLS:
             barbell(hand_mid)
@@ -609,6 +669,35 @@ class ExerciseRenderer:
             assert abs(np.linalg.norm(joints[f"foot_{side}"]-joints[f"calf_{side}"])-self.shank_length[side]) < 2e-4
             assert abs(np.linalg.norm(joints[f"lowerarm_{side}"]-joints[f"upperarm_{side}"])-self.upper_length[side]) < 2e-4
             assert abs(np.linalg.norm(joints[f"hand_{side}"]-joints[f"lowerarm_{side}"])-self.forearm_length[side]) < 2e-4
+            if slug == "crucifixo":
+                shoulder = joints[f"upperarm_{side}"]
+                elbow = joints[f"lowerarm_{side}"]
+                hand = joints[f"hand_{side}"]
+                wrist_radius = np.linalg.norm(hand - shoulder)
+                expected_radius = .96 * (self.upper_length[side] + self.forearm_length[side])
+                assert abs(wrist_radius - expected_radius) < 2e-3, (
+                    f"{slug}: {side} wrist left its machine-arm arc at p={p:.2f}"
+                )
+                upper = unit(elbow - shoulder)
+                forearm = unit(hand - elbow)
+                elbow_angle = math.degrees(math.acos(float(np.clip(np.dot(-upper, forearm), -1, 1))))
+                assert 140 <= elbow_angle <= 155, (
+                    f"{slug}: {side} elbow angle {elbow_angle:.1f}° outside 140°–155°"
+                )
+                thigh = unit(joints[f"calf_{side}"] - joints[f"thigh_{side}"])
+                shank = unit(joints[f"foot_{side}"] - joints[f"calf_{side}"])
+                knee_angle = math.degrees(math.acos(float(np.clip(np.dot(-thigh, shank), -1, 1))))
+                assert 90 <= knee_angle <= 115, (
+                    f"{slug}: {side} seated knee angle {knee_angle:.1f}° outside 90°–115°"
+                )
+                ankle_height = float(joints[f"foot_{side}"][2])
+                toe_height = float(joints[f"ball_{side}"][2])
+                assert .08 <= ankle_height <= .30, (
+                    f"{slug}: {side} ankle height is not consistent with the seated foot position ({ankle_height:.3f} m)"
+                )
+                assert -.03 <= toe_height <= .20, (
+                    f"{slug}: {side} foot/toe lost near-floor contact ({toe_height:.3f} m)"
+                )
             if slug == "supino-inclinado" and p in (0, 1):
                 upper = unit(joints[f"lowerarm_{side}"] - joints[f"upperarm_{side}"])
                 forearm = unit(joints[f"hand_{side}"] - joints[f"lowerarm_{side}"])
@@ -634,9 +723,14 @@ class ExerciseRenderer:
                         f"{slug}: {side} {bone} is not near floor level "
                         f"(z={joints[f'{bone}_{side}'][2]:.3f})"
                     )
+        if slug == "crucifixo":
+            hand_gap = float(np.linalg.norm(joints["hand_l"] - joints["hand_r"]))
+            assert hand_gap >= .16, f"{slug}: the two machine grips overlap ({hand_gap:.3f} m)"
         return joints
 
     def studio_for(self, kind):
+        if kind == "fly":
+            return Studio(azimuth=-24, elevation=9, target=(0,0,.82), height=2.05, dist=6.0)
         if kind == "incline-bench":
             # Perspectiva frontal oblíqua um pouco elevada para mostrar cotovelos,
             # punhos e trajetória dos dois halteres sem esconder o tronco.
@@ -712,8 +806,9 @@ def main():
         print("Supported: "+", ".join(EXERCISES))
         raise SystemExit(2)
     slug=sys.argv[1]
-    for p in (0,.5,1):
-        renderer.check_pose(slug,p,0)
+    progress_samples = np.linspace(0.0, 1.0, 21) if slug == "crucifixo" else (0.0, .5, 1.0)
+    for p in progress_samples:
+        renderer.check_pose(slug, float(p), 0)
     renderer.generate(slug)
 
 
