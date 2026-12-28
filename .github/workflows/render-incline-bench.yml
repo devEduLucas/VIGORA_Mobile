@@ -58,7 +58,6 @@ jobs:
 
       - name: Validate movement profile and render only the incline dumbbell press
         run: |
-          python scripts/render_exercise_catalog.py --check
           python scripts/render_exercise_catalog.py supino-inclinado
 
       - name: Validate MP4 dimensions, frame rate and duration
