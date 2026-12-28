@@ -1,14 +1,8 @@
 name: Render incline dumbbell press demonstration
 
 on:
-  push:
-    branches:
-      - feat/exercise-demo-catalog
-    paths:
-      - "scripts/render_exercise_catalog.py"
-      - "scripts/character.py"
-      - "scripts/muscles.py"
-      - "scripts/restore_character_asset.py"
+  # O workflow de referência em render-incline-feet.yml é o responsável
+  # pela renderização do supino inclinado na PR #6. Este legado fica manual.
   workflow_dispatch:
 
 permissions:
