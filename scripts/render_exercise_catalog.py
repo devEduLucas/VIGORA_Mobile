@@ -275,8 +275,9 @@ class ExerciseRenderer:
     def pose(self, slug: str, p: float, cycle: float):
         kind = EXERCISES[slug]
         if kind == "leg-press":
-            # Tronco sentado, com inclinação para trás e apoio contínuo do dorso.
-            angle = -math.radians(18.0)
+            # Tronco reclinado cerca de 45° em relação à vertical, conforme o
+            # encosto da máquina mostrado na referência.
+            angle = -math.radians(45.0)
         elif kind in HORIZONTAL_SUPINE:
             angle = -math.pi / 2
         elif kind in INCLINED_SUPINE:
