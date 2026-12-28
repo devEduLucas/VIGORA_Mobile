@@ -20,7 +20,6 @@ export function WorkoutHeroCard({ workout }: { workout: WorkoutSummary }) {
   const days = detail?.days ?? [];
   const day = days.find((item) => item.id === dayId) ?? days[0];
   const total = days.reduce((sum, item) => sum + item.exercises.length, 0);
-  const ready = Boolean(day?.exercises.length);
   const open = () => router.push({ pathname: "/(app)/workout/[id]", params: { id: workout.id } });
 
   return (
@@ -49,15 +48,6 @@ export function WorkoutHeroCard({ workout }: { workout: WorkoutSummary }) {
           <Text style={styles.dayName}>{day.name}</Text>
         </>
       ) : null}
-
-      <Pressable
-        accessibilityRole="button"
-        onPress={() => ready ? router.push({ pathname: "/(app)/session/[id]", params: { id: workout.id, dayId: day.id } }) : open()}
-        style={({ pressed }) => [styles.cta, pressed && styles.pressed]}
-      >
-        <Ionicons name={ready ? "play" : "add"} size={18} color={colors.background} />
-        <Text style={styles.ctaText}>{ready ? "Treinar agora" : "Montar treino"}</Text>
-      </Pressable>
     </View>
   );
 }
@@ -68,7 +58,6 @@ const styles = StyleSheet.create({
   watermark: { position: "absolute", right: -30, top: -20, opacity: 0.07, transform: [{ rotate: "-25deg" }] },
   head: { flexDirection: "row", alignItems: "center", gap: 10 },
   flex: { flex: 1, gap: 6 },
-  pressed: { opacity: 0.75, transform: [{ scale: 0.985 }] },
   status: { color: colors.primary, fontSize: 11, fontWeight: "900", letterSpacing: 1.5 },
   name: { color: colors.text, fontSize: 30, lineHeight: 35, fontWeight: "900", fontStyle: "italic", textTransform: "uppercase" },
   meta: { color: colors.textMuted, fontSize: 12 },
@@ -78,6 +67,5 @@ const styles = StyleSheet.create({
   dayText: { color: colors.textMuted, fontSize: 14, fontWeight: "900" },
   dayTextActive: { color: colors.primary },
   dayName: { color: colors.text, fontSize: 14, fontWeight: "700" },
-  cta: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, minHeight: 52, borderRadius: 16, backgroundColor: colors.primary },
-  ctaText: { color: colors.background, fontSize: 15, fontWeight: "900" },
+  pressed: { opacity: 0.75, transform: [{ scale: 0.985 }] },
 });

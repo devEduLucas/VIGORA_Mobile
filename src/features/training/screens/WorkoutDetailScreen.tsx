@@ -36,6 +36,7 @@ export function WorkoutDetailScreen() {
   const [exerciseResults, setExerciseResults] = useState<ExerciseSummary[]>([]);
   const [selectedExercise, setSelectedExercise] = useState<ExerciseDetail | null>(null);
   const [variationId, setVariationId] = useState("");
+  const [sets, setSets] = useState<string[]>([""]);
   const [loadingExercise, setLoadingExercise] = useState(false);
   const [savingExercise, setSavingExercise] = useState(false);
 
@@ -106,6 +107,7 @@ export function WorkoutDetailScreen() {
       setExerciseResults([]);
       setExerciseQuery(exercise.name);
       setVariationId(detail.variations?.[0]?.id || "");
+      setSets([""]);
     } catch (reason) {
       setError(reason instanceof ApiError ? reason.message : "Não foi possível abrir as variações.");
     } finally {
@@ -113,19 +115,19 @@ export function WorkoutDetailScreen() {
     }
   }
 
+  const setsReady = sets.every((reps) => Number(reps) > 0);
+
   async function addExercise() {
-    if (!exerciseDayId || !variationId) return;
+    if (!exerciseDayId || !variationId || !setsReady) return;
     setSavingExercise(true);
     try {
       const updated = await api.post<WorkoutDetail>("/workout-days/" + exerciseDayId + "/exercises", {
         variationId,
         defaultRestSeconds: 60,
         notes: null,
-        prescriptions: [
-          { order: 1, repsMin: 10, repsMax: 12, targetLoadKg: null, restSeconds: 60, durationSeconds: null, distanceMeters: null, targetRpe: null, notes: null },
-          { order: 2, repsMin: 10, repsMax: 12, targetLoadKg: null, restSeconds: 60, durationSeconds: null, distanceMeters: null, targetRpe: null, notes: null },
-          { order: 3, repsMin: 10, repsMax: 12, targetLoadKg: null, restSeconds: 60, durationSeconds: null, distanceMeters: null, targetRpe: null, notes: null },
-        ],
+        prescriptions: sets.map((reps, index) => ({
+          order: index + 1, repsMin: Number(reps), repsMax: Number(reps), targetLoadKg: null, restSeconds: 60, durationSeconds: null, distanceMeters: null, targetRpe: null, notes: null,
+        })),
       });
       setWorkout(updated);
       setExerciseDayId(null);
@@ -190,9 +192,11 @@ export function WorkoutDetailScreen() {
                 {day.notes ? <Text style={styles.description}>{day.notes}</Text> : null}
 
                 {day.exercises?.length ? day.exercises.map((exercise, index) => {
-                  const sets = exercise.prescriptions?.length || 0;
-                  const first = exercise.prescriptions?.[0];
-                  const reps = first?.repsMin ? (first.repsMax && first.repsMax !== first.repsMin ? first.repsMin + "–" + first.repsMax : String(first.repsMin)) : "";
+                  const count = exercise.prescriptions?.length || 0;
+                  const values = (exercise.prescriptions ?? []).map((item) =>
+                    item.repsMin && item.repsMax && item.repsMax !== item.repsMin ? item.repsMin + "–" + item.repsMax : String(item.repsMin ?? "-"));
+                  const same = values.every((value) => value === values[0]);
+                  const hasReps = exercise.prescriptions?.some((item) => item.repsMin);
                   return (
                     <View key={exercise.id} style={styles.row}>
                       <Text style={styles.index}>{index + 1}</Text>
@@ -201,8 +205,8 @@ export function WorkoutDetailScreen() {
                         <Text style={styles.meta}>{exercise.variationName}</Text>
                       </View>
                       <View style={styles.sets}>
-                        <Text style={styles.setsValue}>{reps ? sets + " × " + reps : sets}</Text>
-                        <Text style={styles.meta}>{reps ? "séries × reps" : "séries"}</Text>
+                        <Text style={styles.setsValue}>{!hasReps ? count : same ? count + " × " + values[0] : values.join(" / ")}</Text>
+                        <Text style={styles.meta}>{!hasReps ? "séries" : same ? "séries × reps" : "reps por série"}</Text>
                       </View>
                     </View>
                   );
@@ -251,12 +255,38 @@ export function WorkoutDetailScreen() {
         title="Adicionar exercício"
         error={error}
         onClose={closeExercise}
-        footer={<ActionButton title={savingExercise ? "Adicionando..." : "Adicionar à ficha"} onPress={addExercise} disabled={savingExercise || !variationId} />}
+        footer={<ActionButton title={savingExercise ? "Adicionando..." : "Adicionar à ficha"} onPress={addExercise} disabled={savingExercise || !variationId || !setsReady} />}
       >
         <TextInput value={exerciseQuery} onChangeText={searchExercises} placeholder="Buscar exercício" placeholderTextColor={colors.placeholder} style={inputStyle} />
         {loadingExercise ? <LoadingState label="Buscando..." /> : null}
         {selectedExercise ? (
           <>
+            <Text style={styles.meta}>Repetições de cada série</Text>
+            <View style={styles.setGrid}>
+              {sets.map((reps, index) => (
+                <View key={index} style={styles.setBox}>
+                  <Text style={styles.meta}>Série {index + 1}</Text>
+                  <TextInput
+                    value={reps}
+                    onChangeText={(value) => setSets((current) => current.map((item, i) => (i === index ? value.replace(/\D/g, "") : item)))}
+                    accessibilityLabel={"Repetições da série " + (index + 1)}
+                    keyboardType="number-pad"
+                    maxLength={3}
+                    style={[inputStyle, styles.setInput]}
+                  />
+                </View>
+              ))}
+            </View>
+            <View style={styles.setActions}>
+              <Pressable accessibilityRole="button" onPress={() => setSets((current) => [...current, ""])} hitSlop={8}>
+                <Text style={[styles.chipText, styles.link]}>Adicionar série</Text>
+              </Pressable>
+              {sets.length > 1 ? (
+                <Pressable accessibilityRole="button" onPress={() => setSets((current) => current.slice(0, -1))} hitSlop={8}>
+                  <Text style={styles.chipText}>Remover última</Text>
+                </Pressable>
+              ) : null}
+            </View>
             <Text style={styles.meta}>Variações de {selectedExercise.name}</Text>
             {selectedExercise.variations?.map((variation) => {
               const selected = variationId === variation.id;
@@ -311,7 +341,11 @@ const styles = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", gap: 14, paddingVertical: 15, borderBottomWidth: 1, borderBottomColor: colors.border },
   index: { width: 22, color: colors.primary, fontSize: 14, fontWeight: "800" },
   exerciseName: { color: colors.text, fontSize: 15, fontWeight: "700" },
-  sets: { alignItems: "flex-end", gap: 3 },
+  sets: { maxWidth: "42%", alignItems: "flex-end", gap: 3 },
+  setGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  setBox: { width: 72, gap: 4 },
+  setInput: { textAlign: "center", paddingHorizontal: 4 },
+  setActions: { flexDirection: "row", gap: 24, paddingVertical: 4 },
   setsValue: { color: colors.text, fontSize: 14, fontWeight: "800", fontVariant: ["tabular-nums"] },
   addExercise: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, minHeight: 50, marginTop: 16, borderRadius: 15, borderWidth: 1, borderStyle: "dashed", borderColor: colors.borderStrong },
   footer: { paddingHorizontal: 20, paddingVertical: 12, borderTopWidth: 1, borderTopColor: colors.border },
