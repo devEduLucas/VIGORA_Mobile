@@ -266,8 +266,8 @@ class ExerciseRenderer:
             angle = .10 if kind == "stationary-bike" else 0.0
         G = rot(Y, angle)
         if kind == "shoulder-press":
-            # Quadril mais baixo para assento real e pernas com joelhos flexionados.
-            root_z = -.35
+            # Assento mais baixo para manter as plantas dos pés próximas ao piso.
+            root_z = -.43
         elif kind in SEATED:
             root_z = -.19
         elif kind in HORIZONTAL_SUPINE or kind in HORIZONTAL_PRONE:
@@ -515,11 +515,11 @@ class ExerciseRenderer:
 
         elif kind == "shoulder-press":
             # Banco com assento e encosto quase vertical, alinhado ao tronco.
-            pad(V(0, 0, .48), V(.43, .30, .055))
-            pad(V(-.16, 0, .95), V(.055, .30, .42), rotation=rot(Y, -.08))
+            pad(V(0, 0, .40), V(.43, .30, .055))
+            pad(V(-.16, 0, .87), V(.055, .30, .42), rotation=rot(Y, -.08))
             for side in (-1, 1):
-                rod(V(-.20, side * .22, .47), V(-.25, side * .22, .87), .035, (.13, .15, .18))
-                rod(V(-.20, side * .22, .47), V(-.20, side * .22, .10), .04, (.10, .12, .15))
+                rod(V(-.20, side * .22, .39), V(-.25, side * .22, .79), .035, (.13, .15, .18))
+                rod(V(-.20, side * .22, .39), V(-.20, side * .22, .10), .04, (.10, .12, .15))
                 rod(V(-.58, side * .22, .10), V(.38, side * .22, .10), .035, (.10, .12, .15))
 
             # O eixo de cada halter cruza o centro da palma, e não a articulação do punho.
