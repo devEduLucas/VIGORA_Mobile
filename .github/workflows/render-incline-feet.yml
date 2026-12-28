@@ -1,9 +1,9 @@
-name: Render incline press with grounded feet
+name: Render supino inclinado from visual reference
 
 on:
   push:
     branches:
-      - fix/exercise-supino-inclinado-feet
+      - feat/exercise-demo-catalog
     paths:
       - "scripts/render_exercise_catalog.py"
       - "scripts/character.py"
@@ -16,12 +16,12 @@ permissions:
   contents: write
 
 concurrency:
-  group: incline-press-grounded-feet-${{ github.ref }}
+  group: incline-press-reference-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   render:
-    name: Validate and render supino inclinado
+    name: Validate and render only supino-inclinado
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
@@ -29,10 +29,10 @@ jobs:
       LIBGL_ALWAYS_SOFTWARE: "1"
       MESA_LOADER_DRIVER_OVERRIDE: llvmpipe
     steps:
-      - name: Checkout the exercise-specific branch
+      - name: Checkout PR #6 catalog branch
         uses: actions/checkout@v4
         with:
-          ref: fix/exercise-supino-inclinado-feet
+          ref: feat/exercise-demo-catalog
 
       - name: Checkout pinned MPFB2 character assets
         uses: actions/checkout@v4
@@ -57,7 +57,10 @@ jobs:
       - name: Restore and verify the unchanged character
         run: python scripts/restore_character_asset.py
 
-      - name: Validate the incline press leg and arm poses, then render only this exercise
+      - name: Validate all reference poses for the incline press
+        run: python scripts/render_exercise_catalog.py --check-one supino-inclinado
+
+      - name: Render only the incline dumbbell press
         run: python scripts/render_exercise_catalog.py supino-inclinado
 
       - name: Validate MP4 properties
@@ -73,25 +76,33 @@ jobs:
           test "$fps" = "60/1"
           python -c "assert 6.1 <= float('$duration') <= 6.3, '$duration'"
 
-      - name: Commit only the corrected incline press video
+      - name: Upload rendered video for visual review
+        uses: actions/upload-artifact@v4
+        with:
+          name: supino-inclinado-reference-preview
+          path: assets/exercises/supino-inclinado.mp4
+          if-no-files-found: error
+          retention-days: 3
+
+      - name: Commit only the corrected incline press video to PR #6
         shell: bash
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add assets/exercises/supino-inclinado.mp4
           if git diff --cached --quiet; then
-            echo "Incline press video is already up to date."
+            echo "The current incline press video is already up to date."
             exit 0
           fi
-          git commit -m "fix(training): render incline press with grounded feet"
-          git fetch origin fix/exercise-supino-inclinado-feet
+          git commit -m "fix(training): rebuild incline press from reference"
+          git fetch origin feat/exercise-demo-catalog
           for path in scripts/render_exercise_catalog.py scripts/character.py scripts/muscles.py scripts/restore_character_asset.py; do
             local_script="$(git rev-parse "HEAD:$path")"
-            remote_script="$(git rev-parse "origin/fix/exercise-supino-inclinado-feet:$path")"
+            remote_script="$(git rev-parse "origin/feat/exercise-demo-catalog:$path")"
             if [ "$local_script" != "$remote_script" ]; then
               echo "Rendering source changed while the job was running ($path); refusing to publish a stale video."
               exit 1
             fi
           done
-          git rebase origin/fix/exercise-supino-inclinado-feet
-          git push origin HEAD:fix/exercise-supino-inclinado-feet
+          git rebase origin/feat/exercise-demo-catalog
+          git push origin HEAD:feat/exercise-demo-catalog
