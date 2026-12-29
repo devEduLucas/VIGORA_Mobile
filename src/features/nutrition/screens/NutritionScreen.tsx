@@ -18,20 +18,17 @@ import {
   LoadingState,
   MetricBar,
   AppScreenHeader,
-  SectionHeading,
 } from "../../../shared/components/app/AppUi";
 import { api, ApiError, toQuery } from "../../../shared/api/apiClient";
 import {
   ApiPage,
-  FoodDetail,
-  FoodSummary,
   MealSummary,
   NutritionDailySummary,
   NutritionGoal,
 } from "../../../shared/api/models";
 import { colors } from "../../../shared/theme/colors";
 import { NutritionAiMealModal } from "../components/NutritionAiMealModal";
-import { formatDate, formatMealType, todayLocalDate } from "../../../shared/utils/format";
+import { formatDate, todayLocalDate } from "../../../shared/utils/format";
 
 const WEEKLY_TARGET_NOTE = "VIGORA_WEEKLY_KCAL=";
 
@@ -45,12 +42,6 @@ const MEAL_TYPES = [
 ] as const;
 
 type MealTypeValue = (typeof MEAL_TYPES)[number]["value"];
-
-interface MealFoodDraft {
-  food: FoodDetail;
-  quantity: number;
-  caloriesKcal: number | null;
-}
 
 function formatKcal(value: number | null | undefined): string {
   const safeValue = typeof value === "number" && Number.isFinite(value) ? value : 0;
@@ -139,19 +130,9 @@ export function NutritionScreen() {
   const [weeklyUnavailable, setWeeklyUnavailable] = useState(false);
   const [mealsUnavailable, setMealsUnavailable] = useState(false);
 
-  const [mealModal, setMealModal] = useState(false);
   const [nutritionAiModal, setNutritionAiModal] = useState(false);
+  const [nutritionAiMealType, setNutritionAiMealType] = useState<MealTypeValue>("ALMOCO");
   const [goalModal, setGoalModal] = useState(false);
-  const [mealName, setMealName] = useState("");
-  const [mealType, setMealType] = useState<MealTypeValue>("ALMOCO");
-  const [foodSearch, setFoodSearch] = useState("");
-  const [foods, setFoods] = useState<FoodSummary[]>([]);
-  const [selectedFood, setSelectedFood] = useState<FoodDetail | null>(null);
-  const [mealItems, setMealItems] = useState<MealFoodDraft[]>([]);
-  const [quantity, setQuantity] = useState("100");
-  const [searchingFoods, setSearchingFoods] = useState(false);
-  const [loadingFoodDetail, setLoadingFoodDetail] = useState(false);
-  const [savingMeal, setSavingMeal] = useState(false);
 
   const [calorieTarget, setCalorieTarget] = useState("");
   const [proteinTarget, setProteinTarget] = useState("");
@@ -162,7 +143,6 @@ export function NutritionScreen() {
   const [savingGoal, setSavingGoal] = useState(false);
 
   const loadSequence = useRef(0);
-  const searchSequence = useRef(0);
 
   const load = useCallback(async () => {
     const requestId = ++loadSequence.current;
@@ -259,41 +239,6 @@ export function NutritionScreen() {
     load();
   }, [load]);
 
-  useEffect(() => {
-    const requestId = ++searchSequence.current;
-    const query = foodSearch.trim();
-
-    if (!mealModal || selectedFood || query.length < 2) {
-      setFoods([]);
-      setSearchingFoods(false);
-      return;
-    }
-
-    const timeout = setTimeout(async () => {
-      setSearchingFoods(true);
-      try {
-        const result = await api.get<ApiPage<FoodSummary>>(
-          "/nutrition/foods" + toQuery({ q: query, page: 0, size: 15 })
-        );
-        if (requestId === searchSequence.current) {
-          setFoods(result.content || []);
-        }
-      } catch (reason) {
-        if (requestId === searchSequence.current) {
-          setError(
-            reason instanceof ApiError
-              ? reason.message
-              : "Não foi possível buscar alimentos."
-          );
-        }
-      } finally {
-        if (requestId === searchSequence.current) setSearchingFoods(false);
-      }
-    }, 260);
-
-    return () => clearTimeout(timeout);
-  }, [foodSearch, mealModal, selectedFood]);
-
   const goal = summary?.goal || null;
   const calories = summary?.caloriesKcal || 0;
   const weeklyTarget = getWeeklyTarget(goal);
@@ -304,103 +249,9 @@ export function NutritionScreen() {
 
   const todayMeals = useMemo(() => meals, [meals]);
 
-  const selectedEnergyPer100 = selectedFood?.nutrients.find(
-    (nutrient) => nutrient.code === "ENERGY_KCAL"
-  )?.quantityPer100;
-  const selectedQuantity = parseAmount(quantity);
-  const previewCalories = selectedFood && selectedEnergyPer100 != null && selectedQuantity > 0
-    ? (selectedEnergyPer100 * selectedQuantity) / 100
-    : null;
-  const draftCalories = mealItems.reduce(
-    (sum, item) => sum + (item.caloriesKcal ?? 0),
-    0
-  );
-  const hasIncompleteCalories = mealItems.some((item) => item.caloriesKcal == null);
-
-  function openMealModal(type: MealTypeValue = "ALMOCO") {
-    setMealName("");
-    setMealType(type);
-    setFoodSearch("");
-    setFoods([]);
-    setSelectedFood(null);
-    setMealItems([]);
-    setQuantity("100");
-    setMealModal(true);
-  }
-
-  async function chooseFood(food: FoodSummary) {
-    setLoadingFoodDetail(true);
-    setError("");
-    try {
-      const detail = await api.get<FoodDetail>(`/nutrition/foods/${food.id}`);
-      setSelectedFood(detail);
-      setQuantity("100");
-      setFoodSearch("");
-      setFoods([]);
-    } catch (reason) {
-      setError(
-        reason instanceof ApiError
-          ? reason.message
-          : "Não foi possível carregar os dados nutricionais deste alimento."
-      );
-    } finally {
-      setLoadingFoodDetail(false);
-    }
-  }
-
-  function addFoodToMeal() {
-    if (!selectedFood || selectedQuantity <= 0) return;
-
-    setMealItems((current) => [
-      ...current,
-      {
-        food: selectedFood,
-        quantity: selectedQuantity,
-        caloriesKcal: previewCalories,
-      },
-    ]);
-    setSelectedFood(null);
-    setFoodSearch("");
-    setQuantity("100");
-  }
-
-  async function createMeal() {
-    if (!mealItems.length || savingMeal) return;
-
-    setSavingMeal(true);
-    setError("");
-
-    try {
-      await api.post("/nutrition/meals", {
-        name: mealName.trim() || formatMealType(mealType),
-        type: mealType,
-        consumedAt: new Date().toISOString(),
-        notes: null,
-        items: mealItems.map((item) => ({
-          foodId: item.food.id,
-          portionId: null,
-          quantity: item.quantity,
-          unit: item.food.baseMeasure,
-        })),
-      });
-
-      setMealModal(false);
-      setMealName("");
-      setFoodSearch("");
-      setFoods([]);
-      setSelectedFood(null);
-      setMealItems([]);
-      setQuantity("100");
-      await load();
-    } catch (reason) {
-      setError(
-        reason instanceof ApiError
-          ? reason.message
-          : "Não foi possível registrar a refeição."
-      );
-    } finally {
-      setSavingMeal(false);
-    }
+  function openNutritionAiModal(type: MealTypeValue = "ALMOCO") {
+    setNutritionAiMealType(type);
+    setNutritionAiModal(true);
   }
 
   function openGoalModal() {
@@ -654,11 +505,21 @@ export function NutritionScreen() {
           </View>
 
           <View>
-            <SectionHeading
-              title="Diário alimentar"
-              action="Adicionar refeição +"
-              onAction={() => openMealModal("ALMOCO")}
-            />
+            <View style={styles.mealSectionHeader}>
+              <Text style={styles.mealSectionTitle}>Diário alimentar</Text>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Adicionar refeição com IA Gemini"
+                onPress={() => openNutritionAiModal("ALMOCO")}
+                style={({ pressed }) => [styles.geminiAction, pressed && styles.pressed]}
+              >
+                <Ionicons name="sparkles" size={15} color={colors.primary} />
+                <View style={styles.geminiActionCopy}>
+                  <Text style={styles.geminiActionText}>Adicionar com IA</Text>
+                  <Text style={styles.geminiActionProvider}>GEMINI</Text>
+                </View>
+              </Pressable>
+            </View>
             <View style={styles.mealList}>
               {MEAL_TYPES.map((type) => {
                 const typeMeals = todayMeals.filter((meal) => meal.type === type.value);
@@ -677,7 +538,7 @@ export function NutritionScreen() {
                     key={type.value}
                     accessibilityRole="button"
                     accessibilityLabel={`Adicionar ${type.label.toLowerCase()}`}
-                    onPress={() => openMealModal(type.value)}
+                    onPress={() => openNutritionAiModal(type.value)}
                     style={({ pressed }) => pressed && styles.pressed}
                   >
                     <AppCard style={styles.mealCard}>
@@ -714,236 +575,12 @@ export function NutritionScreen() {
         </>
       )}
 
-      <Modal
-        visible={mealModal}
-        animationType="slide"
-        transparent
-        onRequestClose={() => setMealModal(false)}
-      >
-        <View style={styles.modalBackdrop}>
-          <View style={[styles.modalCard, styles.mealModal]}>
-            <View style={styles.modalHandle} />
-            <Text style={styles.modalEyebrow}>DIÁRIO ALIMENTAR</Text>
-            <Text style={styles.modalTitle}>Adicionar refeição</Text>
-            <ScrollView
-              showsVerticalScrollIndicator={false}
-              keyboardShouldPersistTaps="handled"
-              contentContainerStyle={styles.modalScrollContent}
-            >
-              <TextInput
-                value={mealName}
-                onChangeText={setMealName}
-                placeholder="Nome da refeição (opcional)"
-                placeholderTextColor={colors.placeholder}
-                style={styles.modalInput}
-              />
-
-              <View style={styles.typeList}>
-                {MEAL_TYPES.map((type) => (
-                  <Pressable
-                    key={type.value}
-                    onPress={() => setMealType(type.value)}
-                    style={[
-                      styles.typeChip,
-                      mealType === type.value && styles.typeChipSelected,
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.typeChipText,
-                        mealType === type.value && styles.typeChipTextSelected,
-                      ]}
-                    >
-                      {type.shortLabel}
-                    </Text>
-                  </Pressable>
-                ))}
-              </View>
-
-              <ActionButton
-                title="Adicionar com IA"
-                onPress={() => {
-                  setMealModal(false);
-                  setNutritionAiModal(true);
-                }}
-                compact
-              />
-
-              <Text style={styles.fieldLabel}>OU ADICIONE MANUALMENTE</Text>
-              <TextInput
-                value={foodSearch}
-                onChangeText={(value) => {
-                  setFoodSearch(value);
-                  setSelectedFood(null);
-                }}
-                placeholder="Buscar no catálogo de alimentos..."
-                placeholderTextColor={colors.placeholder}
-                style={styles.modalInput}
-              />
-
-              {searchingFoods || loadingFoodDetail ? (
-                <View style={styles.searchLoading}>
-                  <Text style={styles.foodMeta}>
-                    {loadingFoodDetail ? "Carregando informações nutricionais..." : "Buscando alimentos..."}
-                  </Text>
-                </View>
-              ) : null}
-
-              {!selectedFood && foods.length ? (
-                <View style={styles.foodResults}>
-                  {foods.map((food) => (
-                    <Pressable
-                      key={food.id}
-                      style={styles.foodResult}
-                      onPress={() => chooseFood(food)}
-                    >
-                      <View style={{ flex: 1 }}>
-                        <Text style={styles.foodResultName}>{food.name}</Text>
-                        <Text style={styles.foodMeta}>
-                          {food.brand ? food.brand + " · " : ""}
-                          {food.category || "Alimento"}
-                        </Text>
-                      </View>
-                      <Text style={styles.foodResultUnit}>
-                        {food.baseMeasure === "ML" ? "ml" : "g"}
-                      </Text>
-                    </Pressable>
-                  ))}
-                </View>
-              ) : null}
-
-              {!selectedFood && foodSearch.trim().length >= 2 && !foods.length && !searchingFoods ? (
-                <Text style={styles.noFoodResults}>Nenhum alimento encontrado para essa busca.</Text>
-              ) : null}
-
-              {selectedFood ? (
-                <View style={styles.selectedFoodCard}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.selectedFoodName}>{selectedFood.name}</Text>
-                    <Text style={styles.foodMeta}>
-                      {selectedFood.sourceName || "Composição nutricional do catálogo"}
-                    </Text>
-                  </View>
-                  <Pressable
-                    onPress={() => setSelectedFood(null)}
-                    hitSlop={8}
-                  >
-                    <Text style={styles.removeFood}>Trocar</Text>
-                  </Pressable>
-                </View>
-              ) : null}
-
-              {selectedFood ? (
-                <View style={styles.portionCard}>
-                  <View style={styles.quantityRow}>
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.quantityLabel}>
-                        Quantidade ({selectedFood.baseMeasure === "ML" ? "ml" : "g"})
-                      </Text>
-                      <Text style={styles.quantityHelp}>
-                        Informe quanto você consumiu.
-                      </Text>
-                    </View>
-                    <TextInput
-                      value={quantity}
-                      onChangeText={setQuantity}
-                      keyboardType="decimal-pad"
-                      selectTextOnFocus
-                      style={styles.quantityInput}
-                    />
-                  </View>
-                  <View style={styles.previewRow}>
-                    <Text style={styles.previewLabel}>Calorias desta porção</Text>
-                    <Text style={styles.previewValue}>
-                      {previewCalories == null
-                        ? "Não informado"
-                        : `${formatKcal(previewCalories)} kcal`}
-                    </Text>
-                  </View>
-                  <ActionButton
-                    title="Adicionar alimento"
-                    onPress={addFoodToMeal}
-                    compact
-                    disabled={selectedQuantity <= 0}
-                  />
-                </View>
-              ) : null}
-
-              {mealItems.length ? (
-                <View style={styles.addedFoodsCard}>
-                  <View style={styles.addedFoodsHeader}>
-                    <Text style={styles.addedFoodsTitle}>Na sua refeição</Text>
-                    <Text style={styles.addedFoodsCount}>
-                      {mealItems.length} {mealItems.length === 1 ? "item" : "itens"}
-                    </Text>
-                  </View>
-                  {mealItems.map((item, index) => (
-                    <View key={`${item.food.id}-${index}`} style={styles.addedFoodRow}>
-                      <View style={{ flex: 1 }}>
-                        <Text style={styles.addedFoodName}>{item.food.name}</Text>
-                        <Text style={styles.foodMeta}>
-                          {item.quantity.toLocaleString("pt-BR")} {item.food.baseMeasure === "ML" ? "ml" : "g"}
-                        </Text>
-                      </View>
-                      <Text style={styles.addedFoodCalories}>
-                        {item.caloriesKcal == null
-                          ? "—"
-                          : `${formatKcal(item.caloriesKcal)} kcal`}
-                      </Text>
-                      <Pressable
-                        onPress={() =>
-                          setMealItems((current) => current.filter((_, itemIndex) => itemIndex !== index))
-                        }
-                        hitSlop={8}
-                        style={styles.removeItemButton}
-                      >
-                        <Text style={styles.removeItemText}>×</Text>
-                      </Pressable>
-                    </View>
-                  ))}
-                  <View style={styles.mealTotalRow}>
-                    <Text style={styles.mealTotalLabel}>Total da refeição</Text>
-                    <View style={{ alignItems: "flex-end" }}>
-                      <Text style={styles.mealTotalValue}>{formatKcal(draftCalories)} kcal</Text>
-                      {hasIncompleteCalories ? (
-                        <Text style={styles.incompleteHint}>Há itens sem valor calórico informado.</Text>
-                      ) : null}
-                    </View>
-                  </View>
-                </View>
-              ) : (
-                <Text style={styles.emptyMealHint}>
-                  Escolha um alimento e informe a quantidade para ver as calorias antes de registrar.
-                </Text>
-              )}
-            </ScrollView>
-
-            <ActionButton
-              title={savingMeal ? "Registrando..." : "Registrar refeição"}
-              onPress={createMeal}
-              disabled={savingMeal || mealItems.length === 0}
-            />
-            <Pressable
-              onPress={() => setMealModal(false)}
-              style={styles.cancelButton}
-            >
-              <Text style={styles.cancelText}>Cancelar</Text>
-            </Pressable>
-          </View>
-        </View>
-      </Modal>
-
       <NutritionAiMealModal
         visible={nutritionAiModal}
-        initialMealType={mealType}
-        initialMealName={mealName}
-        onClose={() => {
-          setNutritionAiModal(false);
-          setMealModal(true);
-        }}
+        initialMealType={nutritionAiMealType}
+        onClose={() => setNutritionAiModal(false)}
         onSaved={async () => {
           setNutritionAiModal(false);
-          setMealModal(false);
           await load();
         }}
       />
@@ -1226,6 +863,44 @@ const styles = StyleSheet.create({
     fontSize: 10,
     lineHeight: 15,
   },
+  mealSectionHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 8,
+    marginBottom: 12,
+  },
+  mealSectionTitle: {
+    color: colors.text,
+    fontSize: 16,
+    fontWeight: "800",
+    letterSpacing: -0.2,
+  },
+  geminiAction: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 7,
+    borderWidth: 1,
+    borderColor: "rgba(168,242,61,0.28)",
+    backgroundColor: colors.primaryMuted,
+    borderRadius: 12,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+  },
+  geminiActionCopy: {
+    gap: 1,
+  },
+  geminiActionText: {
+    color: colors.primary,
+    fontSize: 10,
+    fontWeight: "800",
+  },
+  geminiActionProvider: {
+    color: colors.textSubtle,
+    fontSize: 7,
+    fontWeight: "900",
+    letterSpacing: 1,
+  },
   mealList: {
     gap: 9,
   },
@@ -1310,9 +985,6 @@ const styles = StyleSheet.create({
     padding: 21,
     paddingBottom: 30,
     gap: 12,
-  },
-  mealModal: {
-    maxHeight: "93%",
   },
   modalHandle: {
     width: 42,
