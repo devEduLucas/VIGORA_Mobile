@@ -7,7 +7,7 @@
   <p>
     <a href="https://github.com/devEduLucas/VIGORA_Mobile/actions/workflows/mobile-ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/devEduLucas/VIGORA_Mobile/mobile-ci.yml?branch=main&label=Mobile%20CI&logo=githubactions" alt="Mobile CI"></a>
     <img src="https://img.shields.io/badge/React%20Native-0.88.2-20232A?logo=react" alt="React Native">
-    <img src="https://img.shields.io/badge/Expo-SDK%2058-000020?logo=expo" alt="Expo SDK 58">
+    <img src="https://img.shields.io/badge/Expo-SDK%2058-000020" alt="Expo SDK 58">
     <img src="https://img.shields.io/badge/TypeScript-6.0.3-3178C6?logo=typescript" alt="TypeScript">
     <img src="https://img.shields.io/badge/Platform-Android%20first-3DDC84?logo=android" alt="Android first">
   </p>
