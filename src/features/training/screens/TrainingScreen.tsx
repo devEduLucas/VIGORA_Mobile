@@ -26,6 +26,8 @@ import { useTheme, useThemedStyles } from "../../../shared/theme/ThemeProvider";
 type TrainingMode = "workouts" | "catalog";
 
 export function TrainingScreen() {
+  const styles = useThemedStyles(makeStyles);
+  const { colors } = useTheme();
   const [mode, setMode] = useState<TrainingMode>("workouts");
   const [workouts, setWorkouts] = useState<WorkoutSummary[]>([]);
   const [exercises, setExercises] = useState<ExerciseSummary[]>([]);
