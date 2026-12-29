@@ -4,9 +4,12 @@ import { router, useFocusEffect } from "expo-router";
 import { Ionicons } from "@react-native-vector-icons/ionicons";
 import { api } from "../../../shared/api/apiClient";
 import { WorkoutDetail, WorkoutSummary } from "../../../shared/api/models";
-import { colors } from "../../../shared/theme/colors";
+import type { ThemeColors } from "../../../shared/theme/colors";
+import { useTheme, useThemedStyles } from "../../../shared/theme/ThemeProvider";
 
 export function WorkoutHeroCard({ workout }: { workout: WorkoutSummary }) {
+  const styles = useThemedStyles(makeStyles);
+  const { colors } = useTheme();
   const [detail, setDetail] = useState<WorkoutDetail | null>(null);
   const [dayId, setDayId] = useState("");
 
@@ -52,7 +55,7 @@ export function WorkoutHeroCard({ workout }: { workout: WorkoutSummary }) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ThemeColors) => StyleSheet.create({
   card: { overflow: "hidden", padding: 20, gap: 14, borderRadius: 26, borderWidth: 2, borderColor: colors.primary, backgroundColor: colors.surfaceRaised },
   cardOff: { borderColor: colors.borderStrong },
   watermark: { position: "absolute", right: -30, top: -20, opacity: 0.07, transform: [{ rotate: "-25deg" }] },
