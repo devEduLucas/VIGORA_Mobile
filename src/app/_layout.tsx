@@ -83,7 +83,7 @@ function AppStartup() {
   return (
     <SafeAreaProvider>
       <View style={styles.root}>
-        <StatusBar barStyle={name === "dark" ? "light-content" : "dark-content"} />
+        <StatusBar barStyle={!introFinished || name === "dark" ? "light-content" : "dark-content"} />
         <View
           style={[
             styles.navigationLayer,
