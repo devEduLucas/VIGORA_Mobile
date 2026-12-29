@@ -14,7 +14,8 @@ import type { ViewStyle } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router } from "expo-router";
 import { VigoraLogo } from "../VigoraLogo";
-import { colors } from "../../theme/colors";
+import type { ThemeColors } from "../../theme/colors";
+import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
 
 export function AppPage({
   children,
@@ -344,7 +345,7 @@ export function InfoPill({ text }: { text: string }) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ThemeColors) => StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.background },
   stickyHeader: {
     paddingHorizontal: 20,
