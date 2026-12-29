@@ -14,6 +14,8 @@ const pop = (k: Track, s: number) => ({
 });
 
 function Shockwave({ k, start }: Scene) {
+  const styles = useThemedStyles(makeStyles);
+  const { colors } = useTheme();
   return (
     <Animated.View
       style={[styles.ring, {
@@ -25,6 +27,8 @@ function Shockwave({ k, start }: Scene) {
 }
 
 export function LogoScene({ k, start: s }: Scene) {
+  const styles = useThemedStyles(makeStyles);
+  const { colors } = useTheme();
   const stroke = (side: -1 | 1) => ({
     opacity: k([s, s + 200], [0, 1]),
     transform: [
@@ -74,6 +78,8 @@ const PLATES = [
 ];
 
 export function TrainingScene({ k, start: s }: Scene) {
+  const styles = useThemedStyles(makeStyles);
+  const { colors } = useTheme();
   return (
     <View style={styles.stage}>
       <Shockwave k={k} start={s + 600} />
@@ -102,6 +108,8 @@ export function TrainingScene({ k, start: s }: Scene) {
 
 // Aparelho: polia gira enquanto a pilha de pesos sobe.
 export function MachineScene({ k, start: s }: Scene) {
+  const styles = useThemedStyles(makeStyles);
+  const { colors } = useTheme();
   const reps = [s + 450, s + 700, s + 900, s + 1100, s + 1300];
   return (
     <View style={styles.stage}>
@@ -137,6 +145,8 @@ const FOODS = [
 ];
 
 export function NutritionScene({ k, start: s }: Scene) {
+  const styles = useThemedStyles(makeStyles);
+  const { colors } = useTheme();
   const cutlery = (side: -1 | 1) => ({ transform: [{ translateY: k([s + 200, s + 600], [side * 320, 0]) }] });
   return (
     <View style={styles.stage}>
@@ -188,6 +198,8 @@ const ICONS = [
 
 // Treino, nutrição e evolução orbitam, colidem e viram a logo.
 export function FinaleScene({ k, start: s }: Scene) {
+  const styles = useThemedStyles(makeStyles);
+  const { colors } = useTheme();
   return (
     <View style={styles.stage}>
       <Animated.View style={[styles.center, { transform: [{ rotate: k([s, s + 900], ["0deg", "300deg"]) }] }]}>
