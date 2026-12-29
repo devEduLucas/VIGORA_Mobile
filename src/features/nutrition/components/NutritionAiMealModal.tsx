@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { Ionicons } from "@react-native-vector-icons/ionicons";
 import {
   Modal,
   Pressable,
@@ -55,7 +56,6 @@ interface NutritionAiAnalysis {
 interface NutritionAiMealModalProps {
   visible: boolean;
   initialMealType: MealType;
-  initialMealName?: string;
   onClose: () => void;
   onSaved: () => Promise<void> | void;
 }
@@ -82,7 +82,6 @@ function sourceLabel(source: NutritionAiOption["source"]): string {
 export function NutritionAiMealModal({
   visible,
   initialMealType,
-  initialMealName = "",
   onClose,
   onSaved,
 }: NutritionAiMealModalProps) {
@@ -101,7 +100,7 @@ export function NutritionAiMealModal({
     if (!visible) return;
     setDescription("");
     setMealType(initialMealType);
-    setMealName(initialMealName);
+    setMealName("");
     setAnalysis(null);
     setSelectedOptions({});
     setQuantities({});
@@ -109,7 +108,7 @@ export function NutritionAiMealModal({
     setError("");
     setAnalyzing(false);
     setSaving(false);
-  }, [visible, initialMealType, initialMealName]);
+  }, [visible, initialMealType]);
 
   const selectedItems = useMemo(() => {
     if (!analysis) return [];
@@ -258,7 +257,10 @@ export function NutritionAiMealModal({
           <View style={styles.handle} />
           <View style={styles.header}>
             <View style={{ flex: 1 }}>
-              <Text style={styles.eyebrow}>NUTRIÇÃO INTELIGENTE</Text>
+              <View style={styles.eyebrowRow}>
+                <Ionicons name="sparkles" size={13} color={colors.primary} />
+                <Text style={styles.eyebrow}>GEMINI · NUTRIÇÃO INTELIGENTE</Text>
+              </View>
               <Text style={styles.title}>Adicionar com IA</Text>
               <Text style={styles.subtitle}>
                 Descreva o que você comeu. Revise os alimentos e as quantidades antes de registrar.
@@ -530,6 +532,10 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(0,0,0,0.76)",
   },
   sheet: {
+    width: "100%",
+    maxWidth: 620,
+    minWidth: 0,
+    alignSelf: "stretch",
     maxHeight: "96%",
     backgroundColor: colors.backgroundElevated,
     borderTopLeftRadius: 27,
@@ -552,6 +558,11 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "flex-start",
     gap: 12,
+  },
+  eyebrowRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
   },
   eyebrow: {
     color: colors.primary,
@@ -587,6 +598,8 @@ const styles = StyleSheet.create({
     lineHeight: 26,
   },
   scrollContent: {
+    width: "100%",
+    minWidth: 0,
     gap: 11,
     paddingBottom: 12,
   },
@@ -622,6 +635,11 @@ const styles = StyleSheet.create({
     color: colors.primary,
   },
   input: {
+    width: "100%",
+    maxWidth: "100%",
+    minWidth: 0,
+    alignSelf: "stretch",
+    flexShrink: 1,
     minHeight: 46,
     borderRadius: 13,
     borderWidth: 1,
