@@ -1,10 +1,10 @@
 import { ActivityIndicator, ImageBackground, StyleSheet, Text, View } from "react-native";
 import { router } from "expo-router";
+import { Ionicons } from "@react-native-vector-icons/ionicons";
 import {
   ActionButton,
   AppCard,
   AppPage,
-  EmptyState,
   ErrorNotice,
   LoadingState,
   MetricBar,
@@ -40,7 +40,7 @@ export function HomeScreen() {
     ? "Carregando seu treino..."
     : workout?.name ?? (workouts ? "Crie sua primeira ficha" : "Seus treinos");
   const heroDescription = workout
-    ? workout.description || `Versão ${workout.version}`
+    ? workout.description || ("Versão " + workout.version)
     : workouts
       ? "Organize seus exercícios por dia."
       : "";
@@ -112,12 +112,14 @@ export function HomeScreen() {
           <ErrorNotice message="Não foi possível carregar o resumo nutricional." onRetry={load} />
         ) : nutrition.itemCount <= 0 ? (
           <AppCard>
-            <EmptyState
-              title="Nenhuma refeição hoje"
-              description="Registre para acompanhar calorias e macronutrientes."
-              action="Registrar refeição"
-              onAction={goNutrition}
-            />
+            <View style={styles.mealEmpty}>
+              <View style={styles.mealIcon}>
+                <Ionicons name="restaurant-outline" size={26} color={colors.primary} />
+              </View>
+              <Text style={styles.mealTitle}>Nenhuma refeição hoje</Text>
+              <Text style={styles.mealText}>Registre para acompanhar calorias e macronutrientes.</Text>
+              <ActionButton title="Registrar refeição" onPress={goNutrition} />
+            </View>
           </AppCard>
         ) : (
           <AppCard>
@@ -142,7 +144,7 @@ export function HomeScreen() {
             ) : (
               sessions.slice(0, 3).map((session, index) => (
                 <View
-                  key={`${session.startedAt}-${index}`}
+                  key={session.startedAt + "-" + index}
                   accessible
                   style={[styles.session, index > 0 && styles.divider]}
                 >
@@ -169,6 +171,10 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
   heroTitle: { color: colors.white, fontSize: 28, lineHeight: 33, fontWeight: "900" },
   heroDescription: { color: "rgba(255,255,255,0.88)", fontSize: 14, lineHeight: 20 },
   actions: { flexDirection: "row", gap: 12 },
+  mealEmpty: { alignItems: "center", gap: 10, paddingVertical: 12 },
+  mealIcon: { width: 56, height: 56, borderRadius: 28, alignItems: "center", justifyContent: "center", backgroundColor: colors.primaryMuted },
+  mealTitle: { color: colors.text, fontSize: 16, fontWeight: "800", textAlign: "center" },
+  mealText: { color: colors.textMuted, fontSize: 13, lineHeight: 19, textAlign: "center" },
   empty: { color: colors.textMuted, fontSize: 13, lineHeight: 19 },
   session: { minHeight: 48, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
   divider: { borderTopWidth: 1, borderTopColor: colors.border },
