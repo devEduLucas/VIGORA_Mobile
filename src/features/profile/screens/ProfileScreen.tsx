@@ -222,7 +222,7 @@ export function ProfileScreen() {
               </View>
               <View style={styles.heroBody}>
                 <View style={styles.avatar}>
-                  <Text style={styles.avatarInitial}>{fullName.trim()[0]?.toUpperCase() || "V"}</Text>
+                  <Ionicons name="person-outline" size={38} color={colors.primary} />
                 </View>
                 <Text style={styles.eyebrow}>MEMBRO VIGORA</Text>
                 <Text style={styles.name}>{fullName}</Text>
@@ -446,8 +446,7 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
   coverRingSmall: { position: "absolute", right: 58, top: 12, width: 56, height: 56, borderRadius: 28, borderWidth: 9, borderColor: colors.primaryBorder },
   coverLabel: { color: colors.text, fontSize: 9, fontWeight: "900", letterSpacing: 2 },
   heroBody: { padding: 18, gap: 5 },
-  avatar: { width: 82, height: 82, borderRadius: 27, marginTop: -58, marginBottom: 4, alignItems: "center", justifyContent: "center", backgroundColor: colors.surfaceRaised, borderWidth: 3, borderColor: colors.primary },
-  avatarInitial: { color: colors.primary, fontSize: 34, fontWeight: "900" },
+  avatar: { width: 82, height: 82, borderRadius: 41, marginTop: -26, marginBottom: 4, alignItems: "center", justifyContent: "center", backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
   eyebrow: { color: colors.primary, fontSize: 9, fontWeight: "900", letterSpacing: 1.8, marginTop: 3 },
   name: { color: colors.text, fontSize: 22, fontWeight: "900", letterSpacing: -0.5 },
   muted: { color: colors.textMuted, fontSize: 12, lineHeight: 18 },
