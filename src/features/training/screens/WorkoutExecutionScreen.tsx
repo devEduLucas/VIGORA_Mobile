@@ -339,6 +339,8 @@ export function WorkoutExecutionScreen() {
 }
 
 function Stepper({ label, unit, step, value, onChange }: { label: string; unit: string; step: number; value: string; onChange: (value: string) => void }) {
+  const styles = useThemedStyles(makeStyles);
+  const { colors } = useTheme();
   function add(delta: number) {
     onChange(String(Math.max(0, toNumber(value) + delta)));
     Haptics.selectionAsync();
