@@ -92,6 +92,7 @@ export function NutritionAiMealModal({
   const [analysis, setAnalysis] = useState<NutritionAiAnalysis | null>(null);
   const [selectedOptions, setSelectedOptions] = useState<Record<number, number>>({});
   const [quantities, setQuantities] = useState<Record<number, string>>({});
+  const [confirmedQuantities, setConfirmedQuantities] = useState<Record<number, boolean>>({});
   const [analyzing, setAnalyzing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -104,6 +105,7 @@ export function NutritionAiMealModal({
     setAnalysis(null);
     setSelectedOptions({});
     setQuantities({});
+    setConfirmedQuantities({});
     setError("");
     setAnalyzing(false);
     setSaving(false);
@@ -119,12 +121,16 @@ export function NutritionAiMealModal({
     });
   }, [analysis, selectedOptions, quantities]);
 
-  const readyToSave = selectedItems.length > 0 && selectedItems.every(
+  const itemsReadyForPreview = selectedItems.length > 0 && selectedItems.every(
     ({ option, quantity }) => option !== null && quantity > 0
   );
 
+  const readyToSave = itemsReadyForPreview && selectedItems.every(
+    ({ item, index }) => !item.quantityNeedsConfirmation || confirmedQuantities[index] === true
+  );
+
   const mealTotals = useMemo(() => {
-    if (!readyToSave) return null;
+    if (!itemsReadyForPreview) return null;
     const sum = (
       key: "caloriesPer100Grams" | "proteinPer100Grams" | "carbohydratePer100Grams" | "fatPer100Grams" | "fiberPer100Grams"
     ): number | null => {
@@ -142,7 +148,7 @@ export function NutritionAiMealModal({
       fat: sum("fatPer100Grams"),
       fiber: sum("fiberPer100Grams"),
     };
-  }, [readyToSave, selectedItems]);
+  }, [itemsReadyForPreview, selectedItems]);
 
   async function analyzeMeal() {
     const prompt = description.trim();
@@ -153,6 +159,7 @@ export function NutritionAiMealModal({
     setAnalysis(null);
     setSelectedOptions({});
     setQuantities({});
+    setConfirmedQuantities({});
 
     try {
       const result = await api.post<NutritionAiAnalysis>("/nutrition/ai/analyze", {
@@ -164,16 +171,19 @@ export function NutritionAiMealModal({
 
       const nextSelected: Record<number, number> = {};
       const nextQuantities: Record<number, string> = {};
+      const nextConfirmedQuantities: Record<number, boolean> = {};
       result.items.forEach((item, index) => {
         if (item.options?.length === 1) nextSelected[index] = 0;
         nextQuantities[index] = item.suggestedQuantityGrams == null
           ? ""
           : String(item.suggestedQuantityGrams);
+        nextConfirmedQuantities[index] = !item.quantityNeedsConfirmation;
       });
 
       setAnalysis(result);
       setSelectedOptions(nextSelected);
       setQuantities(nextQuantities);
+      setConfirmedQuantities(nextConfirmedQuantities);
     } catch (reason) {
       setError(
         reason instanceof ApiError
@@ -193,6 +203,17 @@ export function NutritionAiMealModal({
 
   function updateQuantity(itemIndex: number, value: string) {
     setQuantities((current) => ({ ...current, [itemIndex]: value }));
+    if (analysis?.items[itemIndex]?.quantityNeedsConfirmation) {
+      setConfirmedQuantities((current) => ({ ...current, [itemIndex]: false }));
+    }
+  }
+
+  function confirmQuantity(itemIndex: number) {
+    const item = analysis?.items[itemIndex];
+    if (!item?.quantityNeedsConfirmation || parseAmount(quantities[itemIndex] ?? "") <= 0) {
+      return;
+    }
+    setConfirmedQuantities((current) => ({ ...current, [itemIndex]: true }));
   }
 
   async function saveMeal() {
@@ -390,15 +411,36 @@ export function NutritionAiMealModal({
                             />
                           </View>
 
-                          {item.quantityEstimated ? (
-                            <Text style={styles.warningText}>
-                              A quantidade foi estimada pela IA. Confira ou ajuste antes de salvar.
-                            </Text>
-                          ) : null}
-                          {item.quantityNeedsConfirmation && !item.quantityEstimated ? (
-                            <Text style={styles.warningText}>
-                              Informe a quantidade para calcular os nutrientes desta porção.
-                            </Text>
+                          {item.quantityNeedsConfirmation ? (
+                            <View style={styles.quantityConfirmation}>
+                              <Text style={styles.warningText}>
+                                {item.quantityEstimated
+                                  ? "A quantidade foi estimada pela IA. Confira ou ajuste os gramas e confirme abaixo."
+                                  : "Informe a quantidade em gramas e confirme antes de registrar."}
+                              </Text>
+                              <Pressable
+                                accessibilityRole="button"
+                                accessibilityState={{ selected: confirmedQuantities[index] === true }}
+                                onPress={() => confirmQuantity(index)}
+                                disabled={quantity <= 0}
+                                style={[
+                                  styles.confirmQuantityButton,
+                                  confirmedQuantities[index] === true && styles.confirmQuantityButtonActive,
+                                  quantity <= 0 && styles.confirmQuantityButtonDisabled,
+                                ]}
+                              >
+                                <Text
+                                  style={[
+                                    styles.confirmQuantityText,
+                                    confirmedQuantities[index] === true && styles.confirmQuantityTextActive,
+                                  ]}
+                                >
+                                  {confirmedQuantities[index] === true
+                                    ? "Quantidade confirmada"
+                                    : "Confirmar quantidade"}
+                                </Text>
+                              </Pressable>
+                            </View>
                           ) : null}
 
                           <View style={styles.macroGrid}>
@@ -754,6 +796,35 @@ const styles = StyleSheet.create({
     color: "#D4B66E",
     fontSize: 8,
     lineHeight: 13,
+  },
+  quantityConfirmation: {
+    gap: 7,
+    paddingTop: 2,
+  },
+  confirmQuantityButton: {
+    alignSelf: "flex-start",
+    minHeight: 34,
+    justifyContent: "center",
+    paddingHorizontal: 12,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+    backgroundColor: colors.surface,
+  },
+  confirmQuantityButtonActive: {
+    borderColor: colors.primary,
+    backgroundColor: colors.primaryMuted,
+  },
+  confirmQuantityButtonDisabled: {
+    opacity: 0.45,
+  },
+  confirmQuantityText: {
+    color: colors.textMuted,
+    fontSize: 9,
+    fontWeight: "800",
+  },
+  confirmQuantityTextActive: {
+    color: colors.primary,
   },
   macroGrid: {
     flexDirection: "row",
