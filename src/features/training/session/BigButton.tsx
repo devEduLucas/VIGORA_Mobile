@@ -1,6 +1,7 @@
 import { Pressable, StyleProp, StyleSheet, Text, ViewStyle } from "react-native";
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from "react-native-reanimated";
-import { colors } from "../../../shared/theme/colors";
+import type { ThemeColors } from "../../../shared/theme/colors";
+import { useTheme, useThemedStyles } from "../../../shared/theme/ThemeProvider";
 
 type Props = {
   label: string;
@@ -36,7 +37,7 @@ export function BigButton({ label, onPress, variant = "primary", hint, accessibi
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ThemeColors) => StyleSheet.create({
   base: { minHeight: 60, borderRadius: 18, alignItems: "center", justifyContent: "center", paddingHorizontal: 16 },
   primary: { backgroundColor: colors.primary, minHeight: 76 },
   secondary: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.borderStrong },
