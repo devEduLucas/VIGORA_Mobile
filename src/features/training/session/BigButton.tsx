@@ -15,6 +15,8 @@ type Props = {
 
 // O ActionButton do app é baixo demais para uso durante a série.
 export function BigButton({ label, onPress, variant = "primary", hint, accessibilityLabel, disabled, style }: Props) {
+  const styles = useThemedStyles(makeStyles);
+  const { colors } = useTheme();
   const scale = useSharedValue(1);
   const animated = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
   const primary = variant === "primary";
