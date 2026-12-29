@@ -39,6 +39,14 @@ export function LoginScreen() {
       await signIn(email, senha);
       router.replace("/home");
     } catch (reason) {
+      if (reason instanceof AuthApiError && reason.code === "EMAIL_NOT_VERIFIED") {
+        router.replace({
+          pathname: "/verify-email",
+          params: { email: email.trim().toLowerCase() },
+        });
+        return;
+      }
+
       const next: { email?: string; senha?: string } = {};
       if (reason instanceof AuthApiError) {
         if (reason.fieldErrors?.email) next.email = reason.fieldErrors.email;
@@ -136,7 +144,7 @@ export function LoginScreen() {
         style={styles.submit}
       />
 
-      <GoogleAuthButton />
+      <GoogleAuthButton onSuccess={() => router.replace("/home")} />
     </AuthScreenLayout>
   );
 }
