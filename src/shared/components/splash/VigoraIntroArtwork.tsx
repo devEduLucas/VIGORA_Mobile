@@ -1,5 +1,6 @@
 import { Animated, StyleSheet, Text, View, ViewStyle } from "react-native";
-import { colors } from "../../theme/colors";
+import type { ThemeColors } from "../../theme/colors";
+import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
 
 export type Track = <T extends number | string>(input: number[], output: T[]) => Animated.AnimatedInterpolation<T>;
 type Scene = { k: Track; start: number };
@@ -239,7 +240,7 @@ export function FinaleScene({ k, start: s }: Scene) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ThemeColors) => StyleSheet.create({
   stage: { ...StyleSheet.absoluteFill, alignItems: "center", justifyContent: "center" },
   center: { position: "absolute", alignItems: "center", justifyContent: "center" },
   box: { width: 300, height: 300 },
