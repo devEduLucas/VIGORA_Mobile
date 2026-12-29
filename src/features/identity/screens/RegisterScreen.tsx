@@ -223,7 +223,12 @@ export function RegisterScreen() {
         style={styles.submit}
       />
 
-      <GoogleAuthButton />
+      <GoogleAuthButton
+        mode="register"
+        legalAccepted={legalAccepted}
+        onLegalAcceptanceRequired={() => setLegalError("Aceite os documentos para continuar com o cadastro.")}
+        onSuccess={() => router.replace("/home")}
+      />
     </AuthScreenLayout>
   );
 }
