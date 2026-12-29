@@ -11,7 +11,7 @@ export const darkColors = {
   primaryMuted: "rgba(168, 242, 61, 0.12)",
   text: "#F4F7F2",
   textMuted: "#9BA99D",
-  textSubtle: "#748277",
+  textSubtle: "#7D8C80",
   placeholder: "#77857B",
   danger: "#FF7777",
   dangerBackground: "rgba(255, 119, 119, 0.10)",
