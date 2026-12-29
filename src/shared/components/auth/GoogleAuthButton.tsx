@@ -2,6 +2,8 @@ import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
 import { colors } from "../../theme/colors";
 
 export function GoogleAuthButton() {
+  const styles = useThemedStyles(makeStyles);
+  const { colors } = useTheme();
   function handlePress() {
     Alert.alert(
       "Entrar com Google",
