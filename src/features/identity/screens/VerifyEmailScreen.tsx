@@ -32,26 +32,21 @@ export function VerifyEmailScreen() {
     const actionKey = token ? "token:" + token : initialEmail ? "email:" + initialEmail : "";
     if (!actionKey || started.current === actionKey) return;
     started.current = actionKey;
-    let active = true;
 
     async function runInitialAction() {
       if (token) {
         setStatus("verifying");
         try {
           await confirmEmailVerification(token);
-          if (active) {
-            setStatus("verified");
-            setError("");
-          }
+          setStatus("verified");
+          setError("");
         } catch (reason) {
-          if (active) {
-            setStatus("error");
-            setError(
-              reason instanceof AuthApiError
-                ? reason.message
-                : "Não foi possível confirmar seu e-mail. Solicite um novo link."
-            );
-          }
+          setStatus("error");
+          setError(
+            reason instanceof AuthApiError
+              ? reason.message
+              : "Não foi possível confirmar seu e-mail. Solicite um novo link."
+          );
         }
         return;
       }
@@ -60,24 +55,19 @@ export function VerifyEmailScreen() {
         setStatus("sending");
         try {
           await requestEmailVerification(initialEmail);
-          if (active) setStatus("sent");
+          setStatus("sent");
         } catch (reason) {
-          if (active) {
-            setStatus("error");
-            setError(
-              reason instanceof AuthApiError
-                ? reason.message
-                : "Não foi possível enviar o link de confirmação."
-            );
-          }
+          setStatus("error");
+          setError(
+            reason instanceof AuthApiError
+              ? reason.message
+              : "Não foi possível enviar o link de confirmação."
+          );
         }
       }
     }
 
     void runInitialAction();
-    return () => {
-      active = false;
-    };
   }, [initialEmail, token]);
 
   async function handleResend() {
