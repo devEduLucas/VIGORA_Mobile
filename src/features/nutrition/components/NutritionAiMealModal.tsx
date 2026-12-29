@@ -87,7 +87,7 @@ export function NutritionAiMealModal({
 }: NutritionAiMealModalProps) {
   const [description, setDescription] = useState("");
   const [mealType, setMealType] = useState<MealType>(initialMealType);
-  const [mealName, setMealName] = useState(initialMealName);
+  const [mealName, setMealName] = useState("");
   const [analysis, setAnalysis] = useState<NutritionAiAnalysis | null>(null);
   const [selectedOptions, setSelectedOptions] = useState<Record<number, number>>({});
   const [quantities, setQuantities] = useState<Record<number, string>>({});
