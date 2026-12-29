@@ -7,7 +7,8 @@ import { AuthScreenLayout } from "../../../shared/components/auth/AuthScreenLayo
 import { GoogleAuthButton } from "../../../shared/components/auth/GoogleAuthButton";
 import { LegalAcceptance } from "../../../shared/components/auth/LegalAcceptance";
 import { PrimaryButton } from "../../../shared/components/PrimaryButton";
-import { colors } from "../../../shared/theme/colors";
+import type { ThemeColors } from "../../../shared/theme/colors";
+import { useTheme, useThemedStyles } from "../../../shared/theme/ThemeProvider";
 
 type RegisterField = "nomeCompleto" | "email" | "senha" | "confirmacao";
 type RegisterFieldErrors = Partial<Record<RegisterField, string>>;
@@ -17,6 +18,8 @@ function isValidEmail(value: string): boolean {
 }
 
 export function RegisterScreen() {
+  const styles = useThemedStyles(makeStyles);
+  const { colors } = useTheme();
   const [nomeCompleto, setNomeCompleto] = useState("");
   const [email, setEmail] = useState("");
   const [senha, setSenha] = useState("");
@@ -228,7 +231,7 @@ export function RegisterScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ThemeColors) => StyleSheet.create({
   submit: { marginTop: 5 },
   footerRow: {
     flexDirection: "row",
