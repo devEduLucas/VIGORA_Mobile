@@ -1,4 +1,5 @@
 import { useState } from "react";
+import Constants from "expo-constants";
 import {
   ActivityIndicator,
   Alert,
@@ -8,10 +9,6 @@ import {
   Text,
   View,
 } from "react-native";
-import {
-  GoogleSignin,
-  statusCodes,
-} from "@react-native-google-signin/google-signin";
 import {
   AuthApiError,
   signInWithGoogle,
@@ -53,6 +50,14 @@ export function GoogleAuthButton({
       return;
     }
 
+    if (Constants.expoGoConfig != null) {
+      Alert.alert(
+        "Google indisponível no Expo Go",
+        "O Expo Go não inclui o módulo nativo necessário para autenticação com Google. Continue usando seu e-mail e senha no Expo Go; o Google Sign-In permanece disponível nas versões instaladas do VIGORA que incluam esse módulo."
+      );
+      return;
+    }
+
     const webClientId = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID?.trim();
     if (!webClientId) {
       Alert.alert(
@@ -63,7 +68,15 @@ export function GoogleAuthButton({
     }
 
     setLoading(true);
+    let signInCancelledCode: string | undefined;
     try {
+      // Load the native module only after excluding Expo Go. A static import
+      // crashes Expo Go before the authentication screen can even render.
+      const { GoogleSignin, statusCodes } = await import(
+        "@react-native-google-signin/google-signin"
+      );
+      signInCancelledCode = statusCodes.SIGN_IN_CANCELLED;
+
       GoogleSignin.configure({
         webClientId,
         iosClientId: process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID?.trim() || undefined,
@@ -92,7 +105,7 @@ export function GoogleAuthButton({
       onSuccess();
     } catch (reason) {
       const failure = reason as { code?: string; message?: string };
-      if (failure?.code === statusCodes.SIGN_IN_CANCELLED) {
+      if (failure?.code === signInCancelledCode) {
         return;
       }
 
