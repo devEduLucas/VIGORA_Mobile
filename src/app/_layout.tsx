@@ -31,8 +31,7 @@ function AppStartup() {
 
     async function restoreLocalState() {
       try {
-        // A restauração é local e não prende a splash. O primeiro endpoint protegido
-        // valida o access token e aciona o refresh compartilhado somente após HTTP 401.
+        // Restauração local: não deve prender a splash aguardando uma requisição de rede.
         const hasSession = await restoreSession();
         if (active) setHasLocalSession(hasSession);
       } catch {
@@ -51,11 +50,12 @@ function AppStartup() {
       router.replace(
         email
           ? { pathname: "/verify-email", params: { email } }
-          : "/verify-email"
+          : "/verify-email",
       );
     });
 
     restoreLocalState();
+
     return () => {
       active = false;
       unsubscribe();
@@ -64,7 +64,7 @@ function AppStartup() {
   }, []);
 
   useEffect(() => {
-    if (!startupReady || !introFinished) return;
+    if (!startupReady || !navigationRevealed) return;
 
     if (sessionExpiryCount > handledSessionExpiry.current) {
       handledSessionExpiry.current = sessionExpiryCount;
@@ -77,14 +77,13 @@ function AppStartup() {
     if (redirected.current) return;
     redirected.current = true;
     if (hasLocalSession) router.replace("/home");
-    // Sem sessão, a rota inicial "/" já é a tela de login.
-  }, [startupReady, introFinished, hasLocalSession, sessionExpiryCount]);
+    // Sem sessão, a rota inicial "/" permanece na tela de login.
+  }, [startupReady, navigationRevealed, hasLocalSession, sessionExpiryCount]);
 
   return (
     <SafeAreaProvider>
       <View style={styles.root}>
         <StatusBar barStyle={name === "dark" ? "light-content" : "dark-content"} />
-        {/* Expo Router exige o navegador raiz montado desde a primeira renderização. */}
         <View
           style={[
             styles.navigationLayer,
@@ -101,6 +100,7 @@ function AppStartup() {
             }}
           />
         </View>
+
         {!introFinished ? (
           <SplashIntro
             ready={startupReady && themeReady}
@@ -121,15 +121,16 @@ export default function RootLayout() {
   );
 }
 
-const makeStyles = (colors: ThemeColors) => StyleSheet.create({
-  root: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
-  navigationLayer: {
-    flex: 1,
-  },
-  navigationHidden: {
-    opacity: 0,
-  },
-});
+const makeStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    root: {
+      flex: 1,
+      backgroundColor: colors.background,
+    },
+    navigationLayer: {
+      flex: 1,
+    },
+    navigationHidden: {
+      opacity: 0,
+    },
+  });
