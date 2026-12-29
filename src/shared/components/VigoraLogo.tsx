@@ -6,6 +6,8 @@ interface VigoraLogoProps {
 }
 
 export function VigoraLogo({ compact = false }: VigoraLogoProps) {
+  const styles = useThemedStyles(makeStyles);
+  const { colors } = useTheme();
   return (
     <View style={styles.row}>
       <View style={styles.mark} accessibilityLabel="Símbolo VIGORA">
