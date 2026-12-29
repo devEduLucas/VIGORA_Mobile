@@ -20,6 +20,8 @@ type Timer = { kind: "rest" | "work"; endsAt: number; total: number };
 const startTimer = (kind: Timer["kind"], total: number): Timer => ({ kind, total, endsAt: Date.now() + total * 1000 });
 
 export function WorkoutExecutionScreen() {
+  const styles = useThemedStyles(makeStyles);
+  const { colors } = useTheme();
   useKeepAwake();
   const { id, dayId } = useLocalSearchParams<{ id: string; dayId: string }>();
   const storageKey = "session:" + id + ":" + dayId;
