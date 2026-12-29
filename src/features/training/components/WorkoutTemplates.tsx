@@ -18,6 +18,8 @@ export const TEMPLATES = [
 export type WorkoutTemplate = (typeof TEMPLATES)[number];
 
 export function WorkoutTemplates({ existing, busy, onPick }: { existing: string[]; busy: boolean; onPick: (template: WorkoutTemplate) => void }) {
+  const styles = useThemedStyles(makeStyles);
+  const { colors } = useTheme();
   const [frequency, setFrequency] = useState(4);
   const template = TEMPLATES.find((item) => item.frequency === frequency) ?? TEMPLATES[0];
 
