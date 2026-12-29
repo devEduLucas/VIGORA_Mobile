@@ -128,6 +128,47 @@ Configure `EXPO_PUBLIC_API_URL` conforme o ambiente:
 
 O cliente normaliza o sufixo `/api/v1`. Em dispositivo físico, use o IPv4 do computador na rede local; `10.0.2.2` é específico do emulador Android. Para ambientes publicados, utilize HTTPS.
 
+### Builds Android com EAS
+
+O repositório possui dois perfis EAS:
+
+| Perfil | Artefato | Uso |
+|---|---|---|
+| `preview` | APK | Instalação direta em dispositivos Android para testes. |
+| `production` | AAB | Publicação pela Google Play Store. |
+
+Antes do primeiro build, entre na conta Expo que será proprietária do VIGORA e vincule o repositório a um projeto EAS:
+
+```bash
+npx eas-cli@latest login
+npx eas-cli@latest init
+```
+
+O comando `init` vincula o projeto e registra `extra.eas.projectId` na configuração do Expo. Não reutilize o ID de outro aplicativo Expo.
+
+Cadastre a URL pública do backend nas variáveis do projeto EAS. Use a URL HTTPS real do serviço Render, terminando em `/api/v1`:
+
+```bash
+npx eas-cli@latest env:set --name EXPO_PUBLIC_API_URL --value "https://SEU-SERVICO.onrender.com/api/v1" --environment preview --visibility plaintext
+npx eas-cli@latest env:set --name EXPO_PUBLIC_API_URL --value "https://SEU-SERVICO.onrender.com/api/v1" --environment production --visibility plaintext
+```
+
+Substitua `https://SEU-SERVICO.onrender.com/api/v1` pelo endereço real do backend antes de executar os comandos. A URL é uma configuração pública do aplicativo, não uma senha.
+
+Para gerar o APK instalável:
+
+```bash
+npx eas-cli@latest build --platform android --profile preview
+```
+
+Para gerar o AAB de publicação:
+
+```bash
+npx eas-cli@latest build --platform android --profile production
+```
+
+O arquivo local `.env` é utilizado no desenvolvimento. Os builds na nuvem usam as variáveis do ambiente EAS definido em cada perfil. O `.env` real permanece fora do Git.
+
 ### Executar
 
 ```bash
