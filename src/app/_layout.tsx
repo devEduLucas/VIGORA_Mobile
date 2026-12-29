@@ -20,7 +20,6 @@ function AppStartup() {
   const [startupReady, setStartupReady] = useState(false);
   const [hasLocalSession, setHasLocalSession] = useState(false);
   const [introFinished, setIntroFinished] = useState(false);
-  const [navigationRevealed, setNavigationRevealed] = useState(false);
   const redirected = useRef(false);
   const verificationRedirected = useRef(false);
   const handledSessionExpiry = useRef(0);
@@ -64,7 +63,10 @@ function AppStartup() {
   }, []);
 
   useEffect(() => {
-    if (!startupReady || !introFinished) return;
+    // Resolve a rota inicial assim que a sessão local for restaurada, enquanto
+    // a SplashIntro ainda cobre o navegador. Assim, o Login nunca é revelado
+    // antes do redirecionamento de uma sessão já autenticada.
+    if (!startupReady) return;
 
     if (sessionExpiryCount > handledSessionExpiry.current) {
       handledSessionExpiry.current = sessionExpiryCount;
@@ -78,7 +80,7 @@ function AppStartup() {
     redirected.current = true;
     if (hasLocalSession) router.replace("/home");
     // Sem sessão, a rota inicial "/" já é a tela de login.
-  }, [startupReady, introFinished, hasLocalSession, sessionExpiryCount]);
+  }, [startupReady, hasLocalSession, sessionExpiryCount]);
 
   return (
     <SafeAreaProvider>
@@ -88,9 +90,9 @@ function AppStartup() {
         <View
           style={[
             styles.navigationLayer,
-            !navigationRevealed && styles.navigationHidden,
+            !introFinished && styles.navigationHidden,
           ]}
-          pointerEvents={navigationRevealed ? "auto" : "none"}
+          pointerEvents={introFinished ? "auto" : "none"}
         >
           <Stack
             screenOptions={{
@@ -104,7 +106,6 @@ function AppStartup() {
         {!introFinished ? (
           <SplashIntro
             ready={startupReady && themeReady}
-            onExitStart={() => setNavigationRevealed(true)}
             onFinish={() => setIntroFinished(true)}
           />
         ) : null}
