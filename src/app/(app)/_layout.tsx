@@ -1,12 +1,16 @@
 import { Stack } from "expo-router";
-import { colors } from "../../shared/theme/colors";
+import { StyleSheet } from "react-native";
+import type { ThemeColors } from "../../shared/theme/colors";
+import { useTheme, useThemedStyles } from "../../shared/theme/ThemeProvider";
 
 export default function AppLayout() {
+  const styles = useThemedStyles(makeStyles);
+  const { colors } = useTheme();
   return (
     <Stack
       screenOptions={{
         headerShown: false,
-        contentStyle: { backgroundColor: colors.background },
+        contentStyle: [styles.screen, { backgroundColor: colors.background }],
         animation: "slide_from_right",
         animationDuration: 240,
       }}
@@ -18,3 +22,7 @@ export default function AppLayout() {
     </Stack>
   );
 }
+
+const makeStyles = (colors: ThemeColors) => StyleSheet.create({
+  screen: { backgroundColor: colors.background },
+});
