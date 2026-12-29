@@ -2,7 +2,8 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Appearance } from "react-native";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
-import { darkColors, lightColors, ThemeColors } from "./colors";
+import { darkColors, lightColors } from "./colors";
+import type { ThemeColors } from "./colors";
 
 export type ThemeName = "light" | "dark";
 
