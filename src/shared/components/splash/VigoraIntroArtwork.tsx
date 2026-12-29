@@ -43,7 +43,7 @@ export function LogoScene({ k, start: s }: Scene) {
       <Shockwave k={k} start={s + 500} />
       <View style={styles.mark}>
         <Animated.View style={[styles.stroke, { backgroundColor: GREEN }, stroke(-1)]} />
-        <Animated.View style={[styles.stroke, { backgroundColor: colors.white }, stroke(1)]} />
+        <Animated.View style={[styles.stroke, { backgroundColor: colors.text }, stroke(1)]} />
         <Animated.View
           style={[at(100, 0, 20, 20, GREEN, 10), {
             opacity: k([s, s + 100], [0, 1]),
@@ -248,10 +248,10 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
   mark: { width: 120, height: 110, alignItems: "center", justifyContent: "center" },
   stroke: { position: "absolute", width: 26, height: 100, borderRadius: 13 },
   row: { flexDirection: "row", gap: 8, marginTop: 16 },
-  letter: { color: colors.white, fontSize: 36, fontWeight: "900" },
+  letter: { color: colors.text, fontSize: 36, fontWeight: "900" },
   pulley: { position: "absolute", left: 130, top: 50, width: 40, height: 40, borderRadius: 20, borderWidth: 4, borderColor: "#C9D6CB" },
   pill: { paddingHorizontal: 11, paddingVertical: 7, borderRadius: 14, borderWidth: 1, borderColor: GREEN },
-  pillText: { color: colors.white, fontSize: 9, fontWeight: "900", letterSpacing: 1 },
+  pillText: { color: colors.text, fontSize: 9, fontWeight: "900", letterSpacing: 1 },
   icon: { position: "absolute", width: 64, height: 64 },
   particle: { position: "absolute", width: 9, height: 9, borderRadius: 5 },
 });
