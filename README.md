@@ -99,8 +99,8 @@ assets/
 
 - Node.js **22.13 ou superior**.
 - npm.
-- Android Studio com Android Emulator ou um dispositivo Android.
-- Expo Go compatível com o SDK do projeto ou um development build.
+- Um celular Android ou iOS com o Expo Go compatível com o SDK 58.
+- Expo Go é o fluxo recomendado para desenvolvimento; Android Studio, emulador e development build não são necessários para abrir o app no celular.
 - API VIGORA disponível para testar os fluxos integrados.
 
 ### Instalação
@@ -169,21 +169,21 @@ npx eas-cli@latest build --platform android --profile production
 
 O arquivo local `.env` é utilizado no desenvolvimento. Os builds na nuvem usam as variáveis do ambiente EAS definido em cada perfil. O `.env` real permanece fora do Git.
 
-### Executar
+### Executar no Expo Go
+
+Inicie o Metro em modo Expo Go:
 
 ```bash
-npx expo start
+npx expo start --go
 ```
 
-Atalhos:
+Leia o QR Code com o aplicativo Expo Go no celular. Para testar a interface web no navegador:
 
 ```bash
-npx expo start --android
-npx expo start --ios
 npx expo start --web
 ```
 
-O simulador iOS exige macOS e Xcode.
+No Android físico, mantenha o celular e o computador na mesma rede Wi-Fi e configure a URL da API com o IPv4 do computador quando estiver usando um backend local.
 
 ### Preview web com Docker
 
@@ -235,7 +235,7 @@ O workflow [Mobile CI](.github/workflows/mobile-ci.yml) executa a compatibilidad
 
 ## Pontos em evolução
 
-- O botão de autenticação Google permanece visível, mas ainda não executa OAuth; a integração com o provedor e o endpoint de autenticação precisam ser implementados.
+- A autenticação Google utiliza um módulo nativo e não é executável dentro do Expo Go. Nesse ambiente, o botão informa a limitação e o login/cadastro por e-mail e senha permanece disponível. O Google Sign-In funciona em uma build instalada que inclua o módulo nativo.
 - Os Termos de Uso e a Política de Privacidade precisam ser publicados e revisados. A versão de aceite atualmente registrada no app é provisória (`DRAFT-0.1`).
 - A referência visual dos grupos musculares é provisória e precisa ser individualizada e validada para cada movimento.
 - A execução e sincronização de sessões devem continuar sendo validadas em conjunto com o Backend, especialmente em cenários de conectividade instável.
