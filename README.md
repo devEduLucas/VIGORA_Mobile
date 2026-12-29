@@ -225,6 +225,7 @@ Execute localmente:
 
 ```bash
 npx expo install --check
+npm audit --audit-level=moderate
 npm run typecheck
 npm test
 npx expo export --platform android
