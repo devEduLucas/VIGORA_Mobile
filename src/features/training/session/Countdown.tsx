@@ -16,6 +16,8 @@ type Props = {
 };
 
 export function Countdown({ title, next, endsAt, totalSeconds, onDone, children }: Props) {
+  const styles = useThemedStyles(makeStyles);
+  const { colors } = useTheme();
   // Baseado no horário final: continua certo depois de o app ir para segundo plano.
   const remainingMs = () => Math.max(0, endsAt - Date.now());
   const [left, setLeft] = useState(() => Math.ceil(remainingMs() / 1000));
