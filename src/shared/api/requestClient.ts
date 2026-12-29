@@ -16,6 +16,7 @@ export interface RequestSession {
   getAccessToken(): Promise<string | null>;
   refreshAccessToken(rejectedAccessToken?: string): Promise<string | null>;
   expireSession(): Promise<void>;
+  onEmailVerificationRequired?(): Promise<void> | void;
 }
 
 export interface AuthenticatedRequestOptions {
@@ -181,7 +182,11 @@ async function executeAuthenticatedRequest<T>(
   }
 
   if (result.status < 200 || result.status >= 300) {
-    throw createHttpError(result.status, result.payload);
+    const httpError = createHttpError(result.status, result.payload);
+    if (httpError.code === "EMAIL_NOT_VERIFIED") {
+      await session.onEmailVerificationRequired?.();
+    }
+    throw httpError;
   }
 
   return result.payload as T;

@@ -7,8 +7,10 @@ import {
 import {
   expireSession,
   getAccessToken,
+  getStoredUser,
   refreshAccessToken,
 } from "../auth/authService";
+import { notifyEmailVerificationRequired } from "../auth/sessionEvents";
 
 export { ApiError };
 
@@ -21,6 +23,10 @@ const session = {
   getAccessToken,
   refreshAccessToken,
   expireSession,
+  onEmailVerificationRequired: async () => {
+    const user = await getStoredUser();
+    notifyEmailVerificationRequired(user?.email);
+  },
 };
 
 async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
