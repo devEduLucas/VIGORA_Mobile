@@ -12,7 +12,8 @@ import {
 } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { VigoraLogo } from "../VigoraLogo";
-import { colors } from "../../theme/colors";
+import type { ThemeColors } from "../../theme/colors";
+import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
 
 interface AuthScreenLayoutProps {
   title: string;
@@ -110,7 +111,7 @@ export function AuthScreenLayout({
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ThemeColors) => StyleSheet.create({
   flex: { flex: 1 },
   safeArea: {
     flex: 1,
