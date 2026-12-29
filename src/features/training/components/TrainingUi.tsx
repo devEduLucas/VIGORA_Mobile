@@ -8,6 +8,8 @@ import { useTheme, useThemedStyles } from "../../../shared/theme/ThemeProvider";
 export function BottomSheet({ visible, title, error, onClose, children, footer }: {
   visible: boolean; title: string; error: string; onClose: () => void; children: ReactNode; footer: ReactNode;
 }) {
+  const styles = useThemedStyles(makeStyles);
+  const { colors } = useTheme();
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
       <View style={styles.backdrop}>
@@ -35,6 +37,8 @@ export function BottomSheet({ visible, title, error, onClose, children, footer }
 export function EmptyBlock({ icon, title, description, action, onAction }: {
   icon: ComponentProps<typeof Ionicons>["name"]; title: string; description: string; action?: string; onAction?: () => void;
 }) {
+  const styles = useThemedStyles(makeStyles);
+  const { colors } = useTheme();
   return (
     <View style={styles.empty}>
       <Ionicons name={icon} size={32} color={colors.primary} />
@@ -45,10 +49,12 @@ export function EmptyBlock({ icon, title, description, action, onAction }: {
   );
 }
 
-export const inputStyle = {
-  minHeight: 52, borderRadius: 14, borderWidth: 1, borderColor: colors.borderStrong,
-  backgroundColor: colors.surface, color: colors.text, paddingHorizontal: 15, fontSize: 15,
-} as const;
+export function inputStyle(colors: ThemeColors) {
+  return {
+    minHeight: 52, borderRadius: 14, borderWidth: 1, borderColor: colors.borderStrong,
+    backgroundColor: colors.surface, color: colors.text, paddingHorizontal: 15, fontSize: 15,
+  } as const;
+}
 
 const makeStyles = (colors: ThemeColors) => StyleSheet.create({
   backdrop: { flex: 1, justifyContent: "flex-end", backgroundColor: "rgba(0,0,0,0.74)" },
