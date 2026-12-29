@@ -11,7 +11,8 @@ import {
   SectionHeading,
   AppScreenHeader,
 } from "../../../shared/components/app/AppUi";
-import { colors } from "../../../shared/theme/colors";
+import type { ThemeColors } from "../../../shared/theme/colors";
+import { useTheme, useThemedStyles } from "../../../shared/theme/ThemeProvider";
 import { firstName, formatDateLong, formatDate } from "../../../shared/utils/format";
 import { CalorieSummary, PressableScale, QuickAction, Reveal } from "./HomeParts";
 import { useHomeData } from "./useHomeData";
@@ -28,6 +29,8 @@ const goNutrition = () => router.navigate("/(app)/(tabs)/nutrition");
 const goProgress = () => router.navigate("/(app)/(tabs)/progress");
 
 export function HomeScreen() {
+  const styles = useThemedStyles(makeStyles);
+  const { colors } = useTheme();
   const { user, profile, workouts, sessions, nutrition, loading, refreshing, error, load } = useHomeData();
 
   const workout = workouts?.find((item) => item.active) || workouts?.[0];
@@ -155,7 +158,7 @@ export function HomeScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ThemeColors) => StyleSheet.create({
   date: { color: colors.textMuted, fontSize: 13, fontWeight: "600", textTransform: "capitalize" },
   greeting: { color: colors.text, fontSize: 26, fontWeight: "900", marginTop: 4 },
   hero: { minHeight: 260, borderRadius: 24, overflow: "hidden", justifyContent: "flex-end", backgroundColor: "#18291D" },

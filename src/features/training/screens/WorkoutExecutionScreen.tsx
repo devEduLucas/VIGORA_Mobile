@@ -10,7 +10,8 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { api, ApiError } from "../../../shared/api/apiClient";
 import { WorkoutDetail } from "../../../shared/api/models";
 import { AppCard, AppPage, EmptyState, ErrorNotice, LoadingState } from "../../../shared/components/app/AppUi";
-import { colors } from "../../../shared/theme/colors";
+import type { ThemeColors } from "../../../shared/theme/colors";
+import { useTheme, useThemedStyles } from "../../../shared/theme/ThemeProvider";
 import { BigButton } from "../session/BigButton";
 import { Countdown } from "../session/Countdown";
 import { DoneSet, Draft, emptyDraft, nextPending, SessionExercise, setKey, setsOf, toNumber } from "../session/sessionState";
@@ -19,6 +20,8 @@ type Timer = { kind: "rest" | "work"; endsAt: number; total: number };
 const startTimer = (kind: Timer["kind"], total: number): Timer => ({ kind, total, endsAt: Date.now() + total * 1000 });
 
 export function WorkoutExecutionScreen() {
+  const styles = useThemedStyles(makeStyles);
+  const { colors } = useTheme();
   useKeepAwake();
   const { id, dayId } = useLocalSearchParams<{ id: string; dayId: string }>();
   const storageKey = "session:" + id + ":" + dayId;
@@ -336,6 +339,8 @@ export function WorkoutExecutionScreen() {
 }
 
 function Stepper({ label, unit, step, value, onChange }: { label: string; unit: string; step: number; value: string; onChange: (value: string) => void }) {
+  const styles = useThemedStyles(makeStyles);
+  const { colors } = useTheme();
   function add(delta: number) {
     onChange(String(Math.max(0, toNumber(value) + delta)));
     Haptics.selectionAsync();
@@ -361,7 +366,7 @@ function Stepper({ label, unit, step, value, onChange }: { label: string; unit: 
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ThemeColors) => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.backgroundElevated },
   header: { flexDirection: "row", alignItems: "center", paddingHorizontal: 8 },
   headerButton: { minWidth: 56, minHeight: 56, alignItems: "center", justifyContent: "center", paddingHorizontal: 8 },

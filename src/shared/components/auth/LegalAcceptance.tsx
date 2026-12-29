@@ -1,5 +1,6 @@
 import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
-import { colors } from "../../theme/colors";
+import type { ThemeColors } from "../../theme/colors";
+import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
 
 interface LegalAcceptanceProps {
   checked: boolean;
@@ -19,6 +20,8 @@ export function LegalAcceptance({
   onChange,
   error,
 }: LegalAcceptanceProps) {
+  const styles = useThemedStyles(makeStyles);
+  const { colors } = useTheme();
   return (
     <View style={styles.container}>
       <View style={styles.row}>
@@ -65,7 +68,7 @@ export function LegalAcceptance({
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ThemeColors) => StyleSheet.create({
   container: {
     marginTop: 2,
     marginBottom: 15,

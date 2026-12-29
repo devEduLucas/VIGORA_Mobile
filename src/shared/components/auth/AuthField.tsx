@@ -7,7 +7,8 @@ import {
   TextInputProps,
   View,
 } from "react-native";
-import { colors } from "../../theme/colors";
+import type { ThemeColors } from "../../theme/colors";
+import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
 
 type IconKind = "mail" | "lock" | "user";
 
@@ -19,6 +20,8 @@ interface AuthFieldProps extends Omit<TextInputProps, "style"> {
 }
 
 function FieldGlyph({ kind }: { kind: IconKind }) {
+  const styles = useThemedStyles(makeStyles);
+  const { colors } = useTheme();
   if (kind === "mail") {
     return (
       <View style={styles.mailIcon}>
@@ -54,6 +57,8 @@ export function AuthField({
   error,
   ...inputProps
 }: AuthFieldProps) {
+  const styles = useThemedStyles(makeStyles);
+  const { colors } = useTheme();
   const [focused, setFocused] = useState(false);
   const [visible, setVisible] = useState(false);
 
@@ -97,7 +102,7 @@ export function AuthField({
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ThemeColors) => StyleSheet.create({
   field: { marginBottom: 17 },
   label: {
     color: colors.textMuted,

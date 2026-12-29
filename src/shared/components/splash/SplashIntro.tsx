@@ -3,7 +3,8 @@ import { AccessibilityInfo, Animated, Easing, StyleSheet, Text, View, useWindowD
 import * as SplashScreen from "expo-splash-screen";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { VigoraLogo } from "../VigoraLogo";
-import { colors } from "../../theme/colors";
+import type { ThemeColors } from "../../theme/colors";
+import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
 import { FinaleScene, LogoScene, MachineScene, NutritionScene, TrainingScene, Track } from "./VigoraIntroArtwork";
 
 interface SplashIntroProps {
@@ -34,6 +35,8 @@ const EMBERS = Array.from({ length: 12 }, (_, i) => ({
 }));
 
 export function SplashIntro({ ready, onFinish, onExitStart }: SplashIntroProps) {
+  const styles = useThemedStyles(makeStyles);
+  const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const [layoutReady, setLayoutReady] = useState(false);
@@ -188,7 +191,7 @@ export function SplashIntro({ ready, onFinish, onExitStart }: SplashIntroProps) 
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ThemeColors) => StyleSheet.create({
   root: { ...StyleSheet.absoluteFill, zIndex: 1000, elevation: 1000, alignItems: "center", overflow: "hidden", backgroundColor: colors.background },
   portal: { position: "absolute", width: 100, height: 100, borderRadius: 50, backgroundColor: colors.primary },
   glow: { position: "absolute", top: "20%", width: 340, height: 340, borderRadius: 170, backgroundColor: "rgba(168,242,61,0.07)" },
@@ -196,8 +199,8 @@ const styles = StyleSheet.create({
   stage: { width: 300, height: 360 },
   copy: { alignSelf: "stretch", height: 100, marginBottom: 24 },
   message: { position: "absolute", left: 20, right: 20, alignItems: "center" },
-  title: { color: colors.white, fontSize: 32, lineHeight: 40, fontWeight: "900", textAlign: "center" },
+  title: { color: colors.text, fontSize: 32, lineHeight: 40, fontWeight: "900", textAlign: "center" },
   accent: { color: colors.primary },
-  track: { width: BAR, height: 4, borderRadius: 2, overflow: "hidden", backgroundColor: "rgba(244,247,242,0.16)" },
+  track: { width: BAR, height: 4, borderRadius: 2, overflow: "hidden", backgroundColor: colors.border },
   fill: { width: BAR, height: 4, backgroundColor: colors.primary },
 });

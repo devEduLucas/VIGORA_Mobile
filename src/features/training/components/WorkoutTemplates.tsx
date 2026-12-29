@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { ActionButton } from "../../../shared/components/app/AppUi";
-import { colors } from "../../../shared/theme/colors";
+import type { ThemeColors } from "../../../shared/theme/colors";
+import { useTheme, useThemedStyles } from "../../../shared/theme/ThemeProvider";
 
 const push = "Peito, ombros e tríceps";
 const pull = "Costas e bíceps";
@@ -17,6 +18,8 @@ export const TEMPLATES = [
 export type WorkoutTemplate = (typeof TEMPLATES)[number];
 
 export function WorkoutTemplates({ existing, busy, onPick }: { existing: string[]; busy: boolean; onPick: (template: WorkoutTemplate) => void }) {
+  const styles = useThemedStyles(makeStyles);
+  const { colors } = useTheme();
   const [frequency, setFrequency] = useState(4);
   const template = TEMPLATES.find((item) => item.frequency === frequency) ?? TEMPLATES[0];
 
@@ -51,7 +54,7 @@ export function WorkoutTemplates({ existing, busy, onPick }: { existing: string[
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ThemeColors) => StyleSheet.create({
   section: { gap: 12, marginTop: 12 },
   title: { color: colors.text, fontSize: 17, fontWeight: "800" },
   options: { flexDirection: "row", gap: 8 },

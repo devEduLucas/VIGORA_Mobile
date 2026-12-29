@@ -1,5 +1,6 @@
 import { Animated, StyleSheet, Text, View, ViewStyle } from "react-native";
-import { colors } from "../../theme/colors";
+import type { ThemeColors } from "../../theme/colors";
+import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
 
 export type Track = <T extends number | string>(input: number[], output: T[]) => Animated.AnimatedInterpolation<T>;
 type Scene = { k: Track; start: number };
@@ -14,6 +15,8 @@ const pop = (k: Track, s: number) => ({
 });
 
 function Shockwave({ k, start }: Scene) {
+  const styles = useThemedStyles(makeStyles);
+  const { colors } = useTheme();
   return (
     <Animated.View
       style={[styles.ring, {
@@ -25,6 +28,8 @@ function Shockwave({ k, start }: Scene) {
 }
 
 export function LogoScene({ k, start: s }: Scene) {
+  const styles = useThemedStyles(makeStyles);
+  const { colors } = useTheme();
   const stroke = (side: -1 | 1) => ({
     opacity: k([s, s + 200], [0, 1]),
     transform: [
@@ -38,7 +43,7 @@ export function LogoScene({ k, start: s }: Scene) {
       <Shockwave k={k} start={s + 500} />
       <View style={styles.mark}>
         <Animated.View style={[styles.stroke, { backgroundColor: GREEN }, stroke(-1)]} />
-        <Animated.View style={[styles.stroke, { backgroundColor: colors.white }, stroke(1)]} />
+        <Animated.View style={[styles.stroke, { backgroundColor: colors.text }, stroke(1)]} />
         <Animated.View
           style={[at(100, 0, 20, 20, GREEN, 10), {
             opacity: k([s, s + 100], [0, 1]),
@@ -74,6 +79,8 @@ const PLATES = [
 ];
 
 export function TrainingScene({ k, start: s }: Scene) {
+  const styles = useThemedStyles(makeStyles);
+  const { colors } = useTheme();
   return (
     <View style={styles.stage}>
       <Shockwave k={k} start={s + 600} />
@@ -102,6 +109,8 @@ export function TrainingScene({ k, start: s }: Scene) {
 
 // Aparelho: polia gira enquanto a pilha de pesos sobe.
 export function MachineScene({ k, start: s }: Scene) {
+  const styles = useThemedStyles(makeStyles);
+  const { colors } = useTheme();
   const reps = [s + 450, s + 700, s + 900, s + 1100, s + 1300];
   return (
     <View style={styles.stage}>
@@ -137,6 +146,8 @@ const FOODS = [
 ];
 
 export function NutritionScene({ k, start: s }: Scene) {
+  const styles = useThemedStyles(makeStyles);
+  const { colors } = useTheme();
   const cutlery = (side: -1 | 1) => ({ transform: [{ translateY: k([s + 200, s + 600], [side * 320, 0]) }] });
   return (
     <View style={styles.stage}>
@@ -188,6 +199,8 @@ const ICONS = [
 
 // Treino, nutrição e evolução orbitam, colidem e viram a logo.
 export function FinaleScene({ k, start: s }: Scene) {
+  const styles = useThemedStyles(makeStyles);
+  const { colors } = useTheme();
   return (
     <View style={styles.stage}>
       <Animated.View style={[styles.center, { transform: [{ rotate: k([s, s + 900], ["0deg", "300deg"]) }] }]}>
@@ -227,7 +240,7 @@ export function FinaleScene({ k, start: s }: Scene) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ThemeColors) => StyleSheet.create({
   stage: { ...StyleSheet.absoluteFill, alignItems: "center", justifyContent: "center" },
   center: { position: "absolute", alignItems: "center", justifyContent: "center" },
   box: { width: 300, height: 300 },
@@ -235,10 +248,10 @@ const styles = StyleSheet.create({
   mark: { width: 120, height: 110, alignItems: "center", justifyContent: "center" },
   stroke: { position: "absolute", width: 26, height: 100, borderRadius: 13 },
   row: { flexDirection: "row", gap: 8, marginTop: 16 },
-  letter: { color: colors.white, fontSize: 36, fontWeight: "900" },
+  letter: { color: colors.text, fontSize: 36, fontWeight: "900" },
   pulley: { position: "absolute", left: 130, top: 50, width: 40, height: 40, borderRadius: 20, borderWidth: 4, borderColor: "#C9D6CB" },
   pill: { paddingHorizontal: 11, paddingVertical: 7, borderRadius: 14, borderWidth: 1, borderColor: GREEN },
-  pillText: { color: colors.white, fontSize: 9, fontWeight: "900", letterSpacing: 1 },
+  pillText: { color: colors.text, fontSize: 9, fontWeight: "900", letterSpacing: 1 },
   icon: { position: "absolute", width: 64, height: 64 },
   particle: { position: "absolute", width: 9, height: 9, borderRadius: 5 },
 });
