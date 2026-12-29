@@ -6,7 +6,8 @@ import { ExerciseDetail } from "../../../shared/api/models";
 import { ExerciseDemo, hasExerciseDemo } from "../components/ExerciseDemo";
 import { MuscleTargetMap } from "../components/MuscleTargetMap";
 import { AppCard, AppPage, EmptyState, ErrorNotice, LoadingState, PageHeading, ScreenEntrance } from "../../../shared/components/app/AppUi";
-import { colors } from "../../../shared/theme/colors";
+import type { ThemeColors } from "../../../shared/theme/colors";
+import { useTheme, useThemedStyles } from "../../../shared/theme/ThemeProvider";
 
 export function ExerciseDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -94,7 +95,7 @@ export function ExerciseDetailScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ThemeColors) => StyleSheet.create({
   content: { width: "100%", gap: 20 },
   exerciseContent: { width: "100%", gap: 18 },
   demoSection: { width: "100%", gap: 18 },
