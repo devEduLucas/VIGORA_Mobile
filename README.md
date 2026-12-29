@@ -146,14 +146,20 @@ npx eas-cli@latest init
 
 O comando `init` vincula o projeto e registra `extra.eas.projectId` na configuração do Expo. Não reutilize o ID de outro aplicativo Expo.
 
-Cadastre a URL pública do backend nas variáveis do projeto EAS. Use a URL HTTPS real do serviço Render, terminando em `/api/v1`:
+Cadastre a URL pública do backend nas variáveis do projeto EAS. O backend de produção do VIGORA está publicado em `https://vigora-backend.onrender.com`; o valor consumido pelo aplicativo é:
 
-```bash
-npx eas-cli@latest env:set --name EXPO_PUBLIC_API_URL --value "https://SEU-SERVICO.onrender.com/api/v1" --environment preview --visibility plaintext
-npx eas-cli@latest env:set --name EXPO_PUBLIC_API_URL --value "https://SEU-SERVICO.onrender.com/api/v1" --environment production --visibility plaintext
+```text
+https://vigora-backend.onrender.com/api/v1
 ```
 
-Substitua `https://SEU-SERVICO.onrender.com/api/v1` pelo endereço real do backend antes de executar os comandos. A URL é uma configuração pública do aplicativo, não uma senha.
+Configure o mesmo valor nos ambientes `preview` e `production`:
+
+```bash
+npx eas-cli@latest env:set --name EXPO_PUBLIC_API_URL --value "https://vigora-backend.onrender.com/api/v1" --environment preview --visibility plaintext
+npx eas-cli@latest env:set --name EXPO_PUBLIC_API_URL --value "https://vigora-backend.onrender.com/api/v1" --environment production --visibility plaintext
+```
+
+A URL é uma configuração pública do aplicativo, não uma senha. O arquivo `.env.example` continua usando o endereço local do emulador para que o desenvolvimento local não dependa do serviço publicado.
 
 Para gerar o APK instalável:
 
