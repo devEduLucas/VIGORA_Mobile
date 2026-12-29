@@ -31,7 +31,7 @@ function AppStartup() {
 
     async function restoreLocalState() {
       try {
-        // Restauração local: não deve prender a splash aguardando uma requisição de rede.
+        // A restauração é local e não prende a splash aguardando uma requisição de rede.
         const hasSession = await restoreSession();
         if (active) setHasLocalSession(hasSession);
       } catch {
@@ -64,7 +64,9 @@ function AppStartup() {
   }, []);
 
   useEffect(() => {
-    if (!startupReady || !navigationRevealed) return;
+    // Resolve a rota antes de revelar o navegador; a splash continua cobrindo a tela.
+    // Assim, uma sessão restaurada abre diretamente em /home, sem flash do Login.
+    if (!startupReady) return;
 
     if (sessionExpiryCount > handledSessionExpiry.current) {
       handledSessionExpiry.current = sessionExpiryCount;
@@ -74,16 +76,19 @@ function AppStartup() {
       return;
     }
 
-    if (redirected.current) return;
+    // Uma exigência de verificação de e-mail tem precedência sobre o redirecionamento inicial.
+    if (redirected.current || verificationRedirected.current) return;
     redirected.current = true;
     if (hasLocalSession) router.replace("/home");
     // Sem sessão, a rota inicial "/" permanece na tela de login.
-  }, [startupReady, navigationRevealed, hasLocalSession, sessionExpiryCount]);
+  }, [startupReady, hasLocalSession, sessionExpiryCount]);
 
   return (
     <SafeAreaProvider>
       <View style={styles.root}>
-        <StatusBar barStyle={!introFinished || name === "dark" ? "light-content" : "dark-content"} />
+        <StatusBar
+          barStyle={!introFinished || name === "dark" ? "light-content" : "dark-content"}
+        />
         <View
           style={[
             styles.navigationLayer,
