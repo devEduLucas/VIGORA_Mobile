@@ -10,6 +10,10 @@ import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
 
 type TabBarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>["tabBar"]>>[0];
 type IconName = ComponentProps<typeof Ionicons>["name"];
+type TabNavigation = {
+  emit: (event: { type: "tabPress"; target: string; canPreventDefault: true }) => { defaultPrevented?: boolean };
+  navigate: (name: string, params?: object) => void;
+};
 
 const TAB_META: Record<string, { label: string; icon: IconName; activeIcon: IconName }> = {
   index: { label: "Início", icon: "home-outline", activeIcon: "home" },
@@ -29,7 +33,7 @@ function spring(value: Animated.Value, toValue: number) {
 }
 
 export function FloatingTabBar({ state, descriptors }: TabBarProps) {
-  const navigation = useNavigation();
+  const navigation = useNavigation() as unknown as TabNavigation;
   const insets = useSafeAreaInsets();
   const styles = useThemedStyles(makeStyles);
   const [barWidth, setBarWidth] = useState(0);
