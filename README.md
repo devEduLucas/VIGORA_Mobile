@@ -121,9 +121,9 @@ Configure `EXPO_PUBLIC_API_URL` conforme o ambiente:
 
 | Ambiente | URL base sugerida |
 |---|---|
-| Android Emulator | `http://10.0.2.2:8080/api/v1` |
+| Android Emulator | `http://10.0.2.2:8082/api/v1` |
 | Android físico na mesma rede | `http://IP-DO-COMPUTADOR:8080/api/v1` |
-| iOS Simulator | `http://localhost:8080/api/v1` |
+| iOS Simulator | `http://localhost:8082/api/v1` |
 | Backend publicado | URL HTTPS do serviço, com ou sem `/api/v1` |
 
 O cliente normaliza o sufixo `/api/v1`. Em dispositivo físico, use o IPv4 do computador na rede local; `10.0.2.2` é específico do emulador Android. Para ambientes publicados, utilize HTTPS.
