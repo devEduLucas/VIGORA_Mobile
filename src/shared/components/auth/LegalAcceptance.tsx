@@ -19,6 +19,8 @@ export function LegalAcceptance({
   onChange,
   error,
 }: LegalAcceptanceProps) {
+  const styles = useThemedStyles(makeStyles);
+  const { colors } = useTheme();
   return (
     <View style={styles.container}>
       <View style={styles.row}>
