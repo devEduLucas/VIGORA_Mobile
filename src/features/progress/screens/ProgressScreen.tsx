@@ -14,10 +14,8 @@ import {
   EmptyState,
   ErrorNotice,
   LoadingState,
-  PageHeading,
-  ScreenEntrance,
+  AppScreenHeader,
   SectionHeading,
-  TopBar,
 } from "../../../shared/components/app/AppUi";
 import { api, ApiError, toQuery } from "../../../shared/api/apiClient";
 import { ApiPage, BodyMeasure, SessionSummary, UserObjective } from "../../../shared/api/models";
@@ -138,17 +136,10 @@ export function ProgressScreen() {
   const latestMeasure = measures[0];
 
   return (
-    <AppPage contentStyle={{ gap: 20 }}>
-      <ScreenEntrance>
-        <TopBar />
-        <PageHeading
-          eyebrow="SEU CAMINHO, SEUS RESULTADOS"
-          title="Evolução"
-          description="Acompanhe o que você vem construindo, sem comparações."
-          right={<Text style={styles.titleMark}>↗</Text>}
-        />
-      </ScreenEntrance>
-
+    <AppPage
+      contentStyle={{ gap: 20 }}
+      stickyHeader={<AppScreenHeader title="Evolução" />}
+    >
       {error ? <ErrorNotice message={error} onRetry={load} /> : null}
 
       {loading ? <LoadingState label="Organizando seu histórico..." /> : (

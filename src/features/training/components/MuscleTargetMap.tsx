@@ -6,7 +6,8 @@ const squatMuscleTargets = require("../../../../assets/exercises/f9909800-5f62-4
 export function MuscleTargetMap() {
   return (
     <View style={styles.card}>
-      <Text style={styles.title}>Músculos trabalhados</Text>
+      <Text style={styles.title}>Referência muscular provisória</Text>
+      <Text style={styles.note}>A imagem do agachamento é usada temporariamente até a criação do mapa específico deste exercício.</Text>
       <View style={styles.imageFrame}>
         <Image
           source={squatMuscleTargets}
@@ -14,17 +15,17 @@ export function MuscleTargetMap() {
           resizeMode="contain"
           resizeMethod="scale"
           accessible
-          accessibilityLabel="Mapa anatômico do agachamento em vistas frontal e posterior. Quadríceps destacado como músculo principal e glúteos com destaque secundário."
+          accessibilityLabel="Imagem de referência temporária do agachamento em vistas frontal e posterior, com quadríceps e glúteos destacados."
         />
       </View>
       <View style={styles.legend}>
         <View style={styles.legendItem}>
           <View style={[styles.swatch, styles.primarySwatch]} />
-          <Text style={styles.legendText}>Principal: quadríceps</Text>
+          <Text style={styles.legendText}>Na imagem: quadríceps</Text>
         </View>
         <View style={styles.legendItem}>
           <View style={[styles.swatch, styles.secondarySwatch]} />
-          <Text style={styles.legendText}>Secundário: glúteos</Text>
+          <Text style={styles.legendText}>Na imagem: glúteos</Text>
         </View>
       </View>
     </View>
@@ -41,6 +42,7 @@ const styles = StyleSheet.create({
     gap: 14,
   },
   title: { color: colors.text, fontSize: 14, fontWeight: "800" },
+  note: { color: colors.textMuted, fontSize: 10, lineHeight: 15 },
   imageFrame: {
     width: "100%",
     aspectRatio: 1,

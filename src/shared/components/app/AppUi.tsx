@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { Ionicons } from "@react-native-vector-icons/ionicons";
 import type { ReactNode } from "react";
 import {
   ActivityIndicator,
@@ -19,17 +20,35 @@ export function AppPage({
   children,
   contentStyle,
   scroll = true,
+  stickyHeader,
 }: {
   children: ReactNode;
   contentStyle?: ViewStyle;
   scroll?: boolean;
+  stickyHeader?: ReactNode;
 }) {
-  const content = <View style={[styles.pageContent, contentStyle]}>{children}</View>;
+  const content = (
+    <View
+      style={[
+        styles.pageContent,
+        stickyHeader ? styles.pageContentBelowHeader : null,
+        contentStyle,
+      ]}
+    >
+      {children}
+    </View>
+  );
 
   return (
     <SafeAreaView style={styles.safeArea} edges={["top"]}>
+      {stickyHeader ? (
+        <View style={styles.stickyHeader}>
+          {stickyHeader}
+        </View>
+      ) : null}
       {scroll ? (
         <ScrollView
+          style={styles.scrollView}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={styles.scrollContent}
@@ -38,6 +57,32 @@ export function AppPage({
         </ScrollView>
       ) : content}
     </SafeAreaView>
+  );
+}
+
+export function AppScreenHeader({
+  title,
+  children,
+}: {
+  title: string;
+  children?: ReactNode;
+}) {
+  return (
+    <View>
+      <View style={styles.topBar}>
+        <VigoraLogo compact />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Abrir perfil"
+          onPress={() => router.navigate("/(app)/(tabs)/profile")}
+          style={({ pressed }) => [styles.screenHeaderAvatar, pressed && styles.pressed]}
+        >
+          <Ionicons name="person-outline" size={20} color={colors.primary} />
+        </Pressable>
+      </View>
+      <Text accessibilityRole="header" style={styles.screenHeaderTitle}>{title}</Text>
+      {children}
+    </View>
   );
 }
 
@@ -275,9 +320,32 @@ export function InfoPill({ text }: { text: string }) {
 
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.background },
+  stickyHeader: {
+    paddingHorizontal: 20,
+    paddingTop: 10,
+    paddingBottom: 14,
+    backgroundColor: colors.background,
+    borderBottomWidth: 1,
+    borderBottomColor: "rgba(58,81,64,0.52)",
+    zIndex: 10,
+    elevation: 4,
+    shadowColor: "#000000",
+    shadowOpacity: 0.14,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 5 },
+  },
+  scrollView: { flex: 1 },
   scrollContent: { flexGrow: 1 },
   pageContent: { paddingHorizontal: 20, paddingTop: 10, paddingBottom: 132, gap: 20 },
+  pageContentBelowHeader: { paddingTop: 16 },
   topBar: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", minHeight: 42 },
+  screenHeaderAvatar: {
+    width: 42, height: 42, borderRadius: 21, alignItems: "center", justifyContent: "center",
+    backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border,
+  },
+  screenHeaderTitle: {
+    color: colors.text, fontSize: 30, fontWeight: "900", letterSpacing: -0.8, marginTop: 14,
+  },
   avatar: {
     width: 39, height: 39, borderRadius: 20, alignItems: "center", justifyContent: "center",
     backgroundColor: colors.primaryMuted, borderWidth: 1, borderColor: "rgba(168,242,61,0.34)",

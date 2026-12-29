@@ -9,7 +9,7 @@ import {
   LoadingState,
   MetricBar,
   SectionHeading,
-  TopBar,
+  AppScreenHeader,
 } from "../../../shared/components/app/AppUi";
 import { colors } from "../../../shared/theme/colors";
 import { firstName, formatDateLong, formatDate } from "../../../shared/utils/format";
@@ -47,11 +47,16 @@ export function HomeScreen() {
       : goTraining();
 
   return (
-    <AppPage contentStyle={{ gap: 24 }} scroll>
+    <AppPage
+      contentStyle={{ gap: 24 }}
+      scroll
+      stickyHeader={<AppScreenHeader title="Início" />}
+    >
       <Reveal index={0}>
-        <TopBar firstName={name} />
-        <Text style={styles.date}>{formatDateLong()}</Text>
-        <Text accessibilityRole="header" style={styles.greeting}>{greeting()}, {name}.</Text>
+        <View>
+          <Text style={styles.date}>{formatDateLong()}</Text>
+          <Text accessibilityRole="header" style={styles.greeting}>{greeting()}, {name}.</Text>
+        </View>
       </Reveal>
 
       {error ? <ErrorNotice message={error} onRetry={load} /> : null}

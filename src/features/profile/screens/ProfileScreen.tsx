@@ -15,10 +15,8 @@ import {
   AppPage,
   ErrorNotice,
   LoadingState,
-  PageHeading,
-  ScreenEntrance,
+  AppScreenHeader,
   SectionHeading,
-  TopBar,
 } from "../../../shared/components/app/AppUi";
 import { api, ApiError } from "../../../shared/api/apiClient";
 import { getStoredUser, signOut, VigoraUser } from "../../../shared/auth/authService";
@@ -190,16 +188,10 @@ export function ProfileScreen() {
   const email = profile?.email || user?.email || "E-mail não disponível";
 
   return (
-    <AppPage contentStyle={{ gap: 20 }}>
-      <ScreenEntrance>
-        <TopBar firstName={fullName} showProfile={false} />
-        <PageHeading
-          eyebrow="SUA CONTA VIGORA"
-          title="Perfil"
-          description="Seus dados, preferências e configurações pessoais."
-        />
-      </ScreenEntrance>
-
+    <AppPage
+      contentStyle={{ gap: 20 }}
+      stickyHeader={<AppScreenHeader title="Perfil" />}
+    >
       {error ? <ErrorNotice message={error} onRetry={load} /> : null}
       {loading ? <LoadingState label="Carregando seu perfil..." /> : (
         <>

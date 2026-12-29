@@ -18,7 +18,9 @@ PHASES = [
     ("Início", 0.5, 0, 0, "POSIÇÃO INICIAL", "Barra no trapézio · abdômen firme · inspire"),
 ]
 THIGH, SHANK, TOE_OUT, MIDFOOT = 0.43, 0.42, np.radians(18), 0.057
-BG, GRAY, RED, DARK, SKIN = "#080D0A", (.62, .67, .65), (1, .30, .35), (.22, .27, .25), (.70, .72, .69)
+BG, GRAY, RED, DARK, SKIN = "#080B12", (.79, .82, .87), (1.0, .18, .16), (.055, .065, .085), (.91, .93, .96)
+SHORTS = (.035, .045, .060)
+SECONDARY = (.91, .39, .45)
 Y = np.array([0., 1, 0])
 V = lambda *a: np.array(a, float)
 unit = lambda v: v / np.linalg.norm(v)
@@ -51,14 +53,22 @@ def body(d):
     cap = lambda a, b, r1, r2, c=GRAY: P.append(("c", a, b, r1, r2, c))
     ell = lambda c0, r, c=GRAY, rot=R: P.append(("e", c0, V(*r), rot, c))
     ell(T(.02), (.095, .14, .09))                                 # pelve
+    # Short preto ajustado, cobrindo a região glútea sem esconder as coxas.
+    ell(T(-.04, -.012), (.14, .17, .125), SHORTS, R)
+    for s in (1, -1):
+        cap(T(-.035, -.015, .075 * s), T(-.145, -.015, .075 * s), .092, .076, SHORTS)
     cap(T(.05), T(.24, .008), .108, .105)                          # lombar/abdômen
     ell(T(.34, .005), (.105, .165, .15))                           # caixa torácica
+    # Segmentação suave do reto abdominal, sem transformar o tronco em uma placa lisa.
+    for row in range(3):
+        for s in (1, -1):
+            ell(T(.305 - row * .047, .116, .031 * s), (.027, .026, .031), GRAY, R)
     for s in (1, -1):
         ell(T(.39, .048, .075 * s), (.040, .085, .055))            # peitoral
         cap(T(.30, -.04, .10 * s), T(.42, -.035, .13 * s), .05, .055)  # dorsal
         cap(T(.53, -.02, .02 * s), T(.455, -.025, .17 * s), .048, .045)  # trapézio
         ankle, foot, knee, hip = j[s]
-        ell(T(-.005, -.052, .07 * s), (.072, .078, .092), RED)       # glúteo
+        ell(T(-.005, -.052, .07 * s), (.072, .078, .092), SECONDARY) # glúteo secundário
         ax = unit(knee - hip); n = unit(np.cross(ax, Y))
         cap(hip, knee, .093, .056)
         cap(hip + ax * .07 + n * .038, knee - ax * .07 + n * .024, .067, .040, RED)         # quadríceps
@@ -81,8 +91,7 @@ def body(d):
     hu = V(np.sin(phi / 2), 0, np.cos(phi / 2)); hf = V(hu[2], 0, -hu[0]); HR = np.array([hf, Y, hu])
     neck = T(.50, .005); head = neck + hu * .175
     cap(neck, head - hu * .04, .050, .045, SKIN)
-    ell(head, (.092, .078, .112), SKIN, HR)
-    ell(head + hf * .088 - hu * .012, (.018, .014, .024), SKIN, HR)  # nariz
+    ell(head, (.092, .078, .112), SKIN, HR)  # cabeça lisa, sem traços faciais
     return P, T(.52, -.085)
 
 
@@ -148,8 +157,10 @@ prog = ctx.program(
     fragment_shader="""#version 330
     in vec3 vn, vc; uniform float alpha; out vec4 o;
     void main(){ vec3 n = normalize(vn); if(n.z<0.) n = -n;
-      float l = .42 + .12*n.y + .38*max(dot(n,normalize(vec3(-.4,.5,.75))),0.) + .18*max(dot(n,normalize(vec3(.6,.2,.7))),0.);
-      o = vec4(vc*l + vec3(.16,.20,.19)*pow(1.-n.z,3.), alpha); }""")
+      float l = .48 + .14*n.y + .42*max(dot(n,normalize(vec3(-.4,.5,.75))),0.) + .22*max(dot(n,normalize(vec3(.6,.2,.7))),0.);
+      float rim = pow(1.-n.z, 2.4);
+      float specular = pow(max(dot(n,normalize(vec3(-.25,.65,.72))),0.),18.);
+      o = vec4(vc*l + vec3(.14,.15,.19)*rim + vec3(.10,.11,.14)*specular, alpha); }""")
 # (x na tela, y, largura, altura, px por metro, direção da câmera, altura central)
 AZ = np.radians(8)
 VIEWS = [(0, 160, 660, 830, 430, V(np.sin(AZ), -np.cos(AZ), 0), .91),

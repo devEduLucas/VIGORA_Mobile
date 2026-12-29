@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import {
-  Modal,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -12,16 +12,13 @@ import { api, ApiError } from "../../../shared/api/apiClient";
 import { ApiPage, ExerciseDetail, ExerciseSummary, WorkoutDetail } from "../../../shared/api/models";
 import {
   ActionButton,
-  AppCard,
-  AppPage,
-  EmptyState,
   ErrorNotice,
-  InfoPill,
   LoadingState,
-  PageHeading,
-  SectionHeading,
   ScreenEntrance,
 } from "../../../shared/components/app/AppUi";
+import { BottomSheet, EmptyBlock, inputStyle } from "../components/TrainingUi";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { Ionicons } from "@react-native-vector-icons/ionicons";
 import { colors } from "../../../shared/theme/colors";
 
 export function WorkoutDetailScreen() {
@@ -30,6 +27,7 @@ export function WorkoutDetailScreen() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [dayModal, setDayModal] = useState(false);
+  const [selectedDayId, setSelectedDayId] = useState<string | null>(null);
   const [dayName, setDayName] = useState("");
   const [dayNotes, setDayNotes] = useState("");
   const [savingDay, setSavingDay] = useState(false);
@@ -38,6 +36,7 @@ export function WorkoutDetailScreen() {
   const [exerciseResults, setExerciseResults] = useState<ExerciseSummary[]>([]);
   const [selectedExercise, setSelectedExercise] = useState<ExerciseDetail | null>(null);
   const [variationId, setVariationId] = useState("");
+  const [sets, setSets] = useState<string[]>([""]);
   const [loadingExercise, setLoadingExercise] = useState(false);
   const [savingExercise, setSavingExercise] = useState(false);
 
@@ -68,6 +67,7 @@ export function WorkoutDetailScreen() {
         notes: dayNotes.trim() || null,
       });
       setWorkout(updated);
+      setSelectedDayId(updated.days[updated.days.length - 1]?.id ?? null);
       setDayModal(false);
       setDayName("");
       setDayNotes("");
@@ -107,6 +107,7 @@ export function WorkoutDetailScreen() {
       setExerciseResults([]);
       setExerciseQuery(exercise.name);
       setVariationId(detail.variations?.[0]?.id || "");
+      setSets([""]);
     } catch (reason) {
       setError(reason instanceof ApiError ? reason.message : "Não foi possível abrir as variações.");
     } finally {
@@ -114,19 +115,19 @@ export function WorkoutDetailScreen() {
     }
   }
 
+  const setsReady = sets.every((reps) => Number(reps) > 0);
+
   async function addExercise() {
-    if (!exerciseDayId || !variationId) return;
+    if (!exerciseDayId || !variationId || !setsReady) return;
     setSavingExercise(true);
     try {
       const updated = await api.post<WorkoutDetail>("/workout-days/" + exerciseDayId + "/exercises", {
         variationId,
         defaultRestSeconds: 60,
         notes: null,
-        prescriptions: [
-          { order: 1, repsMin: 10, repsMax: 12, targetLoadKg: null, restSeconds: 60, durationSeconds: null, distanceMeters: null, targetRpe: null, notes: null },
-          { order: 2, repsMin: 10, repsMax: 12, targetLoadKg: null, restSeconds: 60, durationSeconds: null, distanceMeters: null, targetRpe: null, notes: null },
-          { order: 3, repsMin: 10, repsMax: 12, targetLoadKg: null, restSeconds: 60, durationSeconds: null, distanceMeters: null, targetRpe: null, notes: null },
-        ],
+        prescriptions: sets.map((reps, index) => ({
+          order: index + 1, repsMin: Number(reps), repsMax: Number(reps), targetLoadKg: null, restSeconds: 60, durationSeconds: null, distanceMeters: null, targetRpe: null, notes: null,
+        })),
       });
       setWorkout(updated);
       setExerciseDayId(null);
@@ -140,186 +141,217 @@ export function WorkoutDetailScreen() {
     }
   }
 
+  const days = workout?.days ?? [];
+  const day = days.find((item) => item.id === selectedDayId) ?? days[0];
+  const total = days.reduce((sum, item) => sum + (item.exercises?.length || 0), 0);
+  const closeDay = () => { setDayModal(false); setError(""); };
+  const closeExercise = () => { setExerciseDayId(null); setSelectedExercise(null); setVariationId(""); setExerciseQuery(""); setExerciseResults([]); setError(""); };
+
   return (
-    <AppPage>
-      <ScreenEntrance>
-        <Pressable onPress={() => router.back()} style={styles.backButton}>
-          <Text style={styles.backText}>‹  Treinamento</Text>
+    <SafeAreaView style={styles.screen} edges={["top", "bottom"]}>
+      <View style={styles.nav}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Voltar para Treinamento" onPress={() => router.back()} style={styles.back}>
+          <Ionicons name="chevron-back" size={22} color={colors.text} />
         </Pressable>
+        <Text style={styles.navTitle}>Treinamento</Text>
+      </View>
+
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
         {loading ? <LoadingState label="Abrindo sua ficha..." /> : null}
-        {error ? <ErrorNotice message={error} onRetry={load} /> : null}
+        {error && !dayModal && !exerciseDayId ? <ErrorNotice message={error} onRetry={load} /> : null}
         {workout ? (
-          <>
-            <PageHeading
-              eyebrow={workout.active ? "FICHA ATIVA" : "FICHA ARQUIVADA"}
-              title={workout.name}
-              description={workout.description || "Sua rotina de exercícios organizada por dia."}
-            />
-            <View style={styles.statsRow}>
-              <AppCard style={styles.statCard}>
-                <Text style={styles.statNumber}>{workout.days?.length || 0}</Text>
-                <Text style={styles.statLabel}>DIAS</Text>
-              </AppCard>
-              <AppCard style={styles.statCard}>
-                <Text style={styles.statNumber}>
-                  {(workout.days || []).reduce((sum, day) => sum + (day.exercises?.length || 0), 0)}
-                </Text>
-                <Text style={styles.statLabel}>EXERCÍCIOS</Text>
-              </AppCard>
-              <AppCard style={styles.statCard}>
-                <Text style={styles.statNumber}>v{workout.version}</Text>
-                <Text style={styles.statLabel}>VERSÃO</Text>
-              </AppCard>
+          <ScreenEntrance>
+            <Text style={[styles.status, !workout.active && styles.statusOff]}>{workout.active ? "Ficha ativa" : "Ficha arquivada"}</Text>
+            <Text style={styles.title}>{workout.name}</Text>
+            {workout.description ? <Text style={styles.description}>{workout.description}</Text> : null}
+
+            <View style={styles.stats}>
+              {[[days.length, days.length === 1 ? "dia" : "dias"], [total, total === 1 ? "exercício" : "exercícios"], [workout.version, "versão"]].map(([value, label]) => (
+                <View key={label} style={styles.stat}>
+                  <Text style={styles.statValue}>{value}</Text>
+                  <Text style={styles.meta}>{label}</Text>
+                </View>
+              ))}
             </View>
-            <SectionHeading title="Divisão do treino" action="Adicionar dia +" onAction={() => setDayModal(true)} />
-            {workout.days?.length ? (
-              <View style={{ gap: 12 }}>
-                {workout.days.map((day) => (
-                  <AppCard key={day.id} style={styles.dayCard}>
-                    <View style={styles.dayHeader}>
-                      <View style={{ flex: 1 }}>
-                        <Text style={styles.dayOrder}>DIA {day.order}</Text>
-                        <Text style={styles.dayName}>{day.name}</Text>
-                        {day.notes ? <Text style={styles.dayNotes}>{day.notes}</Text> : null}
+
+            {day ? (
+              <>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
+                  {days.map((item) => (
+                    <Pressable key={item.id} accessibilityRole="tab" accessibilityState={{ selected: item.id === day.id }} onPress={() => setSelectedDayId(item.id)} style={[styles.chip, item.id === day.id && styles.chipActive]}>
+                      <Text style={[styles.chipText, item.id === day.id && styles.chipTextActive]}>Dia {item.order}</Text>
+                    </Pressable>
+                  ))}
+                  <Pressable accessibilityRole="button" accessibilityLabel="Adicionar dia" onPress={() => setDayModal(true)} style={[styles.chip, styles.chipAdd]}>
+                    <Ionicons name="add" size={16} color={colors.primary} />
+                    <Text style={[styles.chipText, styles.link]}>Adicionar dia</Text>
+                  </Pressable>
+                </ScrollView>
+
+                <Text style={styles.dayName}>{day.name}</Text>
+                {day.notes ? <Text style={styles.description}>{day.notes}</Text> : null}
+
+                {day.exercises?.length ? day.exercises.map((exercise, index) => {
+                  const count = exercise.prescriptions?.length || 0;
+                  const values = (exercise.prescriptions ?? []).map((item) =>
+                    item.repsMin && item.repsMax && item.repsMax !== item.repsMin ? item.repsMin + "–" + item.repsMax : String(item.repsMin ?? "-"));
+                  const same = values.every((value) => value === values[0]);
+                  const hasReps = exercise.prescriptions?.some((item) => item.repsMin);
+                  return (
+                    <View key={exercise.id} style={styles.row}>
+                      <Text style={styles.index}>{index + 1}</Text>
+                      <View style={styles.flex}>
+                        <Text style={styles.exerciseName}>{exercise.exerciseName}</Text>
+                        <Text style={styles.meta}>{exercise.variationName}</Text>
                       </View>
-                      <View style={styles.dayCount}>
-                        <Text style={styles.dayCountText}>{day.exercises?.length || 0}</Text>
+                      <View style={styles.sets}>
+                        <Text style={styles.setsValue}>{!hasReps ? count : same ? count + " × " + values[0] : values.join(" / ")}</Text>
+                        <Text style={styles.meta}>{!hasReps ? "séries" : same ? "séries × reps" : "reps por série"}</Text>
                       </View>
                     </View>
-                    {day.exercises?.length ? (
-                      <View style={styles.exerciseList}>
-                        {day.exercises.map((exercise, index) => (
-                          <View key={exercise.id} style={styles.exerciseRow}>
-                            <View style={styles.exerciseIndex}><Text style={styles.exerciseIndexText}>{String(index + 1).padStart(2, "0")}</Text></View>
-                            <View style={{ flex: 1 }}>
-                              <Text style={styles.exerciseName}>{exercise.exerciseName}</Text>
-                              <Text style={styles.exerciseVariant}>{exercise.variationName}</Text>
-                              <Text style={styles.exerciseMeta}>
-                                {exercise.prescriptions?.length || 0} séries
-                                {exercise.prescriptions?.[0]?.repsMin ? " · " + exercise.prescriptions[0].repsMin + "–" + exercise.prescriptions[0].repsMax + " reps" : ""}
-                              </Text>
-                            </View>
-                          </View>
-                        ))}
-                      </View>
-                    ) : (
-                      <EmptyState title="Dia sem exercícios" description="Adicione exercícios para completar esta divisão." />
-                    )}
-                    {day.exercises?.length ? (
-                      <ActionButton
-                        title="Iniciar treino"
-                        onPress={() => router.push({ pathname: "/(app)/session/[id]", params: { id: workout.id, dayId: day.id } })}
-                      />
-                    ) : null}
-                    <ActionButton
-                      title="Adicionar exercício"
-                      variant="secondary"
-                      compact
-                      onPress={() => setExerciseDayId(day.id)}
-                    />
-                  </AppCard>
-                ))}
-              </View>
-            ) : (
-              <AppCard>
-                <EmptyState
-                  title="Organize sua semana"
-                  description="Crie o primeiro dia da ficha e depois adicione os exercícios."
-                  action="Adicionar primeiro dia"
-                  onAction={() => setDayModal(true)}
-                />
-              </AppCard>
-            )}
-            <InfoPill text="A sincronização dos treinos será a próxima etapa" />
-          </>
-        ) : null}
-      </ScreenEntrance>
+                  );
+                }) : (
+                  <EmptyBlock icon="barbell-outline" title="Dia sem exercícios" description="Adicione exercícios para completar esta divisão." />
+                )}
 
-      <Modal visible={dayModal} animationType="slide" transparent onRequestClose={() => setDayModal(false)}>
-        <View style={styles.modalBackdrop}>
-          <View style={styles.modalCard}>
-            <View style={styles.modalHandle} />
-            <Text style={styles.modalEyebrow}>ESTRUTURA DA FICHA</Text>
-            <Text style={styles.modalTitle}>Adicionar dia</Text>
-            <TextInput value={dayName} onChangeText={setDayName} placeholder="Ex.: Treino A — Superiores" placeholderTextColor={colors.placeholder} style={styles.modalInput} maxLength={100} />
-            <TextInput value={dayNotes} onChangeText={setDayNotes} placeholder="Observações (opcional)" placeholderTextColor={colors.placeholder} style={[styles.modalInput, styles.modalNotes]} multiline maxLength={500} />
-            <ActionButton title={savingDay ? "Salvando..." : "Adicionar dia"} onPress={createDay} disabled={savingDay || dayName.trim().length < 2} />
-            <Pressable onPress={() => setDayModal(false)} style={styles.cancelButton}><Text style={styles.cancelText}>Cancelar</Text></Pressable>
-          </View>
-        </View>
-      </Modal>
-
-      <Modal visible={Boolean(exerciseDayId)} animationType="slide" transparent onRequestClose={() => setExerciseDayId(null)}>
-        <View style={styles.modalBackdrop}>
-          <View style={[styles.modalCard, styles.exerciseModal]}>
-            <View style={styles.modalHandle} />
-            <Text style={styles.modalEyebrow}>CATÁLOGO VIGORA</Text>
-            <Text style={styles.modalTitle}>Adicionar exercício</Text>
-            <TextInput value={exerciseQuery} onChangeText={searchExercises} placeholder="Buscar exercício..." placeholderTextColor={colors.placeholder} style={styles.modalInput} />
-            {loadingExercise ? <LoadingState label="Buscando..." /> : null}
-            {selectedExercise ? (
-              <>
-                <Text style={styles.selectLabel}>{selectedExercise.name} · escolha uma variação</Text>
-                {selectedExercise.variations?.map((variation) => (
-                  <Pressable key={variation.id} onPress={() => setVariationId(variation.id)} style={[styles.variationRow, variationId === variation.id && styles.variationSelected]}>
-                    <Text style={[styles.variationName, variationId === variation.id && styles.variationNameSelected]}>{variation.name}</Text>
-                    <Text style={styles.variationMeta}>{variation.mainEquipment || "Equipamento não informado"}</Text>
-                  </Pressable>
-                ))}
+                <Pressable accessibilityRole="button" onPress={() => setExerciseDayId(day.id)} style={styles.addExercise}>
+                  <Ionicons name="add" size={18} color={colors.primary} />
+                  <Text style={[styles.chipText, styles.link]}>Adicionar exercício</Text>
+                </Pressable>
               </>
-            ) : exerciseResults.map((exercise) => (
-              <Pressable key={exercise.id} onPress={() => chooseExercise(exercise)} style={styles.searchResult}>
-                <Text style={styles.variationName}>{exercise.name}</Text>
-                <Text style={styles.variationMeta}>{exercise.variationCount} variações · {exercise.category}</Text>
-              </Pressable>
-            ))}
-            <ActionButton title={savingExercise ? "Adicionando..." : "Adicionar à ficha"} onPress={addExercise} disabled={savingExercise || !variationId} />
-            <Pressable onPress={() => { setExerciseDayId(null); setSelectedExercise(null); setExerciseQuery(""); setExerciseResults([]); }} style={styles.cancelButton}>
-              <Text style={styles.cancelText}>Cancelar</Text>
-            </Pressable>
-          </View>
+            ) : (
+              <EmptyBlock icon="calendar-outline" title="Organize sua semana" description="Crie o primeiro dia da ficha e depois adicione os exercícios." action="Adicionar primeiro dia" onAction={() => setDayModal(true)} />
+            )}
+          </ScreenEntrance>
+        ) : null}
+      </ScrollView>
+
+      {workout ? (
+        <View style={styles.footer}>
+          {/* Pendente: ligar ao endpoint de exclusão. */}
+          <Pressable accessibilityRole="button" onPress={() => {}} style={({ pressed }) => [styles.remove, pressed && styles.pressed]}>
+            <Ionicons name="trash-outline" size={17} color={colors.danger} />
+            <Text style={styles.removeText}>Excluir treino</Text>
+          </Pressable>
         </View>
-      </Modal>
-    </AppPage>
+      ) : null}
+
+      <BottomSheet
+        visible={dayModal}
+        title="Adicionar dia"
+        error={error}
+        onClose={closeDay}
+        footer={<ActionButton title={savingDay ? "Salvando..." : "Adicionar dia"} onPress={createDay} disabled={savingDay || dayName.trim().length < 2} />}
+      >
+        <TextInput value={dayName} onChangeText={setDayName} placeholder="Ex.: Treino A, superiores" placeholderTextColor={colors.placeholder} style={inputStyle} maxLength={100} />
+        <TextInput value={dayNotes} onChangeText={setDayNotes} placeholder="Observações (opcional)" placeholderTextColor={colors.placeholder} style={[inputStyle, styles.notes]} multiline maxLength={500} />
+      </BottomSheet>
+
+      <BottomSheet
+        visible={Boolean(exerciseDayId)}
+        title="Adicionar exercício"
+        error={error}
+        onClose={closeExercise}
+        footer={<ActionButton title={savingExercise ? "Adicionando..." : "Adicionar à ficha"} onPress={addExercise} disabled={savingExercise || !variationId || !setsReady} />}
+      >
+        <TextInput value={exerciseQuery} onChangeText={searchExercises} placeholder="Buscar exercício" placeholderTextColor={colors.placeholder} style={inputStyle} />
+        {loadingExercise ? <LoadingState label="Buscando..." /> : null}
+        {selectedExercise ? (
+          <>
+            <Text style={styles.meta}>Repetições de cada série</Text>
+            <View style={styles.setGrid}>
+              {sets.map((reps, index) => (
+                <View key={index} style={styles.setBox}>
+                  <Text style={styles.meta}>Série {index + 1}</Text>
+                  <TextInput
+                    value={reps}
+                    onChangeText={(value) => setSets((current) => current.map((item, i) => (i === index ? value.replace(/\D/g, "") : item)))}
+                    accessibilityLabel={"Repetições da série " + (index + 1)}
+                    keyboardType="number-pad"
+                    placeholder="Repetições"
+                    placeholderTextColor={colors.placeholder}
+                    maxLength={3}
+                    style={[inputStyle, styles.setInput]}
+                  />
+                </View>
+              ))}
+            </View>
+            <View style={styles.setActions}>
+              <Pressable accessibilityRole="button" onPress={() => setSets((current) => [...current, ""])} hitSlop={8}>
+                <Text style={[styles.chipText, styles.link]}>Adicionar série</Text>
+              </Pressable>
+              {sets.length > 1 ? (
+                <Pressable accessibilityRole="button" onPress={() => setSets((current) => current.slice(0, -1))} hitSlop={8}>
+                  <Text style={styles.chipText}>Remover última</Text>
+                </Pressable>
+              ) : null}
+            </View>
+            <Text style={styles.meta}>Variações de {selectedExercise.name}</Text>
+            {selectedExercise.variations?.map((variation) => {
+              const selected = variationId === variation.id;
+              return (
+                <Pressable key={variation.id} accessibilityRole="radio" accessibilityState={{ selected }} onPress={() => setVariationId(variation.id)} style={[styles.option, selected && styles.optionActive]}>
+                  <View style={styles.flex}>
+                    <Text style={styles.exerciseName}>{variation.name}</Text>
+                    <Text style={styles.meta}>{variation.mainEquipment || "Equipamento não informado"}</Text>
+                  </View>
+                  <Ionicons name={selected ? "checkmark-circle" : "ellipse-outline"} size={22} color={selected ? colors.primary : colors.textSubtle} />
+                </Pressable>
+              );
+            })}
+          </>
+        ) : exerciseResults.map((exercise) => (
+          <Pressable key={exercise.id} accessibilityRole="button" onPress={() => chooseExercise(exercise)} style={styles.option}>
+            <View style={styles.flex}>
+              <Text style={styles.exerciseName}>{exercise.name}</Text>
+              <Text style={styles.meta}>{exercise.variationCount} variações · {exercise.category}</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={colors.textSubtle} />
+          </Pressable>
+        ))}
+      </BottomSheet>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  backButton: { alignSelf: "flex-start", paddingVertical: 5 },
-  backText: { color: colors.primary, fontSize: 12, fontWeight: "800" },
-  statsRow: { flexDirection: "row", gap: 8 },
-  statCard: { flex: 1, alignItems: "center", padding: 12, borderRadius: 16 },
-  statNumber: { color: colors.text, fontSize: 19, fontWeight: "900" },
-  statLabel: { color: colors.textSubtle, fontSize: 8, fontWeight: "900", letterSpacing: 1, marginTop: 3 },
-  dayCard: { gap: 15 },
-  dayHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  dayOrder: { color: colors.primary, fontSize: 8, fontWeight: "900", letterSpacing: 1.6 },
-  dayName: { color: colors.text, fontSize: 17, fontWeight: "900", marginTop: 4 },
-  dayNotes: { color: colors.textMuted, fontSize: 10, marginTop: 3 },
-  dayCount: { width: 34, height: 34, borderRadius: 12, backgroundColor: colors.primaryMuted, alignItems: "center", justifyContent: "center" },
-  dayCountText: { color: colors.primary, fontSize: 13, fontWeight: "900" },
-  exerciseList: { borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 8, gap: 12 },
-  exerciseRow: { flexDirection: "row", alignItems: "center", gap: 10 },
-  exerciseIndex: { width: 31, height: 31, borderRadius: 10, backgroundColor: colors.surfaceRaised, alignItems: "center", justifyContent: "center" },
-  exerciseIndexText: { color: colors.textSubtle, fontSize: 9, fontWeight: "900" },
-  exerciseName: { color: colors.text, fontSize: 11, fontWeight: "800" },
-  exerciseVariant: { color: colors.textMuted, fontSize: 9, marginTop: 2 },
-  exerciseMeta: { color: colors.primary, fontSize: 8, fontWeight: "800", marginTop: 3 },
-  modalBackdrop: { flex: 1, justifyContent: "flex-end", backgroundColor: "rgba(0,0,0,0.72)" },
-  modalCard: { backgroundColor: colors.backgroundElevated, borderTopLeftRadius: 27, borderTopRightRadius: 27, borderWidth: 1, borderColor: colors.border, padding: 21, paddingBottom: 30, gap: 12 },
-  exerciseModal: { maxHeight: "88%" },
-  modalHandle: { width: 42, height: 4, borderRadius: 4, backgroundColor: colors.borderStrong, alignSelf: "center", marginBottom: 5 },
-  modalEyebrow: { color: colors.primary, fontSize: 8, fontWeight: "900", letterSpacing: 1.5 },
-  modalTitle: { color: colors.text, fontSize: 22, fontWeight: "900" },
-  modalInput: { minHeight: 48, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.borderStrong, borderRadius: 13, paddingHorizontal: 13, color: colors.text, fontSize: 12 },
-  modalNotes: { minHeight: 70, paddingTop: 12, textAlignVertical: "top" },
-  cancelButton: { alignItems: "center", paddingVertical: 9 },
-  cancelText: { color: colors.textSubtle, fontSize: 11, fontWeight: "800" },
-  selectLabel: { color: colors.textMuted, fontSize: 10, fontWeight: "800", marginTop: 4 },
-  variationRow: { borderRadius: 12, padding: 12, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, gap: 4 },
-  variationSelected: { borderColor: colors.primary, backgroundColor: colors.primaryMuted },
-  variationName: { color: colors.text, fontSize: 11, fontWeight: "800" },
-  variationNameSelected: { color: colors.primary },
-  variationMeta: { color: colors.textSubtle, fontSize: 9 },
-  searchResult: { paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: colors.border },
+  screen: { flex: 1, backgroundColor: colors.background },
+  flex: { flex: 1, gap: 3 },
+  nav: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 20, paddingVertical: 10 },
+  back: { width: 42, height: 42, borderRadius: 21, alignItems: "center", justifyContent: "center", backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
+  navTitle: { color: colors.textMuted, fontSize: 14, fontWeight: "700" },
+  content: { paddingHorizontal: 20, paddingTop: 8, paddingBottom: 28, gap: 12 },
+  status: { color: colors.primary, fontSize: 12, fontWeight: "800" },
+  statusOff: { color: colors.textSubtle },
+  title: { color: colors.text, fontSize: 30, fontWeight: "900", letterSpacing: -0.8, marginTop: 4 },
+  description: { color: colors.textMuted, fontSize: 13, lineHeight: 19, marginTop: 4 },
+  stats: { flexDirection: "row", marginVertical: 20, paddingVertical: 14, borderTopWidth: 1, borderBottomWidth: 1, borderColor: colors.border },
+  stat: { flex: 1, alignItems: "center", gap: 2 },
+  statValue: { color: colors.text, fontSize: 22, fontWeight: "800" },
+  meta: { color: colors.textSubtle, fontSize: 12 },
+  chips: { gap: 8, paddingBottom: 18 },
+  chip: { flexDirection: "row", alignItems: "center", gap: 4, minHeight: 40, paddingHorizontal: 16, borderRadius: 20, borderWidth: 1, borderColor: colors.border },
+  chipActive: { backgroundColor: colors.primaryMuted, borderColor: colors.primary },
+  chipAdd: { borderStyle: "dashed", borderColor: colors.borderStrong },
+  chipText: { color: colors.textMuted, fontSize: 13, fontWeight: "800" },
+  chipTextActive: { color: colors.primary },
+  link: { color: colors.primary },
+  dayName: { color: colors.text, fontSize: 19, fontWeight: "800" },
+  row: { flexDirection: "row", alignItems: "center", gap: 14, paddingVertical: 15, borderBottomWidth: 1, borderBottomColor: colors.border },
+  index: { width: 22, color: colors.primary, fontSize: 14, fontWeight: "800" },
+  exerciseName: { color: colors.text, fontSize: 15, fontWeight: "700" },
+  sets: { maxWidth: "42%", alignItems: "flex-end", gap: 3 },
+  setGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  setBox: { width: 100, gap: 4 },
+  setInput: { textAlign: "center", paddingHorizontal: 4 },
+  setActions: { flexDirection: "row", gap: 24, paddingVertical: 4 },
+  setsValue: { color: colors.text, fontSize: 14, fontWeight: "800", fontVariant: ["tabular-nums"] },
+  addExercise: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, minHeight: 50, marginTop: 16, borderRadius: 15, borderWidth: 1, borderStyle: "dashed", borderColor: colors.borderStrong },
+  footer: { paddingHorizontal: 20, paddingVertical: 12, borderTopWidth: 1, borderTopColor: colors.border },
+  remove: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, minHeight: 46, borderRadius: 14, borderWidth: 1, borderColor: colors.danger, backgroundColor: colors.dangerBackground },
+  removeText: { color: colors.danger, fontSize: 14, fontWeight: "800" },
+  pressed: { opacity: 0.75 },
+  notes: { minHeight: 80, paddingTop: 14, textAlignVertical: "top" },
+  option: { flexDirection: "row", alignItems: "center", gap: 12, padding: 14, borderRadius: 14, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
+  optionActive: { borderColor: colors.primary, backgroundColor: colors.primaryMuted },
 });
