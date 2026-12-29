@@ -19,7 +19,8 @@ import {
 import { BottomSheet, EmptyBlock, inputStyle } from "../components/TrainingUi";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@react-native-vector-icons/ionicons";
-import { colors } from "../../../shared/theme/colors";
+import type { ThemeColors } from "../../../shared/theme/colors";
+import { useTheme, useThemedStyles } from "../../../shared/theme/ThemeProvider";
 
 export function WorkoutDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -243,8 +244,8 @@ export function WorkoutDetailScreen() {
         onClose={closeDay}
         footer={<ActionButton title={savingDay ? "Salvando..." : "Adicionar dia"} onPress={createDay} disabled={savingDay || dayName.trim().length < 2} />}
       >
-        <TextInput value={dayName} onChangeText={setDayName} placeholder="Ex.: Treino A, superiores" placeholderTextColor={colors.placeholder} style={inputStyle} maxLength={100} />
-        <TextInput value={dayNotes} onChangeText={setDayNotes} placeholder="Observações (opcional)" placeholderTextColor={colors.placeholder} style={[inputStyle, styles.notes]} multiline maxLength={500} />
+        <TextInput value={dayName} onChangeText={setDayName} placeholder="Ex.: Treino A, superiores" placeholderTextColor={colors.placeholder} style={inputStyle(colors)} maxLength={100} />
+        <TextInput value={dayNotes} onChangeText={setDayNotes} placeholder="Observações (opcional)" placeholderTextColor={colors.placeholder} style={[inputStyle(colors), styles.notes]} multiline maxLength={500} />
       </BottomSheet>
 
       <BottomSheet
@@ -254,7 +255,7 @@ export function WorkoutDetailScreen() {
         onClose={closeExercise}
         footer={<ActionButton title={savingExercise ? "Adicionando..." : "Adicionar à ficha"} onPress={addExercise} disabled={savingExercise || !variationId || !setsReady} />}
       >
-        <TextInput value={exerciseQuery} onChangeText={searchExercises} placeholder="Buscar exercício" placeholderTextColor={colors.placeholder} style={inputStyle} />
+        <TextInput value={exerciseQuery} onChangeText={searchExercises} placeholder="Buscar exercício" placeholderTextColor={colors.placeholder} style={inputStyle(colors)} />
         {loadingExercise ? <LoadingState label="Buscando..." /> : null}
         {selectedExercise ? (
           <>
@@ -271,7 +272,7 @@ export function WorkoutDetailScreen() {
                     placeholder="Repetições"
                     placeholderTextColor={colors.placeholder}
                     maxLength={3}
-                    style={[inputStyle, styles.setInput]}
+                    style={[inputStyle(colors), styles.setInput]}
                   />
                 </View>
               ))}
@@ -314,7 +315,7 @@ export function WorkoutDetailScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ThemeColors) => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   flex: { flex: 1, gap: 3 },
   nav: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 20, paddingVertical: 10 },
