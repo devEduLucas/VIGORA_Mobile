@@ -26,11 +26,12 @@ export function VerifyEmailScreen() {
   const [status, setStatus] = useState<VerificationStatus>(token ? "verifying" : "idle");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
-  const started = useRef(false);
+  const started = useRef("");
 
   useEffect(() => {
-    if (started.current) return;
-    started.current = true;
+    const actionKey = token ? "token:" + token : initialEmail ? "email:" + initialEmail : "";
+    if (!actionKey || started.current === actionKey) return;
+    started.current = actionKey;
     let active = true;
 
     async function runInitialAction() {
