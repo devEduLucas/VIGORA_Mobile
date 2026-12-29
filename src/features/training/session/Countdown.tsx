@@ -3,7 +3,8 @@ import type { ReactNode } from "react";
 import { AccessibilityInfo, StyleSheet, Text, View } from "react-native";
 import Animated, { Easing, FadeIn, ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import * as Haptics from "expo-haptics";
-import { colors } from "../../../shared/theme/colors";
+import type { ThemeColors } from "../../../shared/theme/colors";
+import { useTheme, useThemedStyles } from "../../../shared/theme/ThemeProvider";
 
 type Props = {
   title: string;
@@ -59,7 +60,7 @@ export function Countdown({ title, next, endsAt, totalSeconds, onDone, children 
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ThemeColors) => StyleSheet.create({
   overlay: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: colors.backgroundElevated, justifyContent: "center", padding: 24, gap: 20 },
   title: { color: colors.primary, fontSize: 16, fontWeight: "900", letterSpacing: 3, textAlign: "center" },
   clock: { color: colors.text, fontSize: 112, fontWeight: "900", textAlign: "center", fontVariant: ["tabular-nums"] },
