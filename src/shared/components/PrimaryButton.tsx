@@ -1,5 +1,6 @@
 import { ActivityIndicator, Pressable, StyleSheet, Text, ViewStyle } from "react-native";
-import { colors } from "../theme/colors";
+import type { ThemeColors } from "../theme/colors";
+import { useTheme, useThemedStyles } from "../theme/ThemeProvider";
 
 interface PrimaryButtonProps {
   title: string;
@@ -42,7 +43,7 @@ export function PrimaryButton({
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ThemeColors) => StyleSheet.create({
   button: {
     minHeight: 58,
     alignItems: "center",
