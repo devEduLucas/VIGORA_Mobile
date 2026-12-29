@@ -1,344 +1,303 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import {
-  Modal,
-  Pressable,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from "react-native";
-import {
-  ActionButton,
-  AppCard,
-  AppPage,
-  EmptyState,
-  ErrorNotice,
-  LoadingState,
-  AppScreenHeader,
-  SectionHeading,
-} from "../../../shared/components/app/AppUi";
+import { useCallback, useRef, useState } from "react";
+import { KeyboardAvoidingView, Modal, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { useFocusEffect } from "expo-router";
+import { Ionicons } from "@react-native-vector-icons/ionicons";
+import { ActionButton, AppCard, AppPage, AppScreenHeader, ErrorNotice, LoadingState, SectionHeading } from "../../../shared/components/app/AppUi";
 import { api, ApiError, toQuery } from "../../../shared/api/apiClient";
-import { ApiPage, BodyMeasure, SessionSummary, UserObjective } from "../../../shared/api/models";
+import type { ApiPage, BodyMeasure, SessionSummary, UserObjective } from "../../../shared/api/models";
+import { getStoredUser } from "../../../shared/auth/authService";
 import type { ThemeColors } from "../../../shared/theme/colors";
 import { useTheme, useThemedStyles } from "../../../shared/theme/ThemeProvider";
-import { formatDate } from "../../../shared/utils/format";
+import { firstName, formatDate } from "../../../shared/utils/format";
+import { PressableScale, Reveal } from "../../home/screens/HomeParts";
+import { ActivityChart, Empty, Segmented, TrendChart } from "./ProgressParts";
+import { bestWeek, countBetween, dayStart, PAGE_SIZE, PERIODS, summarize, weekStreak } from "./progressData";
+
+const METRICS = [
+  { label: "Peso", key: "weightKg", unit: "kg" },
+  { label: "Gordura", key: "bodyFatPercent", unit: "%" },
+  { label: "Cintura", key: "waistCm", unit: "cm" },
+] as const;
+const FIELDS = ["Peso (kg)", "Gordura corporal (%)", "Cintura (cm)"];
+const LIME = "#A8E063"; // o cartão de destaque é escuro nos dois temas
+
+type Data = { sessions: SessionSummary[] | null; measures: BodyMeasure[] | null; objectives: UserObjective[] | null };
 
 export function ProgressScreen() {
   const styles = useThemedStyles(makeStyles);
   const { colors } = useTheme();
-  const [sessions, setSessions] = useState<SessionSummary[]>([]);
-  const [measures, setMeasures] = useState<BodyMeasure[]>([]);
-  const [objectives, setObjectives] = useState<UserObjective[]>([]);
+  const [data, setData] = useState<Data>({ sessions: null, measures: null, objectives: null });
+  const [name, setName] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [sessionsUnavailable, setSessionsUnavailable] = useState(false);
-  const [measuresUnavailable, setMeasuresUnavailable] = useState(false);
-  const [objectivesUnavailable, setObjectivesUnavailable] = useState(false);
-  const [measureModal, setMeasureModal] = useState(false);
-  const [weight, setWeight] = useState("");
-  const [bodyFat, setBodyFat] = useState("");
-  const [waist, setWaist] = useState("");
+  const [period, setPeriod] = useState(0);
+  const [metric, setMetric] = useState(0);
+  const [allSessions, setAllSessions] = useState(false);
+  const [allMeasures, setAllMeasures] = useState(false);
+  const [modal, setModal] = useState(false);
+  const [form, setForm] = useState(["", "", ""]);
+  const [formError, setFormError] = useState("");
   const [saving, setSaving] = useState(false);
-  const loadSequence = useRef(0);
+  const latest = useRef(0);
 
   const load = useCallback(async () => {
-    const requestId = ++loadSequence.current;
-    setLoading(true);
+    const request = ++latest.current;
     setError("");
-
-    try {
-      const results = await Promise.allSettled([
-        api.get<ApiPage<SessionSummary>>("/training-sessions" + toQuery({ page: 0, size: 30 })),
-        api.get<ApiPage<BodyMeasure>>("/users/me/measures" + toQuery({ page: 0, size: 30 })),
-        api.get<UserObjective[]>("/users/me/objectives"),
-      ]);
-
-      if (requestId !== loadSequence.current) return;
-
-      setSessionsUnavailable(results[0].status === "rejected");
-      setSessions(results[0].status === "fulfilled" ? results[0].value.content || [] : []);
-      setMeasuresUnavailable(results[1].status === "rejected");
-      setMeasures(results[1].status === "fulfilled" ? results[1].value.content || [] : []);
-      setObjectivesUnavailable(results[2].status === "rejected");
-      setObjectives(results[2].status === "fulfilled" ? results[2].value : []);
-
-      if (results.every((result) => result.status === "rejected")) {
-        const reason = results[0].status === "rejected" ? results[0].reason : null;
-        setError(reason instanceof ApiError ? reason.message : "Não foi possível carregar sua evolução.");
-      }
-    } catch (reason) {
-      if (requestId === loadSequence.current) {
-        setError(reason instanceof ApiError ? reason.message : "Não foi possível atualizar sua evolução.");
-      }
-    } finally {
-      if (requestId === loadSequence.current) setLoading(false);
-    }
+    const [user, sessions, measures, objectives] = await Promise.allSettled([
+      getStoredUser(),
+      api.get<ApiPage<SessionSummary>>("/training-sessions" + toQuery({ page: 0, size: PAGE_SIZE })),
+      api.get<ApiPage<BodyMeasure>>("/users/me/measures" + toQuery({ page: 0, size: 30 })),
+      api.get<UserObjective[]>("/users/me/objectives"),
+    ]);
+    if (request !== latest.current) return;
+    if (user.status === "fulfilled" && user.value?.nomeCompleto) setName(firstName(user.value.nomeCompleto));
+    setData((prev) => ({
+      sessions: sessions.status === "fulfilled" ? sessions.value.content || [] : prev.sessions,
+      measures: measures.status === "fulfilled" ? measures.value.content || [] : prev.measures,
+      objectives: objectives.status === "fulfilled" ? objectives.value : prev.objectives,
+    }));
+    const failed = [sessions, measures, objectives].find((r): r is PromiseRejectedResult => r.status === "rejected");
+    if (failed) setError(failed.reason instanceof ApiError ? failed.reason.message : "Parte da sua evolução não foi atualizada.");
+    setLoading(false);
   }, []);
 
-  useEffect(() => {
-    load();
-  }, [load]);
+  useFocusEffect(useCallback(() => { load(); }, [load]));
 
   async function saveMeasure() {
-    const weightValue = weight.trim() ? Number(weight.replace(",", ".")) : null;
-    const fatValue = bodyFat.trim() ? Number(bodyFat.replace(",", ".")) : null;
-    const waistValue = waist.trim() ? Number(waist.replace(",", ".")) : null;
-
+    const [weight, fat, waist] = form.map((v) => (v.trim() ? Number(v.replace(",", ".")) : null));
     if (
-      (weightValue !== null && (!Number.isFinite(weightValue) || weightValue <= 0 || weightValue > 500)) ||
-      (fatValue !== null && (!Number.isFinite(fatValue) || fatValue < 0 || fatValue > 100)) ||
-      (waistValue !== null && (!Number.isFinite(waistValue) || waistValue < 0))
-    ) {
-      setError("Confira os valores informados antes de salvar.");
-      return;
-    }
-
-    if (weightValue === null && fatValue === null && waistValue === null) {
-      setError("Informe pelo menos uma medida.");
-      return;
-    }
-
+      (weight !== null && (!Number.isFinite(weight) || weight <= 0 || weight > 500)) ||
+      (fat !== null && (!Number.isFinite(fat) || fat < 0 || fat > 100)) ||
+      (waist !== null && (!Number.isFinite(waist) || waist < 0))
+    ) return setFormError("Confira os valores informados antes de salvar.");
+    if (weight === null && fat === null && waist === null) return setFormError("Informe pelo menos uma medida.");
     setSaving(true);
-    setError("");
+    setFormError("");
     try {
-      await api.post("/users/me/measures", {
-        measuredAt: new Date().toISOString(),
-        weightKg: weightValue,
-        bodyFatPercent: fatValue,
-        waistCm: waistValue,
-        notes: null,
-      });
-      setMeasureModal(false);
-      setWeight("");
-      setBodyFat("");
-      setWaist("");
+      await api.post("/users/me/measures", { measuredAt: new Date().toISOString(), weightKg: weight, bodyFatPercent: fat, waistCm: waist, notes: null });
+      setModal(false);
+      setForm(["", "", ""]);
       await load();
     } catch (reason) {
-      setError(reason instanceof ApiError ? reason.message : "Não foi possível salvar a medida.");
+      setFormError(reason instanceof ApiError ? reason.message : "Não foi possível salvar a medida.");
     } finally {
       setSaving(false);
     }
   }
 
-  const lastSevenDays = Array.from({ length: 7 }, (_, index) => {
-    const date = new Date();
-    date.setDate(date.getDate() - (6 - index));
-    date.setHours(0, 0, 0, 0);
-    const next = new Date(date);
-    next.setDate(next.getDate() + 1);
-    const count = sessions.filter((session) => {
-      const created = new Date(session.startedAt).getTime();
-      return created >= date.getTime() && created < next.getTime();
-    }).length;
-    return {
-      label: date.toLocaleDateString("pt-BR", { weekday: "short" }).replace(".", "").slice(0, 3),
-      count,
-    };
-  });
-  const maxCount = Math.max(1, ...lastSevenDays.map((day) => day.count));
-  const latestMeasure = measures[0];
+  const sessions = [...(data.sessions ?? [])].sort((a, b) => Date.parse(b.startedAt) - Date.parse(a.startedAt));
+  const measures = [...(data.measures ?? [])].sort((a, b) => Date.parse(b.measuredAt) - Date.parse(a.measuredAt));
+  const times = sessions.map((s) => Date.parse(s.startedAt));
+  const week = summarize(times, 7, 1);
+  const range = summarize(times, PERIODS[period].buckets, PERIODS[period].days);
+  const streak = weekStreak(times);
+  const mosaic = Array.from({ length: 28 }, (_, i) => countBetween(times, dayStart(27 - i), dayStart(26 - i)) > 0);
+  const chosen = METRICS[metric];
+  const points = measures.flatMap((m) => {
+    const value = m[chosen.key];
+    return value == null ? [] : [{ value, at: m.measuredAt }];
+  }).slice(0, 8).reverse();
+  const change = points.length > 1 ? points[points.length - 1].value - points[0].value : null;
+  const signed = (n: number) => (n > 0 ? "+" : "") + n.toLocaleString("pt-BR", { maximumFractionDigits: 1 });
+
+  const message = !times.length
+    ? "Seu primeiro treino registrado começa esta história."
+    : week.delta !== null && week.delta > 0
+      ? `${week.delta} a mais que nos 7 dias anteriores. Ótimo ritmo.`
+      : streak > 1
+        ? `${streak} semanas seguidas com treino. Mantenha a sequência.`
+        : week.current
+          ? "Você já treinou nesta semana. Cada sessão conta."
+          : "Um treino nesta semana já retoma o seu ritmo.";
 
   return (
-    <AppPage
-      contentStyle={{ gap: 20 }}
-      stickyHeader={<AppScreenHeader title="Evolução" />}
-    >
+    <AppPage scroll contentStyle={{ gap: 24 }} stickyHeader={<AppScreenHeader title="Evolução" />}>
       {error ? <ErrorNotice message={error} onRetry={load} /> : null}
-
       {loading ? <LoadingState label="Organizando seu histórico..." /> : (
         <>
-          <View>
-            <SectionHeading title="Consistência semanal" />
-            <AppCard style={styles.weekCard}>
-              <View style={styles.weekTop}>
-                <View>
-                  <Text style={styles.cardEyebrow}>SESSÕES NESTES 7 DIAS</Text>
-                  <Text style={styles.weekValue}>{lastSevenDays.reduce((sum, day) => sum + day.count, 0)}</Text>
-                  <Text style={styles.weekCaption}>treinos registrados no período</Text>
-                </View>
-                <View style={styles.weekBadge}><Text style={styles.weekGlyph}>✦</Text></View>
-              </View>
-              {sessionsUnavailable ? <Text style={styles.emptyCaption}>Não foi possível consultar as sessões deste período.</Text> : <View style={styles.barChart}>
-                {lastSevenDays.map((day, index) => (
-                  <View key={index} style={styles.barColumn}>
-                    <Text style={styles.barValue}>{day.count || ""}</Text>
-                    <View style={styles.barTrack}>
-                      <View style={[styles.barFill, { height: day.count ? Math.max(12, (day.count / maxCount) * 72) : 4 }]} />
-                    </View>
-                    <Text style={styles.barLabel}>{day.label}</Text>
-                  </View>
-                ))}
-              </View>}
-              {!sessionsUnavailable && sessions.length === 0 ? (
-                <Text style={styles.emptyCaption}>Quando você sincronizar seus primeiros treinos, eles aparecerão aqui.</Text>
-              ) : null}
-            </AppCard>
-          </View>
-
-          <View>
-            <SectionHeading title="Medidas corporais" action="Registrar +" onAction={() => setMeasureModal(true)} />
-            {measuresUnavailable ? (
-              <ErrorNotice message="Não foi possível consultar suas medidas corporais." onRetry={load} />
-            ) : measures.length ? (
-              <AppCard style={styles.measureCard}>
-                <View style={styles.measureFeatured}>
-                  <View>
-                    <Text style={styles.cardEyebrow}>ÚLTIMO REGISTRO DE PESO</Text>
-                    <Text style={styles.measureValue}>
-                      {latestMeasure?.weightKg !== null && latestMeasure?.weightKg !== undefined
-                        ? latestMeasure.weightKg.toLocaleString("pt-BR") + " kg"
-                        : "Não informado"}
-                    </Text>
-                    <Text style={styles.measureDate}>Atualizado em {formatDate(latestMeasure?.measuredAt)}</Text>
-                  </View>
-                  <View style={styles.measureIcon}><Text style={styles.measureGlyph}>◎</Text></View>
-                </View>
-                <View style={styles.measureList}>
-                  {measures.slice(0, 5).map((measure) => (
-                    <View key={measure.id} style={styles.measureRow}>
-                      <Text style={styles.measureRowDate}>{formatDate(measure.measuredAt)}</Text>
-                      <Text style={styles.measureRowValue}>
-                        {measure.weightKg !== null ? measure.weightKg + " kg" : "—"}
-                      </Text>
-                      <Text style={styles.measureRowSecondary}>
-                        {measure.bodyFatPercent !== null ? measure.bodyFatPercent + "% gordura" : measure.waistCm !== null ? measure.waistCm + " cm cintura" : "Registro"}
-                      </Text>
-                    </View>
+          {data.sessions ? (
+            <Reveal index={0}>
+              <View style={styles.hero}>
+                <Text accessibilityRole="header" style={styles.heroHello}>{name ? `${name}, sua semana` : "Sua semana"}</Text>
+                <Text style={styles.heroNumber}>
+                  {week.current}{week.complete ? "" : "+"} <Text style={styles.heroUnit}>{week.current === 1 ? "treino" : "treinos"}</Text>
+                </Text>
+                <Text style={styles.heroText}>{message}</Text>
+                <View accessible accessibilityLabel={`${mosaic.filter(Boolean).length} dias com treino nos últimos 28`} style={styles.mosaic}>
+                  {mosaic.map((on, i) => (
+                    <View key={i} style={styles.cell}><View style={[styles.square, on && styles.squareOn, i === 27 && styles.today]} /></View>
                   ))}
                 </View>
-              </AppCard>
-            ) : (
-              <AppCard>
-                <EmptyState
-                  title="Seu histórico começa com um registro"
-                  description="Adicione medidas que você deseja acompanhar. Só você verá essas informações."
-                  action="Registrar medida"
-                  onAction={() => setMeasureModal(true)}
-                />
-              </AppCard>
-            )}
-          </View>
-
-          <View>
-            <SectionHeading title="Objetivos" />
-            {objectivesUnavailable ? (
-              <ErrorNotice message="Não foi possível consultar seus objetivos." onRetry={load} />
-            ) : objectives.length ? (
-              <View style={{ gap: 9 }}>
-                {objectives.map((objective) => (
-                  <AppCard key={objective.id} style={styles.objectiveCard}>
-                    <View style={styles.objectiveTop}>
-                      <Text style={styles.objectiveCategory}>{objective.category}</Text>
-                      <Text style={styles.objectiveStatus}>{objective.status}</Text>
+                <Text style={styles.heroText}>{mosaic.filter(Boolean).length} dias ativos nos últimos 28</Text>
+                {times.length ? (
+                  <View style={styles.records}>
+                    <View style={styles.record}>
+                      <Ionicons name="flame" size={22} color={LIME} />
+                      <Text style={styles.recordText}>{streak} {streak === 1 ? "semana seguida" : "semanas seguidas"}</Text>
                     </View>
-                    <Text style={styles.objectiveTitle}>{objective.description || objective.type}</Text>
-                    <Text style={styles.objectiveDates}>
-                      {formatDate(objective.startsOn)}{objective.endsOn ? " – " + formatDate(objective.endsOn) : " · Em andamento"}
+                    <View style={styles.record}>
+                      <Ionicons name="trophy" size={22} color={LIME} />
+                      <Text style={styles.recordText}>Recorde recente: {bestWeek(times)} em 7 dias</Text>
+                    </View>
+                  </View>
+                ) : null}
+              </View>
+            </Reveal>
+          ) : null}
+
+          <Reveal index={1}>
+            <SectionHeading title="Atividade" />
+            {data.sessions ? (
+              <AppCard style={styles.card}>
+                <Segmented options={PERIODS.map((p) => p.label)} value={period} onChange={setPeriod} />
+                <Text style={styles.value}>{range.current}{range.complete ? "" : "+"} <Text style={styles.muted}>no período</Text></Text>
+                {range.delta !== null ? <Text style={styles.muted}>{signed(range.delta)} em relação ao período anterior</Text> : null}
+                <ActivityChart key={period} bars={range.bars} days={PERIODS[period].days} />
+                {range.complete ? null : <Text style={styles.muted}>Considera apenas as {PAGE_SIZE} sessões mais recentes.</Text>}
+              </AppCard>
+            ) : <ErrorNotice message="Não foi possível carregar suas sessões." onRetry={load} />}
+          </Reveal>
+
+          <Reveal index={2}>
+            <SectionHeading title="Medidas corporais" action="Registrar" onAction={() => setModal(true)} />
+            {!data.measures ? (
+              <ErrorNotice message="Não foi possível consultar suas medidas corporais." onRetry={load} />
+            ) : (
+              <AppCard style={styles.card}>
+                {measures.length ? <Segmented options={METRICS.map((m) => m.label)} value={metric} onChange={setMetric} /> : null}
+                {points.length ? (
+                  <>
+                    <TrendChart key={metric} points={points} unit={chosen.unit} />
+                    <Text style={styles.muted}>
+                      {change === null ? "Registre mais uma vez para ver a variação." : `${signed(change)} ${chosen.unit === "%" ? "p.p." : chosen.unit} desde ${formatDate(points[0].at)}`}
                     </Text>
-                  </AppCard>
+                  </>
+                ) : (
+                  <Empty icon="body-outline" title="Sem registros ainda" description="Anote suas medidas para acompanhar a mudança ao longo do tempo." action="Registrar medida" onAction={() => setModal(true)} />
+                )}
+                {measures.slice(0, allMeasures ? undefined : 3).map((m) => (
+                  <View key={m.id} accessible style={styles.row}>
+                    <Text style={styles.muted}>{formatDate(m.measuredAt)}</Text>
+                    <Text style={[styles.title, styles.right]}>
+                      {METRICS.filter((k) => m[k.key] != null).map((k) => `${m[k.key]!.toLocaleString("pt-BR")} ${k.unit}`).join("   ")}
+                    </Text>
+                  </View>
                 ))}
-              </View>
-            ) : (
-              <AppCard>
-                <EmptyState
-                  title="Defina o que significa evoluir para você"
-                  description="Seus objetivos de treino, nutrição e rotina aparecerão nesta área."
-                />
+                {measures.length > 3 ? (
+                  <PressableScale onPress={() => setAllMeasures(!allMeasures)} style={styles.more}>
+                    <Text style={styles.link}>{allMeasures ? "Ver menos" : "Ver histórico completo"}</Text>
+                  </PressableScale>
+                ) : null}
               </AppCard>
             )}
-          </View>
+          </Reveal>
 
-          <View>
-            <SectionHeading title="Treinos recentes" />
-            {sessionsUnavailable ? (
-              <ErrorNotice message="Não foi possível carregar o histórico de sessões." onRetry={load} />
-            ) : sessions.length ? (
-              <View style={{ gap: 9 }}>
-                {sessions.slice(0, 6).map((session) => (
-                  <AppCard key={session.id} style={styles.sessionCard}>
-                    <View style={styles.sessionIcon}><Text style={styles.sessionGlyph}>✣</Text></View>
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.sessionTitle}>{session.workoutName || "Sessão de treino"}</Text>
-                      <Text style={styles.sessionMeta}>{session.dayName || "Treinamento"} · {formatDate(session.startedAt)}</Text>
-                    </View>
-                    <Text style={styles.sessionStatus}>{session.status}</Text>
-                  </AppCard>
-                ))}
+          <Reveal index={3}>
+            <SectionHeading title="Objetivos" />
+            {!data.objectives ? (
+              <ErrorNotice message="Não foi possível consultar seus objetivos." onRetry={load} />
+            ) : data.objectives.length ? (
+              <View style={styles.list}>
+                {data.objectives.map((o) => {
+                  const start = Date.parse(o.startsOn);
+                  const end = o.endsOn ? Date.parse(o.endsOn) : NaN;
+                  const elapsed = end > start ? Math.round(Math.max(0, Math.min(1, (Date.now() - start) / (end - start))) * 100) : null;
+                  return (
+                    <AppCard key={o.id} style={styles.card}>
+                      <View style={styles.row}>
+                        <Ionicons name="flag" size={22} color={colors.primary} />
+                        <Text style={[styles.title, styles.flex]}>{o.description || o.type}</Text>
+                      </View>
+                      <Text style={styles.muted}>{o.category} ({o.status})</Text>
+                      {elapsed === null ? null : <View style={styles.track}><View style={[styles.fill, { width: `${elapsed}%` }]} /></View>}
+                      <Text style={styles.muted}>
+                        {elapsed === null ? `Desde ${formatDate(o.startsOn)}, em andamento` : `${elapsed}% do prazo, até ${formatDate(o.endsOn!)}`}
+                      </Text>
+                    </AppCard>
+                  );
+                })}
               </View>
             ) : (
-              <AppCard>
-                <EmptyState title="Ainda sem sessões" description="Quando suas sessões forem sincronizadas, seu histórico ficará disponível aqui." />
+              <AppCard><Empty icon="flag-outline" title="Nenhum objetivo ainda" description="Seus objetivos de treino, nutrição e rotina aparecem aqui." /></AppCard>
+            )}
+          </Reveal>
+
+          <Reveal index={4}>
+            <SectionHeading title="Treinos recentes" />
+            {!data.sessions ? null : (
+              <AppCard style={styles.card}>
+                {sessions.length ? sessions.slice(0, allSessions ? undefined : 6).map((s) => (
+                  <View key={s.id} accessible style={styles.row}>
+                    <View style={styles.icon}><Ionicons name="barbell" size={20} color={colors.primary} /></View>
+                    <View style={styles.flex}>
+                      <Text style={styles.title}>{s.workoutName || "Sessão de treino"}</Text>
+                      <Text style={styles.muted}>{s.dayName || "Treinamento"}, {formatDate(s.startedAt)}</Text>
+                    </View>
+                    <Text style={styles.muted}>{s.status}</Text>
+                  </View>
+                )) : <Empty icon="barbell-outline" title="Ainda sem sessões" description="Sincronize um treino para ver seu histórico." />}
+                {sessions.length > 6 ? (
+                  <PressableScale onPress={() => setAllSessions(!allSessions)} style={styles.more}>
+                    <Text style={styles.link}>{allSessions ? "Ver menos" : "Ver mais sessões"}</Text>
+                  </PressableScale>
+                ) : null}
               </AppCard>
             )}
-          </View>
+          </Reveal>
         </>
       )}
 
-      <Modal visible={measureModal} animationType="slide" transparent onRequestClose={() => setMeasureModal(false)}>
-        <View style={styles.modalBackdrop}>
-          <View style={styles.modalCard}>
-            <View style={styles.modalHandle} />
-            <Text style={styles.modalEyebrow}>ACOMPANHAMENTO PESSOAL</Text>
-            <Text style={styles.modalTitle}>Registrar medidas</Text>
-            <Text style={styles.modalDescription}>Preencha apenas os campos que deseja registrar.</Text>
-            <TextInput value={weight} onChangeText={setWeight} keyboardType="decimal-pad" placeholder="Peso em kg" placeholderTextColor={colors.placeholder} style={styles.modalInput} />
-            <TextInput value={bodyFat} onChangeText={setBodyFat} keyboardType="decimal-pad" placeholder="Percentual de gordura (opcional)" placeholderTextColor={colors.placeholder} style={styles.modalInput} />
-            <TextInput value={waist} onChangeText={setWaist} keyboardType="decimal-pad" placeholder="Circunferência da cintura em cm (opcional)" placeholderTextColor={colors.placeholder} style={styles.modalInput} />
+      <Modal visible={modal} animationType="slide" transparent onRequestClose={() => setModal(false)}>
+        <KeyboardAvoidingView behavior="padding" style={styles.backdrop}>
+          <ScrollView style={styles.sheet} contentContainerStyle={styles.sheetContent} keyboardShouldPersistTaps="handled">
+            <Text accessibilityRole="header" style={styles.value}>Registrar medidas</Text>
+            <Text style={styles.muted}>Preencha apenas o que deseja registrar.</Text>
+            {FIELDS.map((label, i) => (
+              <View key={label} style={styles.field}>
+                <Text style={styles.title}>{label}</Text>
+                <TextInput accessibilityLabel={label} value={form[i]} onChangeText={(text) => setForm((f) => f.map((v, j) => (j === i ? text : v)))} keyboardType="decimal-pad" style={styles.input} />
+              </View>
+            ))}
+            {formError ? <Text accessibilityLiveRegion="polite" style={styles.title}>{formError}</Text> : null}
             <ActionButton title={saving ? "Salvando..." : "Salvar registro"} onPress={saveMeasure} disabled={saving} />
-            <Pressable onPress={() => setMeasureModal(false)} style={styles.cancelButton}><Text style={styles.cancelText}>Cancelar</Text></Pressable>
-          </View>
-        </View>
+            <PressableScale onPress={() => setModal(false)} style={styles.more}><Text style={styles.link}>Cancelar</Text></PressableScale>
+          </ScrollView>
+        </KeyboardAvoidingView>
       </Modal>
     </AppPage>
   );
 }
 
 const makeStyles = (colors: ThemeColors) => StyleSheet.create({
-  titleMark: { color: colors.primary, fontSize: 31, fontWeight: "900" },
-  weekCard: { gap: 15 },
-  weekTop: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  cardEyebrow: { color: colors.textSubtle, fontSize: 8, fontWeight: "900", letterSpacing: 1.2 },
-  weekValue: { color: colors.text, fontSize: 30, fontWeight: "900", marginTop: 4 },
-  weekCaption: { color: colors.textMuted, fontSize: 9 },
-  weekBadge: { width: 43, height: 43, borderRadius: 15, backgroundColor: colors.primaryMuted, justifyContent: "center", alignItems: "center" },
-  weekGlyph: { color: colors.primary, fontSize: 22 },
-  barChart: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-end", height: 110, paddingTop: 4 },
-  barColumn: { flex: 1, alignItems: "center", justifyContent: "flex-end", gap: 5 },
-  barValue: { height: 12, color: colors.primary, fontSize: 8, fontWeight: "900" },
-  barTrack: { width: 17, height: 74, borderRadius: 9, backgroundColor: "#26372B", justifyContent: "flex-end", overflow: "hidden" },
-  barFill: { width: 17, borderRadius: 9, backgroundColor: colors.primary },
-  barLabel: { color: colors.textSubtle, fontSize: 8, textTransform: "capitalize" },
-  emptyCaption: { color: colors.textSubtle, fontSize: 9, textAlign: "center", lineHeight: 14 },
-  measureCard: { gap: 13 },
-  measureFeatured: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  measureValue: { color: colors.text, fontSize: 25, fontWeight: "900", marginTop: 6 },
-  measureDate: { color: colors.textSubtle, fontSize: 9, marginTop: 3 },
-  measureIcon: { width: 43, height: 43, borderRadius: 15, backgroundColor: colors.primaryMuted, justifyContent: "center", alignItems: "center" },
-  measureGlyph: { color: colors.primary, fontSize: 24 },
-  measureList: { borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 9, gap: 8 },
-  measureRow: { flexDirection: "row", alignItems: "center", gap: 8 },
-  measureRowDate: { color: colors.textMuted, fontSize: 9, width: 60 },
-  measureRowValue: { color: colors.text, fontSize: 10, fontWeight: "900", width: 70 },
-  measureRowSecondary: { color: colors.textSubtle, fontSize: 8, flex: 1, textAlign: "right" },
-  objectiveCard: { paddingVertical: 13, gap: 7 },
-  objectiveTop: { flexDirection: "row", justifyContent: "space-between" },
-  objectiveCategory: { color: colors.primary, fontSize: 8, fontWeight: "900", letterSpacing: 1 },
-  objectiveStatus: { color: colors.textSubtle, fontSize: 8, fontWeight: "900" },
-  objectiveTitle: { color: colors.text, fontSize: 12, fontWeight: "800" },
-  objectiveDates: { color: colors.textSubtle, fontSize: 8 },
-  sessionCard: { flexDirection: "row", alignItems: "center", gap: 10, padding: 13 },
-  sessionIcon: { width: 34, height: 34, borderRadius: 11, backgroundColor: colors.primaryMuted, justifyContent: "center", alignItems: "center" },
-  sessionGlyph: { color: colors.primary, fontSize: 17 },
-  sessionTitle: { color: colors.text, fontSize: 11, fontWeight: "800" },
-  sessionMeta: { color: colors.textSubtle, fontSize: 8, marginTop: 3 },
-  sessionStatus: { color: colors.primary, fontSize: 8, fontWeight: "900" },
-  modalBackdrop: { flex: 1, justifyContent: "flex-end", backgroundColor: "rgba(0,0,0,0.74)" },
-  modalCard: { backgroundColor: colors.backgroundElevated, borderTopLeftRadius: 27, borderTopRightRadius: 27, borderWidth: 1, borderColor: colors.border, padding: 21, paddingBottom: 30, gap: 12 },
-  modalHandle: { width: 42, height: 4, borderRadius: 4, backgroundColor: colors.borderStrong, alignSelf: "center", marginBottom: 5 },
-  modalEyebrow: { color: colors.primary, fontSize: 8, fontWeight: "900", letterSpacing: 1.5 },
-  modalTitle: { color: colors.text, fontSize: 22, fontWeight: "900" },
-  modalDescription: { color: colors.textMuted, fontSize: 10, lineHeight: 16 },
-  modalInput: { minHeight: 48, borderRadius: 13, borderWidth: 1, borderColor: colors.borderStrong, backgroundColor: colors.surface, color: colors.text, paddingHorizontal: 13, fontSize: 11 },
-  cancelButton: { alignItems: "center", paddingVertical: 8 },
-  cancelText: { color: colors.textSubtle, fontSize: 11, fontWeight: "800" },
+  hero: { padding: 22, gap: 10, borderRadius: 28, backgroundColor: "#0E1C12", borderWidth: 1, borderColor: "#2C4A33" },
+  heroHello: { color: "#FFFFFF", fontSize: 18, fontWeight: "800" },
+  heroNumber: { color: LIME, fontSize: 64, fontWeight: "900" },
+  heroUnit: { color: "#FFFFFF", fontSize: 20, fontWeight: "700" },
+  heroText: { color: "#C9D8CC", fontSize: 14, lineHeight: 20 },
+  mosaic: { flexDirection: "row", flexWrap: "wrap", marginTop: 8 },
+  cell: { width: `${100 / 7}%`, padding: 3 },
+  square: { height: 28, borderRadius: 8, backgroundColor: "#213526" },
+  squareOn: { backgroundColor: LIME },
+  today: { borderWidth: 2, borderColor: "#FFFFFF" },
+  records: { flexDirection: "row", gap: 10, marginTop: 6 },
+  record: { flex: 1, gap: 6, padding: 12, borderRadius: 16, backgroundColor: "rgba(255,255,255,0.07)" },
+  recordText: { color: "#FFFFFF", fontSize: 13, fontWeight: "700" },
+  card: { gap: 14 },
+  list: { gap: 12 },
+  value: { color: colors.text, fontSize: 28, fontWeight: "900" },
+  title: { color: colors.text, fontSize: 14, fontWeight: "700" },
+  muted: { color: colors.textMuted, fontSize: 13, fontWeight: "500" },
+  row: { minHeight: 44, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
+  flex: { flex: 1 },
+  right: { flex: 1, textAlign: "right" },
+  icon: { width: 40, height: 40, borderRadius: 13, alignItems: "center", justifyContent: "center", backgroundColor: colors.primaryMuted },
+  track: { height: 8, borderRadius: 4, overflow: "hidden", backgroundColor: colors.primaryMuted },
+  fill: { height: "100%", backgroundColor: colors.primary },
+  more: { minHeight: 44, alignItems: "center", justifyContent: "center" },
+  link: { color: colors.primary, fontSize: 14, fontWeight: "800" },
+  backdrop: { flex: 1, justifyContent: "flex-end", backgroundColor: "rgba(0,0,0,0.74)" },
+  sheet: { flexGrow: 0, maxHeight: "90%", backgroundColor: colors.backgroundElevated, borderTopLeftRadius: 28, borderTopRightRadius: 28 },
+  sheetContent: { padding: 22, paddingBottom: 34, gap: 12 },
+  field: { gap: 6 },
+  input: { minHeight: 48, borderRadius: 13, borderWidth: 1, borderColor: colors.borderStrong, backgroundColor: colors.surface, color: colors.text, paddingHorizontal: 14, fontSize: 16 },
 });
