@@ -118,6 +118,16 @@ export function LoginScreen() {
 
       {formError ? <Text accessibilityRole="alert" style={styles.formError}>{formError}</Text> : null}
 
+      <View style={styles.forgotRow}>
+        <Pressable
+          accessibilityRole="link"
+          hitSlop={10}
+          onPress={() => router.push("/forgot-password")}
+        >
+          <Text style={styles.footerLink}>Esqueci minha senha</Text>
+        </Pressable>
+      </View>
+
       <PrimaryButton
         title="Entrar no VIGORA"
         onPress={handleSignIn}
@@ -133,6 +143,11 @@ export function LoginScreen() {
 
 const styles = StyleSheet.create({
   submit: { marginTop: 8 },
+  forgotRow: {
+    alignItems: "flex-end",
+    marginTop: -5,
+    marginBottom: 13,
+  },
   formError: {
     color: colors.danger,
     fontSize: 12,
