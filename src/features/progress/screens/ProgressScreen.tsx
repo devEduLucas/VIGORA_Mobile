@@ -19,10 +19,13 @@ import {
 } from "../../../shared/components/app/AppUi";
 import { api, ApiError, toQuery } from "../../../shared/api/apiClient";
 import { ApiPage, BodyMeasure, SessionSummary, UserObjective } from "../../../shared/api/models";
-import { colors } from "../../../shared/theme/colors";
+import type { ThemeColors } from "../../../shared/theme/colors";
+import { useTheme, useThemedStyles } from "../../../shared/theme/ThemeProvider";
 import { formatDate } from "../../../shared/utils/format";
 
 export function ProgressScreen() {
+  const styles = useThemedStyles(makeStyles);
+  const { colors } = useTheme();
   const [sessions, setSessions] = useState<SessionSummary[]>([]);
   const [measures, setMeasures] = useState<BodyMeasure[]>([]);
   const [objectives, setObjectives] = useState<UserObjective[]>([]);
@@ -290,7 +293,7 @@ export function ProgressScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ThemeColors) => StyleSheet.create({
   titleMark: { color: colors.primary, fontSize: 31, fontWeight: "900" },
   weekCard: { gap: 15 },
   weekTop: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },

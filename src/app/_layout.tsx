@@ -9,11 +9,14 @@ import {
   onSessionExpired,
 } from "../shared/auth/sessionEvents";
 import { SplashIntro } from "../shared/components/splash/SplashIntro";
-import { colors } from "../shared/theme/colors";
+import type { ThemeColors } from "../shared/theme/colors";
+import { ThemeProvider, useTheme, useThemedStyles } from "../shared/theme/ThemeProvider";
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
 function AppStartup() {
+  const styles = useThemedStyles(makeStyles);
+  const { colors, name, ready: themeReady } = useTheme();
   const [startupReady, setStartupReady] = useState(false);
   const [hasLocalSession, setHasLocalSession] = useState(false);
   const [introFinished, setIntroFinished] = useState(false);
@@ -80,7 +83,7 @@ function AppStartup() {
   return (
     <SafeAreaProvider>
       <View style={styles.root}>
-        <StatusBar barStyle="light-content" />
+        <StatusBar barStyle={name === "dark" ? "light-content" : "dark-content"} />
         {/* Expo Router exige o navegador raiz montado desde a primeira renderização. */}
         <View
           style={[
@@ -100,7 +103,7 @@ function AppStartup() {
         </View>
         {!introFinished ? (
           <SplashIntro
-            ready={startupReady}
+            ready={startupReady && themeReady}
             onExitStart={() => setNavigationRevealed(true)}
             onFinish={() => setIntroFinished(true)}
           />
@@ -111,10 +114,14 @@ function AppStartup() {
 }
 
 export default function RootLayout() {
-  return <AppStartup />;
+  return (
+    <ThemeProvider>
+      <AppStartup />
+    </ThemeProvider>
+  );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ThemeColors) => StyleSheet.create({
   root: {
     flex: 1,
     backgroundColor: colors.background,

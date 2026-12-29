@@ -17,7 +17,8 @@ import {
   signInWithGoogle,
   signUpWithGoogle,
 } from "../../auth/authService";
-import { colors } from "../../theme/colors";
+import type { ThemeColors } from "../../theme/colors";
+import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
 
 type GoogleAuthButtonProps = {
   mode?: "login" | "register";
@@ -32,6 +33,8 @@ export function GoogleAuthButton({
   onLegalAcceptanceRequired,
   onSuccess,
 }: GoogleAuthButtonProps) {
+  const styles = useThemedStyles(makeStyles);
+  const { colors } = useTheme();
   const [loading, setLoading] = useState(false);
 
   async function handlePress() {
@@ -142,7 +145,7 @@ export function GoogleAuthButton({
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ThemeColors) => StyleSheet.create({
   container: { marginTop: 19 },
   dividerRow: {
     flexDirection: "row",
@@ -153,7 +156,7 @@ const styles = StyleSheet.create({
   divider: {
     flex: 1,
     height: 1,
-    backgroundColor: "rgba(255,255,255,0.10)",
+    backgroundColor: colors.border,
   },
   dividerLabel: {
     color: colors.textSubtle,

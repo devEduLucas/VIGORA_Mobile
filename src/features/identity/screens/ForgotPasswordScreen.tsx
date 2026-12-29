@@ -5,13 +5,16 @@ import { AuthApiError, requestPasswordReset } from "../../../shared/auth/authSer
 import { AuthField } from "../../../shared/components/auth/AuthField";
 import { AuthScreenLayout } from "../../../shared/components/auth/AuthScreenLayout";
 import { PrimaryButton } from "../../../shared/components/PrimaryButton";
-import { colors } from "../../../shared/theme/colors";
+import type { ThemeColors } from "../../../shared/theme/colors";
+import { useTheme, useThemedStyles } from "../../../shared/theme/ThemeProvider";
 
 function isValidEmail(value: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
 }
 
 export function ForgotPasswordScreen() {
+  const styles = useThemedStyles(makeStyles);
+  const { colors } = useTheme();
   const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(false);
   const [sent, setSent] = useState(false);
@@ -98,7 +101,7 @@ export function ForgotPasswordScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ThemeColors) => StyleSheet.create({
   description: {
     color: colors.textMuted,
     fontSize: 13,

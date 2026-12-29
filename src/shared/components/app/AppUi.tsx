@@ -14,7 +14,8 @@ import type { ViewStyle } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router } from "expo-router";
 import { VigoraLogo } from "../VigoraLogo";
-import { colors } from "../../theme/colors";
+import type { ThemeColors } from "../../theme/colors";
+import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
 
 export function AppPage({
   children,
@@ -27,6 +28,8 @@ export function AppPage({
   scroll?: boolean;
   stickyHeader?: ReactNode;
 }) {
+  const styles = useThemedStyles(makeStyles);
+  const { colors } = useTheme();
   const content = (
     <View
       style={[
@@ -67,6 +70,8 @@ export function AppScreenHeader({
   title: string;
   children?: ReactNode;
 }) {
+  const styles = useThemedStyles(makeStyles);
+  const { colors } = useTheme();
   return (
     <View>
       <View style={styles.topBar}>
@@ -93,6 +98,8 @@ export function TopBar({
   firstName?: string;
   showProfile?: boolean;
 }) {
+  const styles = useThemedStyles(makeStyles);
+  const { colors } = useTheme();
   const initial = firstName?.trim()?.[0]?.toUpperCase() || "V";
 
   return (
@@ -123,6 +130,8 @@ export function PageHeading({
   description?: string;
   right?: ReactNode;
 }) {
+  const styles = useThemedStyles(makeStyles);
+  const { colors } = useTheme();
   return (
     <View style={styles.headingRow}>
       <View style={styles.headingCopy}>
@@ -144,6 +153,8 @@ export function SectionHeading({
   action?: string;
   onAction?: () => void;
 }) {
+  const styles = useThemedStyles(makeStyles);
+  const { colors } = useTheme();
   return (
     <View style={styles.sectionHeading}>
       <Text style={styles.sectionTitle}>{title}</Text>
@@ -157,6 +168,8 @@ export function SectionHeading({
 }
 
 export function AppCard({ children, style }: { children: ReactNode; style?: ViewStyle }) {
+  const styles = useThemedStyles(makeStyles);
+  const { colors } = useTheme();
   return <View style={[styles.card, style]}>{children}</View>;
 }
 
@@ -173,6 +186,8 @@ export function ActionButton({
   disabled?: boolean;
   compact?: boolean;
 }) {
+  const styles = useThemedStyles(makeStyles);
+  const { colors } = useTheme();
   return (
     <Pressable
       accessibilityRole="button"
@@ -207,7 +222,7 @@ export function MetricBar({
   value,
   goal,
   unit = "g",
-  color = colors.primary,
+  color,
 }: {
   label: string;
   value: number;
@@ -215,6 +230,8 @@ export function MetricBar({
   unit?: string;
   color?: string;
 }) {
+  const styles = useThemedStyles(makeStyles);
+  const { colors } = useTheme();
   const progress = useRef(new Animated.Value(0)).current;
   const ratio = goal && goal > 0 ? Math.min(value / goal, 1) : 0;
 
@@ -242,7 +259,7 @@ export function MetricBar({
         </Text>
       </View>
       <View style={styles.track}>
-        <Animated.View style={[styles.fill, { width, backgroundColor: color }]} />
+        <Animated.View style={[styles.fill, { width, backgroundColor: color ?? colors.primary }]} />
       </View>
     </View>
   );
@@ -259,6 +276,8 @@ export function EmptyState({
   action?: string;
   onAction?: () => void;
 }) {
+  const styles = useThemedStyles(makeStyles);
+  const { colors } = useTheme();
   return (
     <View style={styles.emptyState}>
       <View style={styles.emptyMark}>
@@ -272,6 +291,8 @@ export function EmptyState({
 }
 
 export function LoadingState({ label = "Carregando seus dados..." }: { label?: string }) {
+  const styles = useThemedStyles(makeStyles);
+  const { colors } = useTheme();
   return (
     <View style={styles.loading}>
       <ActivityIndicator color={colors.primary} size="small" />
@@ -281,6 +302,8 @@ export function LoadingState({ label = "Carregando seus dados..." }: { label?: s
 }
 
 export function ErrorNotice({ message, onRetry }: { message: string; onRetry?: () => void }) {
+  const styles = useThemedStyles(makeStyles);
+  const { colors } = useTheme();
   return (
     <View style={styles.errorNotice}>
       <Text style={styles.errorNoticeText}>{message}</Text>
@@ -294,6 +317,8 @@ export function ErrorNotice({ message, onRetry }: { message: string; onRetry?: (
 }
 
 export function ScreenEntrance({ children }: { children: ReactNode }) {
+  const styles = useThemedStyles(makeStyles);
+  const { colors } = useTheme();
   const opacity = useRef(new Animated.Value(0)).current;
   const translateY = useRef(new Animated.Value(12)).current;
 
@@ -310,6 +335,8 @@ export function ScreenEntrance({ children }: { children: ReactNode }) {
 }
 
 export function InfoPill({ text }: { text: string }) {
+  const styles = useThemedStyles(makeStyles);
+  const { colors } = useTheme();
   return (
     <View style={styles.infoPill}>
       <View style={styles.infoDot} />
@@ -318,7 +345,7 @@ export function InfoPill({ text }: { text: string }) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ThemeColors) => StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.background },
   stickyHeader: {
     paddingHorizontal: 20,

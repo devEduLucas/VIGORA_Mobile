@@ -6,13 +6,16 @@ import { AuthField } from "../../../shared/components/auth/AuthField";
 import { AuthScreenLayout } from "../../../shared/components/auth/AuthScreenLayout";
 import { GoogleAuthButton } from "../../../shared/components/auth/GoogleAuthButton";
 import { PrimaryButton } from "../../../shared/components/PrimaryButton";
-import { colors } from "../../../shared/theme/colors";
+import type { ThemeColors } from "../../../shared/theme/colors";
+import { useTheme, useThemedStyles } from "../../../shared/theme/ThemeProvider";
 
 function isValidEmail(value: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
 }
 
 export function LoginScreen() {
+  const styles = useThemedStyles(makeStyles);
+  const { colors } = useTheme();
   const [email, setEmail] = useState("");
   const [senha, setSenha] = useState("");
   const [loading, setLoading] = useState(false);
@@ -149,7 +152,7 @@ export function LoginScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ThemeColors) => StyleSheet.create({
   submit: { marginTop: 8 },
   forgotRow: {
     alignItems: "flex-end",

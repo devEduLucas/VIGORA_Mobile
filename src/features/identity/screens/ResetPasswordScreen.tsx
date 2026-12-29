@@ -5,9 +5,12 @@ import { AuthApiError, resetPassword } from "../../../shared/auth/authService";
 import { AuthField } from "../../../shared/components/auth/AuthField";
 import { AuthScreenLayout } from "../../../shared/components/auth/AuthScreenLayout";
 import { PrimaryButton } from "../../../shared/components/PrimaryButton";
-import { colors } from "../../../shared/theme/colors";
+import type { ThemeColors } from "../../../shared/theme/colors";
+import { useTheme, useThemedStyles } from "../../../shared/theme/ThemeProvider";
 
 export function ResetPasswordScreen() {
+  const styles = useThemedStyles(makeStyles);
+  const { colors } = useTheme();
   const params = useLocalSearchParams<{ token?: string | string[] }>();
   const token = Array.isArray(params.token) ? params.token[0] : params.token;
   const [password, setPassword] = useState("");
@@ -129,7 +132,7 @@ export function ResetPasswordScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ThemeColors) => StyleSheet.create({
   description: {
     color: colors.textMuted,
     fontSize: 13,

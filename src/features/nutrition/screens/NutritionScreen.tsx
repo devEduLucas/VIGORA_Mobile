@@ -27,7 +27,8 @@ import {
   NutritionDailySummary,
   NutritionGoal,
 } from "../../../shared/api/models";
-import { colors } from "../../../shared/theme/colors";
+import type { ThemeColors } from "../../../shared/theme/colors";
+import { useTheme, useThemedStyles } from "../../../shared/theme/ThemeProvider";
 import { NutritionAiMealModal } from "../components/NutritionAiMealModal";
 import { formatDate, todayLocalDate } from "../../../shared/utils/format";
 
@@ -121,6 +122,8 @@ function formatWeekRange(dates: string[]): string {
 }
 
 export function NutritionScreen() {
+  const styles = useThemedStyles(makeStyles);
+  const { colors } = useTheme();
   const [summary, setSummary] = useState<NutritionDailySummary | null>(null);
   const [meals, setMeals] = useState<MealSummary[]>([]);
   const [weeklyCalories, setWeeklyCalories] = useState(0);
@@ -664,7 +667,7 @@ export function NutritionScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ThemeColors) => StyleSheet.create({
   dailyCard: {
     backgroundColor: "#13231A",
     borderColor: "rgba(168,242,61,0.28)",

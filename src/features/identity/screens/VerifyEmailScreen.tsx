@@ -11,7 +11,8 @@ import {
 import { AuthField } from "../../../shared/components/auth/AuthField";
 import { AuthScreenLayout } from "../../../shared/components/auth/AuthScreenLayout";
 import { PrimaryButton } from "../../../shared/components/PrimaryButton";
-import { colors } from "../../../shared/theme/colors";
+import type { ThemeColors } from "../../../shared/theme/colors";
+import { useTheme, useThemedStyles } from "../../../shared/theme/ThemeProvider";
 
 type VerificationStatus = "idle" | "sending" | "sent" | "verifying" | "verified" | "error";
 
@@ -20,6 +21,8 @@ function firstParam(value?: string | string[]): string {
 }
 
 export function VerifyEmailScreen() {
+  const styles = useThemedStyles(makeStyles);
+  const { colors } = useTheme();
   const params = useLocalSearchParams<{ email?: string | string[]; token?: string | string[] }>();
   const initialEmail = firstParam(params.email);
   const token = firstParam(params.token);
@@ -194,7 +197,7 @@ export function VerifyEmailScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ThemeColors) => StyleSheet.create({
   description: {
     color: colors.textMuted,
     fontSize: 13,
@@ -209,8 +212,8 @@ const styles = StyleSheet.create({
   },
   successPanel: {
     borderWidth: 1,
-    borderColor: "rgba(168,242,61,0.24)",
-    backgroundColor: "rgba(168,242,61,0.08)",
+    borderColor: colors.primaryBorder,
+    backgroundColor: colors.primaryMuted,
     borderRadius: 16,
     padding: 15,
     marginBottom: 16,
