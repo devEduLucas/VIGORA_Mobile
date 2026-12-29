@@ -20,7 +20,8 @@ import { BottomSheet, EmptyBlock, inputStyle } from "../components/TrainingUi";
 import { WorkoutHeroCard } from "../components/WorkoutHeroCard";
 import { WorkoutTemplate, WorkoutTemplates } from "../components/WorkoutTemplates";
 import { Ionicons } from "@react-native-vector-icons/ionicons";
-import { colors } from "../../../shared/theme/colors";
+import type { ThemeColors } from "../../../shared/theme/colors";
+import { useTheme, useThemedStyles } from "../../../shared/theme/ThemeProvider";
 
 type TrainingMode = "workouts" | "catalog";
 
@@ -216,14 +217,14 @@ export function TrainingScreen() {
         onClose={closeCreate}
         footer={<ActionButton title={saving ? "Criando..." : "Criar ficha"} onPress={createWorkout} disabled={saving || !workoutName.trim()} />}
       >
-        <TextInput value={workoutName} onChangeText={setWorkoutName} placeholder="Nome (ex.: Divisão A/B)" placeholderTextColor={colors.placeholder} style={inputStyle} maxLength={140} />
-        <TextInput value={description} onChangeText={setDescription} placeholder="Descrição (opcional)" placeholderTextColor={colors.placeholder} style={[inputStyle, styles.multiline]} multiline maxLength={600} />
+        <TextInput value={workoutName} onChangeText={setWorkoutName} placeholder="Nome (ex.: Divisão A/B)" placeholderTextColor={colors.placeholder} style={inputStyle(colors)} maxLength={140} />
+        <TextInput value={description} onChangeText={setDescription} placeholder="Descrição (opcional)" placeholderTextColor={colors.placeholder} style={[inputStyle(colors), styles.multiline]} multiline maxLength={600} />
       </BottomSheet>
     </AppPage>
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ThemeColors) => StyleSheet.create({
   flex: { flex: 1, gap: 4 },
   tabs: { flexDirection: "row", gap: 24, marginTop: 10, marginBottom: -14 },
   tab: { paddingVertical: 12, borderBottomWidth: 3, borderBottomColor: "transparent" },
@@ -236,7 +237,7 @@ const styles = StyleSheet.create({
   newText: { color: colors.primary, fontSize: 13, fontWeight: "800" },
   pressed: { opacity: 0.7 },
   meta: { color: colors.textSubtle, fontSize: 12 },
-  search: { flexDirection: "row", alignItems: "center", gap: 10, ...inputStyle, borderColor: colors.border },
+  search: { flexDirection: "row", alignItems: "center", gap: 10, ...inputStyle(colors), borderColor: colors.border },
   searchInput: { flex: 1, color: colors.text, fontSize: 14, paddingVertical: 12 },
   row: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: colors.border },
   rowName: { color: colors.text, fontSize: 16, fontWeight: "700" },
