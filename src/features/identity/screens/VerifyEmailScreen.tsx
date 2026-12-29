@@ -5,6 +5,7 @@ import {
   AuthApiError,
   confirmEmailVerification,
   hasStoredSession,
+  refreshAccessToken,
   requestEmailVerification,
 } from "../../../shared/auth/authService";
 import { AuthField } from "../../../shared/components/auth/AuthField";
@@ -96,7 +97,19 @@ export function VerifyEmailScreen() {
 
   async function handleContinue() {
     const hasSession = await hasStoredSession();
-    router.replace(hasSession ? "/home" : "/");
+    if (!hasSession) {
+      router.replace("/");
+      return;
+    }
+
+    try {
+      // The session created at registration carries email_verified=false.
+      // Rotate the refresh token after confirmation to obtain a fresh access token.
+      const accessToken = await refreshAccessToken();
+      router.replace(accessToken ? "/home" : "/");
+    } catch {
+      router.replace("/");
+    }
   }
 
   const verified = status === "verified";
