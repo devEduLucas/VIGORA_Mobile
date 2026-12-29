@@ -1,5 +1,6 @@
 import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
-import { colors } from "../../theme/colors";
+import type { ThemeColors } from "../../theme/colors";
+import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
 
 export function GoogleAuthButton() {
   const styles = useThemedStyles(makeStyles);
@@ -34,7 +35,7 @@ export function GoogleAuthButton() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ThemeColors) => StyleSheet.create({
   container: { marginTop: 19 },
   dividerRow: {
     flexDirection: "row",
