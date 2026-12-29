@@ -25,7 +25,7 @@ export const darkColors = {
   overlay: "rgba(0,0,0,0.74)",
   shadow: "#000000",
   hero: "#17301F",
-} as const;
+};
 
 export type ThemeColors = typeof darkColors;
 
