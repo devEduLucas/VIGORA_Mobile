@@ -1,0 +1,26 @@
+import type { ConfigContext, ExpoConfig } from "expo/config";
+
+const GOOGLE_SIGN_IN_PLUGIN = "@react-native-google-signin/google-signin";
+
+export default ({ config }: ConfigContext): ExpoConfig => {
+  const iosUrlScheme = process.env.EXPO_PUBLIC_GOOGLE_IOS_URL_SCHEME?.trim();
+  const existingPlugins = (config.plugins ?? []).filter((plugin) => {
+    const pluginName = typeof plugin === "string" ? plugin : plugin[0];
+    return pluginName !== GOOGLE_SIGN_IN_PLUGIN;
+  });
+
+  // The Android native module is autolinked. The config plugin is only needed
+  // on iOS to register the reversed client ID URL scheme. Supplying options
+  // avoids the plugin's Firebase/google-services.json configuration path.
+  const plugins: ExpoConfig["plugins"] = iosUrlScheme
+    ? [
+        ...existingPlugins,
+        [GOOGLE_SIGN_IN_PLUGIN, { iosUrlScheme }],
+      ]
+    : existingPlugins;
+
+  return {
+    ...config,
+    plugins,
+  };
+};
