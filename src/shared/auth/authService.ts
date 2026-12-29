@@ -207,6 +207,27 @@ export async function signUp(
   };
 }
 
+export async function requestPasswordReset(email: string): Promise<void> {
+  await postJson<{ message: string }>("/auth/password/forgot", {
+    email: email.trim().toLowerCase(),
+  });
+}
+
+export async function resetPassword(token: string, newPassword: string): Promise<void> {
+  await postJson<null>("/auth/password/reset", { token, newPassword });
+  await clearSession();
+}
+
+export async function requestEmailVerification(email: string): Promise<void> {
+  await postJson<{ message: string }>("/auth/email/verification/request", {
+    email: email.trim().toLowerCase(),
+  });
+}
+
+export async function confirmEmailVerification(token: string): Promise<void> {
+  await postJson<null>("/auth/email/verification/confirm", { token });
+}
+
 export async function getStoredUser(): Promise<VigoraUser | null> {
   const raw = await readSecret(USER_KEY);
   if (!raw) return null;

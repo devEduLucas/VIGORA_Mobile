@@ -170,7 +170,7 @@ A comunicação utiliza a API versionada em `/api/v1`. Entre os fluxos consumido
 
 | Funcionalidade | Rotas principais |
 |---|---|
-| Autenticação | `POST /auth/register`, `POST /auth/login`, `POST /auth/refresh`, `POST /auth/logout` |
+| Autenticação | `POST /auth/register`, `POST /auth/login`, `POST /auth/refresh`, `POST /auth/logout` |\n| Recuperação e confirmação | `POST /auth/password/forgot`, `POST /auth/password/reset`, `POST /auth/email/verification/request`, `POST /auth/email/verification/confirm` |
 | Conta e perfil | `/users/me/profile`, `/users/me/measures`, `/users/me/objectives`, `/users/me/consents` |
 | Treinamento | `/workouts`, `/workout-days`, `/exercises`, `/training-sessions` |
 | Nutrição | `/nutrition/foods`, `/nutrition/meals`, `/nutrition/goals`, `/nutrition/summary/daily` |
@@ -194,7 +194,7 @@ O workflow [Mobile CI](.github/workflows/mobile-ci.yml) executa a compatibilidad
 
 ## Pontos em evolução
 
-- O botão de autenticação Google é apenas visual e permanece identificado como recurso futuro; não existe fluxo OAuth ativo.
+- O botão de autenticação Google permanece visível, mas ainda não executa OAuth; a integração com o provedor e o endpoint de autenticação precisam ser implementados.
 - Os Termos de Uso e a Política de Privacidade precisam ser publicados e revisados. A versão de aceite atualmente registrada no app é provisória (`DRAFT-0.1`).
 - A referência visual dos grupos musculares é provisória e precisa ser individualizada e validada para cada movimento.
 - A execução e sincronização de sessões devem continuar sendo validadas em conjunto com o Backend, especialmente em cenários de conectividade instável.

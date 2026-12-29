@@ -4,8 +4,8 @@ import { colors } from "../../theme/colors";
 export function GoogleAuthButton() {
   function handlePress() {
     Alert.alert(
-      "Google em breve",
-      "A autenticação com Google ainda não está disponível no back-end VIGORA. Por enquanto, entre com seu e-mail e senha."
+      "Entrar com Google",
+      "A integração com o Google ainda não foi habilitada nesta versão. Por enquanto, utilize seu e-mail e senha."
     );
   }
 
@@ -19,29 +19,21 @@ export function GoogleAuthButton() {
 
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel="Continuar com Google, disponível em breve"
-        accessibilityHint="A autenticação Google ainda está sendo preparada."
+        accessibilityLabel="Continuar com Google"
         onPress={handlePress}
         style={({ pressed }) => [styles.button, pressed && styles.pressed]}
       >
         <View style={styles.googleMark}>
           <Text style={styles.googleLetter}>G</Text>
         </View>
-
         <Text style={styles.buttonLabel}>Continuar com Google</Text>
-
-        <View style={styles.soonBadge}>
-          <Text style={styles.soonText}>EM BREVE</Text>
-        </View>
       </Pressable>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    marginTop: 19,
-  },
+  container: { marginTop: 19 },
   dividerRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -88,23 +80,6 @@ const styles = StyleSheet.create({
     color: colors.text,
     fontSize: 13,
     fontWeight: "700",
-  },
-  soonBadge: {
-    position: "absolute",
-    right: 12,
-    top: -8,
-    paddingHorizontal: 7,
-    paddingVertical: 4,
-    borderRadius: 7,
-    borderWidth: 1,
-    borderColor: "rgba(168,242,61,0.22)",
-    backgroundColor: colors.background,
-  },
-  soonText: {
-    color: colors.primary,
-    fontSize: 7,
-    fontWeight: "900",
-    letterSpacing: 0.8,
   },
   pressed: {
     opacity: 0.78,
