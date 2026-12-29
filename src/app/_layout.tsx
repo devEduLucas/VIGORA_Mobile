@@ -20,6 +20,7 @@ function AppStartup() {
   const [startupReady, setStartupReady] = useState(false);
   const [hasLocalSession, setHasLocalSession] = useState(false);
   const [introFinished, setIntroFinished] = useState(false);
+  const [navigationRevealed, setNavigationRevealed] = useState(false);
   const redirected = useRef(false);
   const verificationRedirected = useRef(false);
   const handledSessionExpiry = useRef(0);
@@ -30,8 +31,7 @@ function AppStartup() {
 
     async function restoreLocalState() {
       try {
-        // A restauração é local e não prende a splash. O primeiro endpoint protegido
-        // valida o access token e aciona o refresh compartilhado somente após HTTP 401.
+        // A restauração é local e não prende a splash aguardando uma requisição de rede.
         const hasSession = await restoreSession();
         if (active) setHasLocalSession(hasSession);
       } catch {
@@ -50,11 +50,12 @@ function AppStartup() {
       router.replace(
         email
           ? { pathname: "/verify-email", params: { email } }
-          : "/verify-email"
+          : "/verify-email",
       );
     });
 
     restoreLocalState();
+
     return () => {
       active = false;
       unsubscribe();
@@ -63,9 +64,8 @@ function AppStartup() {
   }, []);
 
   useEffect(() => {
-    // Resolve a rota inicial assim que a sessão local for restaurada, enquanto
-    // a SplashIntro ainda cobre o navegador. Assim, o Login nunca é revelado
-    // antes do redirecionamento de uma sessão já autenticada.
+    // Resolve a rota antes de revelar o navegador; a splash continua cobrindo a tela.
+    // Assim, uma sessão restaurada abre diretamente em /home, sem flash do Login.
     if (!startupReady) return;
 
     if (sessionExpiryCount > handledSessionExpiry.current) {
@@ -76,23 +76,25 @@ function AppStartup() {
       return;
     }
 
-    if (redirected.current) return;
+    // Uma exigência de verificação de e-mail tem precedência sobre o redirecionamento inicial.
+    if (redirected.current || verificationRedirected.current) return;
     redirected.current = true;
     if (hasLocalSession) router.replace("/home");
-    // Sem sessão, a rota inicial "/" já é a tela de login.
+    // Sem sessão, a rota inicial "/" permanece na tela de login.
   }, [startupReady, hasLocalSession, sessionExpiryCount]);
 
   return (
     <SafeAreaProvider>
       <View style={styles.root}>
-        <StatusBar barStyle={name === "dark" ? "light-content" : "dark-content"} />
-        {/* Expo Router exige o navegador raiz montado desde a primeira renderização. */}
+        <StatusBar
+          barStyle={!introFinished || name === "dark" ? "light-content" : "dark-content"}
+        />
         <View
           style={[
             styles.navigationLayer,
-            !introFinished && styles.navigationHidden,
+            !navigationRevealed && styles.navigationHidden,
           ]}
-          pointerEvents={introFinished ? "auto" : "none"}
+          pointerEvents={navigationRevealed ? "auto" : "none"}
         >
           <Stack
             screenOptions={{
@@ -103,9 +105,11 @@ function AppStartup() {
             }}
           />
         </View>
+
         {!introFinished ? (
           <SplashIntro
             ready={startupReady && themeReady}
+            onExitStart={() => setNavigationRevealed(true)}
             onFinish={() => setIntroFinished(true)}
           />
         ) : null}
@@ -122,15 +126,16 @@ export default function RootLayout() {
   );
 }
 
-const makeStyles = (colors: ThemeColors) => StyleSheet.create({
-  root: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
-  navigationLayer: {
-    flex: 1,
-  },
-  navigationHidden: {
-    opacity: 0,
-  },
-});
+const makeStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    root: {
+      flex: 1,
+      backgroundColor: colors.background,
+    },
+    navigationLayer: {
+      flex: 1,
+    },
+    navigationHidden: {
+      opacity: 0,
+    },
+  });
