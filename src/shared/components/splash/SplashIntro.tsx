@@ -199,8 +199,8 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
   stage: { width: 300, height: 360 },
   copy: { alignSelf: "stretch", height: 100, marginBottom: 24 },
   message: { position: "absolute", left: 20, right: 20, alignItems: "center" },
-  title: { color: colors.white, fontSize: 32, lineHeight: 40, fontWeight: "900", textAlign: "center" },
+  title: { color: colors.text, fontSize: 32, lineHeight: 40, fontWeight: "900", textAlign: "center" },
   accent: { color: colors.primary },
-  track: { width: BAR, height: 4, borderRadius: 2, overflow: "hidden", backgroundColor: "rgba(244,247,242,0.16)" },
+  track: { width: BAR, height: 4, borderRadius: 2, overflow: "hidden", backgroundColor: colors.border },
   fill: { width: BAR, height: 4, backgroundColor: colors.primary },
 });
