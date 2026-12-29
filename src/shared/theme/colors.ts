@@ -1,4 +1,4 @@
-export const colors = {
+export const darkColors = {
   background: "#07100B",
   backgroundElevated: "#0B1510",
   surface: "#101B14",
@@ -16,4 +16,46 @@ export const colors = {
   danger: "#FF7777",
   dangerBackground: "rgba(255, 119, 119, 0.10)",
   white: "#FFFFFF",
+  onPrimary: "#07100B",
+  primaryBorder: "rgba(168,242,61,0.30)",
+  track: "#253329",
+  divider: "rgba(58,81,64,0.52)",
+  dangerBorder: "rgba(255,119,119,0.22)",
+  navBackground: "rgba(20,32,25,0.97)",
+  overlay: "rgba(0,0,0,0.74)",
+  shadow: "#000000",
+  hero: "#17301F",
 } as const;
+
+export type ThemeColors = typeof darkColors;
+
+export const lightColors: ThemeColors = {
+  background: "#F2F5EE",
+  backgroundElevated: "#FFFFFF",
+  surface: "#FFFFFF",
+  surfaceRaised: "#E9EFE2",
+  surfaceInput: "#F7F9F4",
+  border: "#D8E0D0",
+  borderStrong: "#B7C5AC",
+  primary: "#3A6E00",
+  primaryPressed: "#2D5600",
+  primaryMuted: "rgba(91,163,0,0.12)",
+  text: "#111A13",
+  textMuted: "#455347",
+  textSubtle: "#59675B",
+  placeholder: "#6B786D",
+  danger: "#B3261E",
+  dangerBackground: "rgba(179,38,30,0.08)",
+  white: "#FFFFFF",
+  onPrimary: "#FFFFFF",
+  primaryBorder: "rgba(58,110,0,0.28)",
+  track: "#DFE6D8",
+  divider: "rgba(17,26,19,0.10)",
+  dangerBorder: "rgba(179,38,30,0.25)",
+  navBackground: "rgba(255,255,255,0.97)",
+  overlay: "rgba(17,26,19,0.45)",
+  shadow: "#24331F",
+  hero: "#D9F5AE",
+};
+
+export const colors = darkColors;
