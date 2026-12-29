@@ -10,11 +10,14 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { Ionicons } from "@react-native-vector-icons/ionicons";
-import { colors } from "../../../shared/theme/colors";
+import type { ThemeColors } from "../../../shared/theme/colors";
+import { useTheme, useThemedStyles } from "../../../shared/theme/ThemeProvider";
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
 export function Reveal({ index, children }: { index: number; children: ReactNode }) {
+  const styles = useThemedStyles(makeStyles);
+  const { colors } = useTheme();
   const entering = FadeInDown.delay(index * 70)
     .duration(350)
     .reduceMotion(ReduceMotion.System);
@@ -25,6 +28,8 @@ export function Reveal({ index, children }: { index: number; children: ReactNode
 type PressableScaleProps = Omit<PressableProps, "style"> & { style?: StyleProp<ViewStyle> };
 
 export function PressableScale({ style, onPressIn, onPressOut, ...props }: PressableScaleProps) {
+  const styles = useThemedStyles(makeStyles);
+  const { colors } = useTheme();
   const scale = useSharedValue(1);
   const animated = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
 
@@ -59,6 +64,8 @@ export function QuickAction({ icon, label, onPress }: {
 }
 
 export function CalorieSummary({ calories, goal }: { calories: number; goal: number | null }) {
+  const styles = useThemedStyles(makeStyles);
+  const { colors } = useTheme();
   const percent = goal && goal > 0 ? Math.round((calories / goal) * 100) : null;
   const progress = useSharedValue(0);
 
@@ -93,7 +100,7 @@ export function CalorieSummary({ calories, goal }: { calories: number; goal: num
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ThemeColors) => StyleSheet.create({
   action: { flex: 1, minHeight: 80, padding: 8, gap: 8, borderRadius: 16, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.primaryMuted, alignItems: "center", justifyContent: "center" },
   actionLabel: { color: colors.text, fontSize: 12, fontWeight: "700", textAlign: "center" },
   calories: { gap: 8, marginBottom: 8 },
