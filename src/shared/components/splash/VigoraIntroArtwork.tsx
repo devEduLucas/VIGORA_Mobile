@@ -39,7 +39,7 @@ const ringXY = (index: number, count: number, radius: number) => {
   return {
     x: Math.cos(angle) * radius,
     y: Math.sin(angle) * radius,
-    degrees: \`\${(index / count) * 360}deg\`,
+    degrees: `${(index / count) * 360}deg`,
   };
 };
 
@@ -150,7 +150,7 @@ function Stroke({
         height: 100,
         borderRadius: 13,
         overflow: "hidden",
-        transform: [{ rotate: \`\${side * 23}deg\` }],
+        transform: [{ rotate: `${side * 23}deg` }],
       }}
     >
       <Animated.View
