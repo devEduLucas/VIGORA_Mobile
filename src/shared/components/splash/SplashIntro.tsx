@@ -44,8 +44,8 @@ const TITLES = [
 ];
 
 const EMBERS = Array.from({ length: 16 }, (_, i) => ({
-  left: \`\${(i * 37 + 7) % 100}%\` as const,
-  top: \`\${25 + ((i * 53) % 75)}%\` as const,
+  left: `${(i * 37 + 7) % 100}%` as const,
+  top: `${25 + ((i * 53) % 75)}%` as const,
   size: 2 + (i % 3) * 2,
   rise: 90 + (i % 4) * 90,
 }));
