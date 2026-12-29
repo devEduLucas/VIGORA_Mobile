@@ -1,5 +1,6 @@
 import { StyleSheet, Text, View } from "react-native";
-import { colors } from "../theme/colors";
+import type { ThemeColors } from "../theme/colors";
+import { useTheme, useThemedStyles } from "../theme/ThemeProvider";
 
 interface VigoraLogoProps {
   compact?: boolean;
@@ -27,7 +28,7 @@ export function VigoraLogo({ compact = false }: VigoraLogoProps) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ThemeColors) => StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", gap: 12 },
   mark: { width: 36, height: 34, justifyContent: "center", alignItems: "center" },
   leftStroke: {
