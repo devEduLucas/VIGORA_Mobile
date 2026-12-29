@@ -11,7 +11,8 @@ import {
 } from "react-native";
 import { ActionButton } from "../../../shared/components/app/AppUi";
 import { api, ApiError } from "../../../shared/api/apiClient";
-import { colors } from "../../../shared/theme/colors";
+import type { ThemeColors } from "../../../shared/theme/colors";
+import { useTheme, useThemedStyles } from "../../../shared/theme/ThemeProvider";
 import { formatMealType } from "../../../shared/utils/format";
 
 type MealType = "CAFE_MANHA" | "LANCHE_MANHA" | "ALMOCO" | "LANCHE_TARDE" | "JANTAR" | "CEIA" | "OUTRA";
@@ -85,6 +86,8 @@ export function NutritionAiMealModal({
   onClose,
   onSaved,
 }: NutritionAiMealModalProps) {
+  const styles = useThemedStyles(makeStyles);
+  const { colors } = useTheme();
   const [description, setDescription] = useState("");
   const [mealType, setMealType] = useState<MealType>(initialMealType);
   const [mealName, setMealName] = useState("");
@@ -525,7 +528,7 @@ export function NutritionAiMealModal({
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ThemeColors) => StyleSheet.create({
   backdrop: {
     flex: 1,
     justifyContent: "flex-end",
