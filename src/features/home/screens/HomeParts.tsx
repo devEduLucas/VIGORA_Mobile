@@ -55,6 +55,8 @@ export function QuickAction({ icon, label, onPress }: {
   label: string;
   onPress: () => void;
 }) {
+  const styles = useThemedStyles(makeStyles);
+  const { colors } = useTheme();
   return (
     <PressableScale accessibilityLabel={label} onPress={onPress} style={styles.action}>
       <Ionicons name={icon} size={24} color={colors.primary} />
