@@ -21,6 +21,8 @@ export default ({ config }: ConfigContext): ExpoConfig => {
 
   return {
     ...config,
+    name: config.name ?? "VIGORA",
+    slug: config.slug ?? "vigora-mobile",
     plugins,
   };
 };
