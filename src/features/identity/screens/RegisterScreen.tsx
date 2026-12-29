@@ -68,12 +68,21 @@ export function RegisterScreen() {
       const result = await signUp(nomeCompleto, email, senha);
 
       if (result.legalAcceptanceRecorded) {
-        router.replace("/home");
+        router.replace({
+          pathname: "/verify-email",
+          params: { email: result.user.email },
+        });
       } else {
         Alert.alert(
           "Conta criada",
-          "Sua conta foi criada e a sessão está ativa, mas o servidor não confirmou o registro do aceite dos documentos. Antes do lançamento, essa etapa precisa ser validada.",
-          [{ text: "Continuar", onPress: () => router.replace("/home") }]
+          "Sua conta foi criada, mas o servidor não confirmou o registro do aceite dos documentos. Vamos continuar com a confirmação do seu e-mail; o registro do aceite precisa ser revisado.",
+          [{
+            text: "Continuar",
+            onPress: () => router.replace({
+              pathname: "/verify-email",
+              params: { email: result.user.email },
+            }),
+          }]
         );
       }
     } catch (reason) {
