@@ -3,18 +3,13 @@ import type { ComponentProps } from "react";
 import { Animated, Platform, Pressable, StyleSheet, View } from "react-native";
 import { Ionicons } from "@react-native-vector-icons/ionicons";
 import * as Haptics from "expo-haptics";
-import { Tabs, useNavigation } from "expo-router";
+import { Tabs } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { ThemeColors } from "../../theme/colors";
 import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
 
 type TabBarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>["tabBar"]>>[0];
 type IconName = ComponentProps<typeof Ionicons>["name"];
-type TabNavigation = {
-  emit: (event: { type: "tabPress"; target: string; canPreventDefault: true }) => { defaultPrevented?: boolean };
-  navigate: (name: string, params?: object) => void;
-};
-
 const TAB_META: Record<string, { label: string; icon: IconName; activeIcon: IconName }> = {
   index: { label: "Início", icon: "home-outline", activeIcon: "home" },
   training: { label: "Treinos", icon: "barbell-outline", activeIcon: "barbell" },
@@ -32,8 +27,7 @@ function spring(value: Animated.Value, toValue: number) {
   });
 }
 
-export function FloatingTabBar({ state, descriptors }: TabBarProps) {
-  const navigation = useNavigation() as unknown as TabNavigation;
+export function FloatingTabBar({ state, descriptors, navigation }: TabBarProps) {
   const insets = useSafeAreaInsets();
   const styles = useThemedStyles(makeStyles);
   const [barWidth, setBarWidth] = useState(0);
