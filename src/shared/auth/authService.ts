@@ -189,6 +189,23 @@ export async function signIn(email: string, senha: string): Promise<VigoraUser> 
   return response.usuario;
 }
 
+export async function signInWithGoogle(idToken: string): Promise<VigoraUser> {
+  const response = await postJson<AuthResponse>("/auth/google/login", { idToken });
+  await saveAuthResponse(response);
+  sessionManager.markSessionActive();
+  return response.usuario;
+}
+
+export async function signUpWithGoogle(idToken: string): Promise<VigoraUser> {
+  const response = await postJson<AuthResponse>("/auth/google/register", {
+    idToken,
+    acceptedTerms: true,
+  });
+  await saveAuthResponse(response);
+  sessionManager.markSessionActive();
+  return response.usuario;
+}
+
 export async function signUp(
   nomeCompleto: string,
   email: string,
