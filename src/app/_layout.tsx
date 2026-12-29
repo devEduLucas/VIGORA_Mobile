@@ -83,7 +83,17 @@ function AppStartup() {
   return (
     <SafeAreaProvider>
       <View style={styles.root}>
-        <StatusBar barStyle={name === "dark" ? "light-content" : "dark-content"} />
+        {/* A intro usa sempre fundo escuro; a barra acompanha o tema após a saída. */}
+        <StatusBar
+          barStyle={
+            introFinished
+              ? name === "dark"
+                ? "light-content"
+                : "dark-content"
+              : "light-content"
+          }
+        />
+
         {/* Expo Router exige o navegador raiz montado desde a primeira renderização. */}
         <View
           style={[
@@ -101,6 +111,7 @@ function AppStartup() {
             }}
           />
         </View>
+
         {!introFinished ? (
           <SplashIntro
             ready={startupReady && themeReady}

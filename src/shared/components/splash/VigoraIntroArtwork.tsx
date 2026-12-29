@@ -1,257 +1,463 @@
-import { Animated, StyleSheet, Text, View, ViewStyle } from "react-native";
-import type { ThemeColors } from "../../theme/colors";
-import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
+import { Animated, StyleSheet, View } from "react-native";
+import type { ViewStyle } from "react-native";
 
-export type Track = <T extends number | string>(input: number[], output: T[]) => Animated.AnimatedInterpolation<T>;
-type Scene = { k: Track; start: number };
+export type Track = <T extends number | string>(
+  input: number[],
+  output: T[]
+) => Animated.AnimatedInterpolation<T>;
+
+type Props = { k: Track };
 
 const GREEN = "#A8F23D";
-const at = (left: number, top: number, width: number, height: number, color: string, radius = 8): ViewStyle => ({
-  position: "absolute", left, top, width, height, backgroundColor: color, borderRadius: radius,
-});
-const pop = (k: Track, s: number) => ({
-  opacity: k([s, s + 150], [0, 1]),
-  transform: [{ scale: k([s, s + 250, s + 400], [0, 1.18, 1]) }],
+const WHITE = "#F4F7F2";
+const BG = "#07100B";
+
+const at = (
+  left: number,
+  top: number,
+  width: number,
+  height: number,
+  color: string,
+  radius = 8
+): ViewStyle => ({
+  position: "absolute",
+  left,
+  top,
+  width,
+  height,
+  backgroundColor: color,
+  borderRadius: radius,
 });
 
-function Shockwave({ k, start }: Scene) {
-  const styles = useThemedStyles(makeStyles);
-  const { colors } = useTheme();
+const pop = (k: Track, start: number) => ({
+  transform: [
+    {
+      scale: k([start, start + 180, start + 280], [0, 1.15, 1]),
+    },
+  ],
+});
+
+const ringXY = (index: number, count: number, radius: number) => {
+  const angle = (index / count) * 2 * Math.PI - Math.PI / 2;
+  return {
+    x: Math.cos(angle) * radius,
+    y: Math.sin(angle) * radius,
+  };
+};
+
+/** Anel de traços que se acende em sequência, sem depender de SVG. */
+export function TickRing({
+  k,
+  from,
+  to,
+  radius,
+  count = 36,
+}: Props & { from: number; to: number; radius: number; count?: number }) {
   return (
-    <Animated.View
-      style={[styles.ring, {
-        opacity: k([start - 1, start, start + 700], [0, 0.8, 0]),
-        transform: [{ scale: k([start, start + 700], [0.3, 1.6]) }],
-      }]}
-    />
+    <View pointerEvents="none" style={styles.center}>
+      {Array.from({ length: count }, (_, index) => {
+        const { x, y } = ringXY(index, count, radius);
+        const start = from + ((to - from) * index) / count;
+        const angle = (index / count) * 360;
+
+        return (
+          <Animated.View
+            key={index}
+            style={{
+              position: "absolute",
+              width: 3,
+              height: 10,
+              borderRadius: 2,
+              backgroundColor: GREEN,
+              opacity: k([start, start + 120], [0, 1]),
+              transform: [
+                { translateX: x },
+                { translateY: y },
+                { rotate: `${angle}deg` },
+              ],
+            }}
+          />
+        );
+      })}
+    </View>
   );
 }
 
-export function LogoScene({ k, start: s }: Scene) {
-  const styles = useThemedStyles(makeStyles);
-  const { colors } = useTheme();
-  const stroke = (side: -1 | 1) => ({
-    opacity: k([s, s + 200], [0, 1]),
-    transform: [
-      { translateX: k([s, s + 450, s + 600], [side * 190, side * -6, 0]) },
-      { rotate: `${side * 23}deg` },
-      { translateX: side * 18 },
-    ],
-  });
+export function Shockwave({ k, start }: Props & { start: number }) {
   return (
-    <View style={styles.stage}>
-      <Shockwave k={k} start={s + 500} />
-      <View style={styles.mark}>
-        <Animated.View style={[styles.stroke, { backgroundColor: GREEN }, stroke(-1)]} />
-        <Animated.View style={[styles.stroke, { backgroundColor: colors.text }, stroke(1)]} />
-        <Animated.View
-          style={[at(100, 0, 20, 20, GREEN, 10), {
-            opacity: k([s, s + 100], [0, 1]),
-            transform: [{ translateY: k([s, s + 350, s + 450, s + 550], [-300, 0, -24, 0]) }],
-          }]}
-        />
-      </View>
-      <View style={styles.row}>
-        {"VIGORA".split("").map((letter, i) => {
-          const from = s + 600 + i * 70;
-          return (
-            <Animated.Text
-              key={i}
-              style={[styles.letter, {
-                opacity: k([from, from + 250], [0, 1]),
-                transform: [{ translateY: k([from, from + 250], [24, 0]) }],
-              }]}
-            >
-              {letter}
-            </Animated.Text>
-          );
-        })}
-      </View>
+    <View pointerEvents="none" style={styles.center}>
+      <Animated.View
+        style={{
+          width: 240,
+          height: 240,
+          borderRadius: 120,
+          borderWidth: 2,
+          borderColor: GREEN,
+          opacity: k([start - 1, start, start + 650], [0, 0.7, 0]),
+          transform: [{ scale: k([start, start + 650], [0.3, 1.8]) }],
+        }}
+      />
+    </View>
+  );
+}
+
+export function Burst({ k, start }: Props & { start: number }) {
+  return (
+    <View pointerEvents="none" style={styles.center}>
+      {Array.from({ length: 20 }, (_, index) => {
+        const { x, y } = ringXY(index, 20, index % 2 ? 130 : 190);
+
+        return (
+          <Animated.View
+            key={index}
+            style={{
+              position: "absolute",
+              width: index % 3 ? 5 : 9,
+              height: index % 3 ? 5 : 9,
+              borderRadius: 5,
+              backgroundColor: index % 2 ? WHITE : GREEN,
+              opacity: k([start - 1, start, start + 600], [0, 1, 0]),
+              transform: [
+                { translateX: k([start, start + 600], [0, x]) },
+                { translateY: k([start, start + 600], [0, y]) },
+              ],
+            }}
+          />
+        );
+      })}
+    </View>
+  );
+}
+
+/** Geometria da marca, compartilhada com o símbolo usado na splash nativa. */
+function Stroke({
+  k,
+  side,
+  color,
+  draw,
+}: {
+  k: Track;
+  side: -1 | 1;
+  color: string;
+  draw?: number;
+}) {
+  const start = (draw ?? 0) + (side === 1 ? 150 : 0);
+
+  return (
+    <View
+      style={{
+        position: "absolute",
+        left: 88 + side * 17 - 13,
+        top: 38,
+        width: 26,
+        height: 100,
+        borderRadius: 13,
+        overflow: "hidden",
+        transform: [{ rotate: `${side * 23}deg` }],
+      }}
+    >
+      <Animated.View
+        style={{
+          width: 26,
+          height: 100,
+          borderRadius: 13,
+          backgroundColor: color,
+          transform: [
+            {
+              translateY:
+                draw === undefined
+                  ? 0
+                  : k([start, start + 280], [-100, 0]),
+            },
+          ],
+        }}
+      />
+    </View>
+  );
+}
+
+/** Sem draw, mostra a marca estática; com draw, desenha o símbolo na tela. */
+export function Mark({ k, draw }: Props & { draw?: number }) {
+  return (
+    <View pointerEvents="none" style={{ width: 176, height: 176 }}>
+      <Stroke k={k} side={-1} color={GREEN} draw={draw} />
+      <Stroke k={k} side={1} color={WHITE} draw={draw} />
+      <Animated.View
+        style={[
+          at(128, 26, 20, 20, GREEN, 10),
+          draw === undefined
+            ? null
+            : {
+                opacity: k([draw + 299, draw + 300], [0, 1]),
+                transform: [
+                  {
+                    translateY: k(
+                      [draw + 300, draw + 480, draw + 560, draw + 640],
+                      [-120, 0, -14, 0]
+                    ),
+                  },
+                ],
+              },
+        ]}
+      />
     </View>
   );
 }
 
 const PLATES = [
-  { x: 22, h: 84, side: -1, delay: 300 },
-  { x: 51, h: 120, side: -1, delay: 120 },
-  { x: 223, h: 120, side: 1, delay: 120 },
-  { x: 252, h: 84, side: 1, delay: 300 },
+  { x: -170, height: 76 },
+  { x: -146, height: 112 },
+  { x: 124, height: 112 },
+  { x: 152, height: 76 },
 ];
 
-export function TrainingScene({ k, start: s }: Scene) {
-  const styles = useThemedStyles(makeStyles);
-  const { colors } = useTheme();
+/** Barra atravessa o centro; as anilhas entram pelas laterais e assentam. */
+export function Barbell({ k, start }: Props & { start: number }) {
   return (
     <View style={styles.stage}>
-      <Shockwave k={k} start={s + 600} />
       <Animated.View
-        style={[styles.box, {
-          transform: [
-            { translateY: k([s + 650, s + 850, s + 1050, s + 1250, s + 1450], [0, -55, 0, -55, 0]) },
-            { rotate: k([s, s + 500], ["-25deg", "0deg"]) },
-          ],
-        }]}
-      >
-        <View style={at(14, 143, 272, 14, "#C9D6CB")} />
-        {PLATES.map((p) => (
+        style={[
+          at(-30, 143, 360, 14, "#C9D6CB", 7),
+          {
+            transform: [{ scaleX: k([start, start + 260], [0, 1]) }],
+          },
+        ]}
+      />
+
+      {PLATES.map((plate, index) => {
+        const direction = plate.x < 0 ? -1 : 1;
+        const begins = start + 120 + (index === 0 || index === 3 ? 120 : 0);
+
+        return (
           <Animated.View
-            key={p.x}
-            style={[at(p.x, 150 - p.h / 2, 26, p.h, p.h > 100 ? GREEN : "#2F4A37"), {
-              transform: [{ translateX: k([s + p.delay, s + p.delay + 300], [p.side * 220, 0]) }],
-            }]}
+            key={plate.x}
+            style={[
+              at(
+                150 + plate.x,
+                150 - plate.height / 2,
+                20,
+                plate.height,
+                plate.height > 100 ? GREEN : "#3B5C43",
+                7
+              ),
+              {
+                opacity: k([begins, begins + 80], [0, 1]),
+                transform: [
+                  {
+                    translateX: k(
+                      [begins, begins + 250, begins + 320, begins + 380],
+                      [direction * 260, 0, direction * 8, 0]
+                    ),
+                  },
+                ],
+              },
+            ]}
           />
-        ))}
-        <View style={at(122, 139, 56, 22, "#718276", 6)} />
-      </Animated.View>
+        );
+      })}
     </View>
   );
 }
 
-// Aparelho: polia gira enquanto a pilha de pesos sobe.
-export function MachineScene({ k, start: s }: Scene) {
-  const styles = useThemedStyles(makeStyles);
-  const { colors } = useTheme();
-  const reps = [s + 450, s + 700, s + 900, s + 1100, s + 1300];
+function Anilha() {
   return (
-    <View style={styles.stage}>
-      <View style={styles.box}>
-        <View style={at(62, 30, 14, 260, "#2F4A37")} />
-        <View style={at(224, 30, 14, 260, "#2F4A37")} />
-        <View style={at(62, 30, 176, 14, "#2F4A37")} />
-        <View style={at(148, 70, 4, 130, "#C9D6CB", 2)} />
-        <Animated.View style={[styles.pulley, { transform: [{ rotate: k(reps, ["0deg", "240deg", "0deg", "240deg", "0deg"]) }] }]}>
-          <View style={at(18, 0, 4, 40, GREEN, 2)} />
-        </Animated.View>
-        <Animated.View style={[StyleSheet.absoluteFill, { transform: [{ translateY: k(reps, [0, -62, 0, -62, 0]) }] }]}>
-          {[0, 1, 2, 3, 4, 5].map((i) => (
-            <Animated.View
-              key={i}
-              style={[at(96, 174 + i * 19, 108, 16, i < 3 ? GREEN : "#718276", 4), {
-                transform: [{ translateX: k([s + i * 50, s + 300 + i * 50], [i % 2 ? 240 : -240, 0]) }],
-              }]}
-            />
-          ))}
-        </Animated.View>
-      </View>
+    <View style={styles.disc}>
+      <View
+        style={[
+          styles.ringIn,
+          {
+            left: 10,
+            top: 10,
+            width: 210,
+            height: 210,
+            borderRadius: 105,
+            borderWidth: 6,
+            borderColor: GREEN,
+          },
+        ]}
+      />
+      <View
+        style={[
+          styles.ringIn,
+          {
+            left: 50,
+            top: 50,
+            width: 130,
+            height: 130,
+            borderRadius: 65,
+            borderWidth: 2,
+            borderColor: "#3B5C43",
+          },
+        ]}
+      />
+      <View
+        style={[
+          styles.ringIn,
+          {
+            left: 89,
+            top: 89,
+            width: 52,
+            height: 52,
+            borderRadius: 26,
+            borderWidth: 9,
+            borderColor: "#C9D6CB",
+            backgroundColor: BG,
+          },
+        ]}
+      />
     </View>
   );
 }
 
 const FOODS = [
-  at(98, 75, 90, 58, "#D48C55", 30),
-  at(74, 150, 80, 66, "#E7D19B", 34),
-  at(152, 138, 76, 86, "#6C9B4B", 40),
-  at(178, 88, 52, 46, "#9BC66A", 24),
-  at(76, 105, 36, 36, "#D76F4C", 18),
+  at(52, 62, 82, 56, "#D48C55", 28),
+  at(46, 128, 74, 62, "#E7D19B", 31),
+  at(124, 116, 68, 76, "#6C9B4B", 34),
+  at(140, 60, 46, 46, GREEN, 23),
+  at(112, 180, 26, 26, "#D76F4C", 13),
 ];
 
-export function NutritionScene({ k, start: s }: Scene) {
-  const styles = useThemedStyles(makeStyles);
-  const { colors } = useTheme();
-  const cutlery = (side: -1 | 1) => ({ transform: [{ translateY: k([s + 200, s + 600], [side * 320, 0]) }] });
+function Prato({ k, start }: Props & { start: number }) {
   return (
-    <View style={styles.stage}>
-      <View style={styles.box}>
-        <Animated.View style={[at(2, 80, 9, 140, "#C9D6CB"), cutlery(-1)]} />
-        <Animated.View style={[at(289, 80, 9, 140, "#C9D6CB"), cutlery(1)]} />
+    <View style={[styles.disc, { backgroundColor: WHITE }]}>
+      <View style={at(18, 18, 194, 194, "#1C3323", 97)} />
+      {FOODS.map((food, index) => (
         <Animated.View
-          style={[StyleSheet.absoluteFill, {
-            transform: [
-              { scale: k([s, s + 350, s + 500], [0.2, 1.06, 1]) },
-              { rotate: k([s, s + 600], ["-180deg", "0deg"]) },
-            ],
-          }]}
-        >
-          <View style={at(42, 42, 216, 216, "#E6ECE2", 108)} />
-          <View style={at(60, 60, 180, 180, "#263D2B", 90)} />
-          {FOODS.map((food, i) => (
-            <Animated.View key={i} style={[food, pop(k, s + 400 + i * 130)]} />
-          ))}
-        </Animated.View>
-      </View>
-      <View style={styles.row}>
-        {["PROTEÍNA", "CARBOIDRATO", "VEGETAIS"].map((label, i) => (
-          <Animated.View key={label} style={[styles.pill, pop(k, s + 800 + i * 150)]}>
-            <Text style={styles.pillText}>{label}</Text>
-          </Animated.View>
-        ))}
-      </View>
+          key={index}
+          style={[food, pop(k, start + index * 80)]}
+        />
+      ))}
     </View>
   );
 }
 
-const ICONS = [
-  <>
-    <View style={at(8, 27, 48, 9, "#C9D6CB")} />
-    <View style={at(8, 14, 12, 36, GREEN, 4)} />
-    <View style={at(44, 14, 12, 36, GREEN, 4)} />
-  </>,
-  <>
-    <View style={at(6, 6, 52, 52, "#E6ECE2", 26)} />
-    <View style={at(14, 14, 36, 36, "#6C9B4B", 18)} />
-  </>,
-  <>
-    <View style={at(10, 36, 11, 20, GREEN, 3)} />
-    <View style={at(27, 24, 11, 32, GREEN, 3)} />
-    <View style={at(44, 8, 11, 48, GREEN, 3)} />
-  </>,
-];
+const BARS = [34, 52, 68, 92];
 
-// Treino, nutrição e evolução orbitam, colidem e viram a logo.
-export function FinaleScene({ k, start: s }: Scene) {
-  const styles = useThemedStyles(makeStyles);
-  const { colors } = useTheme();
+function Progresso({ k, start }: Props & { start: number }) {
   return (
-    <View style={styles.stage}>
-      <Animated.View style={[styles.center, { transform: [{ rotate: k([s, s + 900], ["0deg", "300deg"]) }] }]}>
-        {ICONS.map((icon, i) => {
-          const angle = (i * 2 * Math.PI) / 3;
-          const path = (v: number) => k([s, s + 250, s + 600, s + 900], [v * 190, v * 115, v * 115, 0]);
-          return (
-            <Animated.View
-              key={i}
-              style={[styles.icon, {
-                opacity: k([s, s + 150, s + 800, s + 950], [0, 1, 1, 0]),
-                transform: [{ translateX: path(Math.cos(angle)) }, { translateY: path(Math.sin(angle)) }],
-              }]}
-            >
-              {icon}
-            </Animated.View>
-          );
-        })}
-      </Animated.View>
-      {Array.from({ length: 16 }, (_, i) => {
-        const angle = (i * Math.PI) / 8;
-        const far = i % 2 ? 130 : 185;
-        const path = (v: number) => k([s + 1150, s + 1800], [0, v * far]);
+    <View style={styles.disc}>
+      <TickRing k={k} from={start} to={start + 600} radius={104} />
+
+      {BARS.map((height, index) => {
+        const begins = start + 80 + index * 100;
+
         return (
           <Animated.View
-            key={i}
-            style={[styles.particle, {
-              backgroundColor: i % 2 ? colors.white : GREEN,
-              opacity: k([s + 1149, s + 1150, s + 1800], [0, 1, 0]),
-              transform: [{ translateX: path(Math.cos(angle)) }, { translateY: path(Math.sin(angle)) }],
-            }]}
+            key={height}
+            style={[
+              at(
+                57 + index * 32,
+                165 - height,
+                20,
+                height,
+                index === 3 ? GREEN : "#3B5C43",
+                5
+              ),
+              {
+                transform: [
+                  {
+                    translateY: k(
+                      [begins, begins + 250],
+                      [height / 2, 0]
+                    ),
+                  },
+                  {
+                    scaleY: k([begins, begins + 250], [0.01, 1]),
+                  },
+                ],
+              },
+            ]}
           />
         );
       })}
-      <LogoScene k={k} start={s + 700} />
+
+      <Animated.View
+        style={[
+          at(52, 76, 124, 5, WHITE, 3),
+          {
+            opacity: k([start + 380, start + 420], [0, 1]),
+            transform: [
+              {
+                rotate: "-27deg",
+              },
+              {
+                scaleX: k([start + 400, start + 650], [0.01, 1]),
+              },
+            ],
+          },
+        ]}
+      />
+      <Animated.View
+        style={[
+          at(162, 41, 18, 18, "transparent", 0),
+          {
+            borderTopWidth: 5,
+            borderRightWidth: 5,
+            borderColor: WHITE,
+          },
+          pop(k, start + 620),
+        ]}
+      />
     </View>
   );
 }
 
-const makeStyles = (colors: ThemeColors) => StyleSheet.create({
-  stage: { ...StyleSheet.absoluteFill, alignItems: "center", justifyContent: "center" },
-  center: { position: "absolute", alignItems: "center", justifyContent: "center" },
-  box: { width: 300, height: 300 },
-  ring: { position: "absolute", width: 240, height: 240, borderRadius: 120, borderWidth: 3, borderColor: GREEN },
-  mark: { width: 120, height: 110, alignItems: "center", justifyContent: "center" },
-  stroke: { position: "absolute", width: 26, height: 100, borderRadius: 13 },
-  row: { flexDirection: "row", gap: 8, marginTop: 16 },
-  letter: { color: colors.text, fontSize: 36, fontWeight: "900" },
-  pulley: { position: "absolute", left: 130, top: 50, width: 40, height: 40, borderRadius: 20, borderWidth: 4, borderColor: "#C9D6CB" },
-  pill: { paddingHorizontal: 11, paddingVertical: 7, borderRadius: 14, borderWidth: 1, borderColor: GREEN },
-  pillText: { color: colors.text, fontSize: 9, fontWeight: "900", letterSpacing: 1 },
-  icon: { position: "absolute", width: 64, height: 64 },
-  particle: { position: "absolute", width: 9, height: 9, borderRadius: 5 },
+/** O disco se transforma: anilha → prato equilibrado → gráfico de evolução. */
+export function Disc({
+  k,
+  food,
+  progress,
+  end,
+}: Props & { food: number; progress: number; end: number }) {
+  const face = (from: number, to: number) => ({
+    opacity: k([from - 1, from, to, to + 1], [0, 1, 1, 0]),
+    transform: [
+      {
+        scaleX: k([from, from + 140, to - 140, to], [0.02, 1, 1, 0.02]),
+      },
+    ],
+  });
+
+  return (
+    <View style={styles.stage}>
+      <Animated.View style={[styles.face, face(900, food)]}>
+        <Anilha />
+      </Animated.View>
+
+      <Animated.View style={[styles.face, face(food + 1, progress)]}>
+        <Prato k={k} start={food + 120} />
+      </Animated.View>
+
+      <Animated.View style={[styles.face, face(progress + 1, end)]}>
+        <Progresso k={k} start={progress + 80} />
+      </Animated.View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  center: {
+    ...StyleSheet.absoluteFill,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  stage: {
+    width: 300,
+    height: 300,
+  },
+  face: {
+    position: "absolute",
+    left: 35,
+    top: 35,
+  },
+  disc: {
+    width: 230,
+    height: 230,
+    borderRadius: 115,
+    backgroundColor: "#12241A",
+    overflow: "hidden",
+  },
+  ringIn: {
+    position: "absolute",
+  },
 });

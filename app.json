@@ -15,14 +15,12 @@
       "package": "com.vigora.mobile",
       "adaptiveIcon": {
         "backgroundColor": "#07100B",
-        "foregroundImage": "./assets/android-icon-foreground.png",
-        "backgroundImage": "./assets/android-icon-background.png",
-        "monochromeImage": "./assets/android-icon-monochrome.png"
+        "foregroundImage": "./assets/splash-icon.png"
       },
       "predictiveBackGestureEnabled": true
     },
     "web": {
-      "favicon": "./assets/favicon.png"
+      "favicon": "./assets/icon.png"
     },
     "plugins": [
       "expo-router",
@@ -36,11 +34,13 @@
         "expo-splash-screen",
         {
           "image": "./assets/splash-icon.png",
-          "imageWidth": 176,
+          "imageWidth": 216,
           "resizeMode": "contain",
           "backgroundColor": "#07100B",
           "dark": {
             "image": "./assets/splash-icon.png",
+            "imageWidth": 216,
+            "resizeMode": "contain",
             "backgroundColor": "#07100B"
           }
         }
