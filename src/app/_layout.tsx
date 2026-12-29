@@ -4,7 +4,10 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { StatusBar, StyleSheet, View } from "react-native";
 import * as SplashScreen from "expo-splash-screen";
 import { restoreSession } from "../shared/auth/authService";
-import { onSessionExpired } from "../shared/auth/sessionEvents";
+import {
+  onEmailVerificationRequired,
+  onSessionExpired,
+} from "../shared/auth/sessionEvents";
 import { SplashIntro } from "../shared/components/splash/SplashIntro";
 import { colors } from "../shared/theme/colors";
 
@@ -16,6 +19,7 @@ function AppStartup() {
   const [introFinished, setIntroFinished] = useState(false);
   const [navigationRevealed, setNavigationRevealed] = useState(false);
   const redirected = useRef(false);
+  const verificationRedirected = useRef(false);
   const handledSessionExpiry = useRef(0);
   const [sessionExpiryCount, setSessionExpiryCount] = useState(0);
 
@@ -38,11 +42,21 @@ function AppStartup() {
     const unsubscribe = onSessionExpired(() => {
       if (active) setSessionExpiryCount((count) => count + 1);
     });
+    const unsubscribeEmailVerification = onEmailVerificationRequired((email) => {
+      if (!active || verificationRedirected.current) return;
+      verificationRedirected.current = true;
+      router.replace(
+        email
+          ? { pathname: "/verify-email", params: { email } }
+          : "/verify-email"
+      );
+    });
 
     restoreLocalState();
     return () => {
       active = false;
       unsubscribe();
+      unsubscribeEmailVerification();
     };
   }, []);
 
