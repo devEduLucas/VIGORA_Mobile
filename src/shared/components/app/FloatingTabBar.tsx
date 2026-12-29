@@ -27,7 +27,7 @@ function spring(value: Animated.Value, toValue: number) {
   });
 }
 
-export function FloatingTabBar({ state, descriptors, navigation }: TabBarProps) {
+export function FloatingTabBar({ state, descriptors, emitter, navigateToTab }: TabBarProps) {
   const insets = useSafeAreaInsets();
   const styles = useThemedStyles(makeStyles);
   const [barWidth, setBarWidth] = useState(0);
@@ -71,14 +71,14 @@ export function FloatingTabBar({ state, descriptors, navigation }: TabBarProps) 
               focused={focused}
               accessibilityLabel={accessibilityLabel}
               onPress={() => {
-                const event = navigation.emit({
+                const event = emitter.emit({
                   type: "tabPress",
                   target: route.key,
                   canPreventDefault: true,
                 });
                 if (focused || event.defaultPrevented) return;
                 if (Platform.OS !== "web") Haptics.selectionAsync().catch(() => undefined);
-                navigation.navigate(route.name, route.params);
+                navigateToTab(route.key);
               }}
             />
           );
