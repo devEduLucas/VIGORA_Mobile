@@ -123,6 +123,27 @@ export function NutritionAiMealModal({
     ({ option, quantity }) => option !== null && quantity > 0
   );
 
+  const mealTotals = useMemo(() => {
+    if (!readyToSave) return null;
+    const sum = (
+      key: "caloriesPer100Grams" | "proteinPer100Grams" | "carbohydratePer100Grams" | "fatPer100Grams" | "fiberPer100Grams"
+    ): number | null => {
+      const values = selectedItems.map(({ option }) => option![key]);
+      if (values.some((value) => value == null || !Number.isFinite(value))) return null;
+      return selectedItems.reduce(
+        (total, { option, quantity }) => total + (option![key] as number) * quantity / 100,
+        0
+      );
+    };
+    return {
+      calories: sum("caloriesPer100Grams"),
+      protein: sum("proteinPer100Grams"),
+      carbohydrate: sum("carbohydratePer100Grams"),
+      fat: sum("fatPer100Grams"),
+      fiber: sum("fiberPer100Grams"),
+    };
+  }, [readyToSave, selectedItems]);
+
   async function analyzeMeal() {
     const prompt = description.trim();
     if (!prompt || analyzing) return;
@@ -417,6 +438,27 @@ export function NutritionAiMealModal({
                     </View>
                   );
                 })}
+                {mealTotals ? (
+                  <View style={styles.totalCard}>
+                    <Text style={styles.totalTitle}>Total estimado da refeição</Text>
+                    <View style={styles.totalGrid}>
+                      {([
+                        ["Calorias", mealTotals.calories, "kcal"],
+                        ["Proteínas", mealTotals.protein, "g"],
+                        ["Carboidratos", mealTotals.carbohydrate, "g"],
+                        ["Gorduras", mealTotals.fat, "g"],
+                        ["Fibras", mealTotals.fiber, "g"],
+                      ] as const).map(([label, value, unit]) => (
+                        <View key={label} style={styles.totalCell}>
+                          <Text style={styles.macroLabel}>{label}</Text>
+                          <Text style={styles.totalValue}>
+                            {value == null ? "—" : value.toLocaleString("pt-BR", { maximumFractionDigits: 1 }) + " " + unit}
+                          </Text>
+                        </View>
+                      ))}
+                    </View>
+                  </View>
+                ) : null}
               </View>
             ) : null}
           </ScrollView>
@@ -752,6 +794,37 @@ const styles = StyleSheet.create({
     borderColor: "rgba(212,182,110,0.24)",
     borderRadius: 11,
     padding: 10,
+  },
+  totalCard: {
+    backgroundColor: colors.primaryMuted,
+    borderColor: "rgba(168,242,61,0.24)",
+    borderWidth: 1,
+    borderRadius: 14,
+    padding: 12,
+    gap: 9,
+  },
+  totalTitle: {
+    color: colors.text,
+    fontSize: 11,
+    fontWeight: "900",
+  },
+  totalGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 7,
+  },
+  totalCell: {
+    minWidth: "30%",
+    flexGrow: 1,
+    borderRadius: 9,
+    backgroundColor: colors.surface,
+    padding: 8,
+  },
+  totalValue: {
+    color: colors.primary,
+    fontSize: 11,
+    fontWeight: "900",
+    marginTop: 3,
   },
   footer: {
     gap: 7,
