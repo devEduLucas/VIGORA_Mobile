@@ -3,17 +3,17 @@
 ## Recuperação de senha
 
 1. O app envia o endereço para `POST /api/v1/auth/password/forgot`.
-2. O backend gera um token aleatório de uso único, guarda somente seu hash e envia o link pelo SMTP.
+2. O backend gera um token aleatório de uso único, guarda somente seu hash e envia o link pela API transacional Brevo via HTTPS.
 3. O link padrão abre `vigora://reset-password?token=...`.
 4. A tela `reset-password` envia o token e a nova senha para `POST /api/v1/auth/password/reset`.
 5. A API atualiza a senha e revoga as sessões de refresh anteriores.
 
-A entrega depende das variáveis SMTP e `PASSWORD_RESET_URL` no backend. Se o servidor não conseguir entregar a mensagem, o app deve exibir a falha recebida (HTTP 503), não uma confirmação falsa.
+A entrega depende de `BREVO_API_KEY`, do remetente verificado e de `PASSWORD_RESET_URL` no backend. O backend envia pela API HTTPS do Brevo; a chave não é incluída no aplicativo. Se o servidor não conseguir entregar a mensagem, o app deve exibir a falha recebida (HTTP 503), não uma confirmação falsa.
 
 ## Confirmação de e-mail
 
 1. Após o cadastro com e-mail/senha, o app abre `verify-email` e solicita o envio de um link.
-2. O backend envia `vigora://verify-email?token=...`.
+2. O backend utiliza a API transacional Brevo para enviar `vigora://verify-email?token=...`.
 3. Ao abrir o link, a tela envia o token para `POST /api/v1/auth/email/verification/confirm`.
 4. Após a confirmação, o app rotaciona o refresh token para receber um JWT com `email_verified=true`.
 5. O login por senha e as rotas privadas ficam bloqueados enquanto a conta não tiver e-mail confirmado.
