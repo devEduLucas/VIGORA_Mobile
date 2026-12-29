@@ -1,12 +1,111 @@
-import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
+import { useState } from "react";
+import {
+  ActivityIndicator,
+  Alert,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
+import {
+  GoogleSignin,
+  isSuccessResponse,
+  statusCodes,
+} from "@react-native-google-signin/google-signin";
+import {
+  AuthApiError,
+  signInWithGoogle,
+  signUpWithGoogle,
+} from "../../auth/authService";
 import { colors } from "../../theme/colors";
 
-export function GoogleAuthButton() {
-  function handlePress() {
-    Alert.alert(
-      "Entrar com Google",
-      "A integração com o Google ainda não foi habilitada nesta versão. Por enquanto, utilize seu e-mail e senha."
-    );
+type GoogleAuthButtonProps = {
+  mode?: "login" | "register";
+  legalAccepted?: boolean;
+  onLegalAcceptanceRequired?: () => void;
+  onSuccess: () => void;
+};
+
+export function GoogleAuthButton({
+  mode = "login",
+  legalAccepted = true,
+  onLegalAcceptanceRequired,
+  onSuccess,
+}: GoogleAuthButtonProps) {
+  const [loading, setLoading] = useState(false);
+
+  async function handlePress() {
+    if (loading) return;
+
+    if (Platform.OS === "web") {
+      Alert.alert(
+        "Google não disponível na Web",
+        "A autenticação com Google está disponível na versão Android do VIGORA. No navegador, utilize seu e-mail e senha."
+      );
+      return;
+    }
+
+    if (mode === "register" && !legalAccepted) {
+      onLegalAcceptanceRequired?.();
+      return;
+    }
+
+    const webClientId = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID?.trim();
+    if (!webClientId) {
+      Alert.alert(
+        "Configuração necessária",
+        "O Client ID OAuth do tipo Aplicativo da Web ainda não foi configurado nesta build do VIGORA."
+      );
+      return;
+    }
+
+    setLoading(true);
+    try {
+      GoogleSignin.configure({
+        webClientId,
+        iosClientId: process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID?.trim() || undefined,
+        offlineAccess: false,
+        scopes: ["openid", "email", "profile"],
+      });
+
+      await GoogleSignin.hasPlayServices({
+        showPlayServicesUpdateDialog: true,
+      });
+
+      const result = await GoogleSignin.signIn();
+      if (!isSuccessResponse(result)) {
+        return;
+      }
+
+      const idToken = result.data.idToken;
+      if (!idToken) {
+        throw new Error(
+          "O Google não retornou um ID Token. Confira o Client ID OAuth do tipo Aplicativo da Web configurado nesta build."
+        );
+      }
+
+      if (mode === "register") {
+        await signUpWithGoogle(idToken);
+      } else {
+        await signInWithGoogle(idToken);
+      }
+
+      onSuccess();
+    } catch (reason) {
+      const failure = reason as { code?: string; message?: string };
+      if (failure?.code === statusCodes.SIGN_IN_CANCELLED) {
+        return;
+      }
+
+      const message = reason instanceof AuthApiError
+        ? reason.message
+        : failure?.message || "Não foi possível autenticar com o Google. Tente novamente.";
+
+      Alert.alert("Não foi possível continuar", message);
+    } finally {
+      setLoading(false);
+    }
   }
 
   return (
@@ -19,14 +118,30 @@ export function GoogleAuthButton() {
 
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel="Continuar com Google"
+        accessibilityLabel={mode === "register" ? "Cadastrar com Google" : "Continuar com Google"}
+        accessibilityState={{ disabled: loading, busy: loading }}
+        disabled={loading}
         onPress={handlePress}
-        style={({ pressed }) => [styles.button, pressed && styles.pressed]}
+        style={({ pressed }) => [
+          styles.button,
+          pressed && !loading && styles.pressed,
+          loading && styles.buttonDisabled,
+        ]}
       >
-        <View style={styles.googleMark}>
-          <Text style={styles.googleLetter}>G</Text>
-        </View>
-        <Text style={styles.buttonLabel}>Continuar com Google</Text>
+        {loading ? (
+          <ActivityIndicator color={colors.primary} size="small" style={styles.loader} />
+        ) : (
+          <View style={styles.googleMark}>
+            <Text style={styles.googleLetter}>G</Text>
+          </View>
+        )}
+        <Text style={styles.buttonLabel}>
+          {loading
+            ? "Conectando ao Google..."
+            : mode === "register"
+              ? "Cadastrar com Google"
+              : "Continuar com Google"}
+        </Text>
       </Pressable>
     </View>
   );
@@ -76,10 +191,16 @@ const styles = StyleSheet.create({
     fontSize: 17,
     fontWeight: "900",
   },
+  loader: {
+    marginRight: 11,
+  },
   buttonLabel: {
     color: colors.text,
     fontSize: 13,
     fontWeight: "700",
+  },
+  buttonDisabled: {
+    opacity: 0.72,
   },
   pressed: {
     opacity: 0.78,
