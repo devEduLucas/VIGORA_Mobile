@@ -29,6 +29,8 @@ export function AuthScreenLayout({
   footer,
   compactHero = false,
 }: AuthScreenLayoutProps) {
+  const styles = useThemedStyles(makeStyles);
+  const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const opacity = useRef(new Animated.Value(0)).current;
   const translateY = useRef(new Animated.Value(14)).current;
