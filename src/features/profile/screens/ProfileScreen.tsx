@@ -26,7 +26,8 @@ import {
 import { api, ApiError } from "../../../shared/api/apiClient";
 import { getStoredUser, signOut, VigoraUser } from "../../../shared/auth/authService";
 import type { BodyMeasure, ProfileUpdate, UserObjective, UserProfile } from "../../../shared/api/models";
-import { darkColors, lightColors, ThemeColors } from "../../../shared/theme/colors";
+import { darkColors, lightColors } from "../../../shared/theme/colors";
+import type { ThemeColors } from "../../../shared/theme/colors";
 import { useTheme, useThemedStyles } from "../../../shared/theme/ThemeProvider";
 import { formatActivityLevel, formatDate } from "../../../shared/utils/format";
 
