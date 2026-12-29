@@ -34,6 +34,8 @@ const EMBERS = Array.from({ length: 12 }, (_, i) => ({
 }));
 
 export function SplashIntro({ ready, onFinish, onExitStart }: SplashIntroProps) {
+  const styles = useThemedStyles(makeStyles);
+  const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const [layoutReady, setLayoutReady] = useState(false);
