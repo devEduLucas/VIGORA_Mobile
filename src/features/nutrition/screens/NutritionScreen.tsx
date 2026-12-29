@@ -30,6 +30,7 @@ import {
   NutritionGoal,
 } from "../../../shared/api/models";
 import { colors } from "../../../shared/theme/colors";
+import { NutritionAiMealModal } from "../components/NutritionAiMealModal";
 import { formatDate, formatMealType, todayLocalDate } from "../../../shared/utils/format";
 
 const WEEKLY_TARGET_NOTE = "VIGORA_WEEKLY_KCAL=";
@@ -139,6 +140,7 @@ export function NutritionScreen() {
   const [mealsUnavailable, setMealsUnavailable] = useState(false);
 
   const [mealModal, setMealModal] = useState(false);
+  const [nutritionAiModal, setNutritionAiModal] = useState(false);
   const [goalModal, setGoalModal] = useState(false);
   const [mealName, setMealName] = useState("");
   const [mealType, setMealType] = useState<MealTypeValue>("ALMOCO");
@@ -758,7 +760,16 @@ export function NutritionScreen() {
                 ))}
               </View>
 
-              <Text style={styles.fieldLabel}>ENCONTRE UM ALIMENTO</Text>
+              <ActionButton
+                title="Adicionar com IA"
+                onPress={() => {
+                  setMealModal(false);
+                  setNutritionAiModal(true);
+                }}
+                compact
+              />
+
+              <Text style={styles.fieldLabel}>OU ADICIONE MANUALMENTE</Text>
               <TextInput
                 value={foodSearch}
                 onChangeText={(value) => {
@@ -921,6 +932,21 @@ export function NutritionScreen() {
           </View>
         </View>
       </Modal>
+
+      <NutritionAiMealModal
+        visible={nutritionAiModal}
+        initialMealType={mealType}
+        initialMealName={mealName}
+        onClose={() => {
+          setNutritionAiModal(false);
+          setMealModal(true);
+        }}
+        onSaved={async () => {
+          setNutritionAiModal(false);
+          setMealModal(false);
+          await load();
+        }}
+      />
 
       <Modal
         visible={goalModal}
