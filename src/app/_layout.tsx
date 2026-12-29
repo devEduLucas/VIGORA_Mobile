@@ -6,11 +6,14 @@ import * as SplashScreen from "expo-splash-screen";
 import { restoreSession } from "../shared/auth/authService";
 import { onSessionExpired } from "../shared/auth/sessionEvents";
 import { SplashIntro } from "../shared/components/splash/SplashIntro";
-import { colors } from "../shared/theme/colors";
+import type { ThemeColors } from "../shared/theme/colors";
+import { ThemeProvider, useTheme, useThemedStyles } from "../shared/theme/ThemeProvider";
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
 function AppStartup() {
+  const styles = useThemedStyles(makeStyles);
+  const { colors, name, ready: themeReady } = useTheme();
   const [startupReady, setStartupReady] = useState(false);
   const [hasLocalSession, setHasLocalSession] = useState(false);
   const [introFinished, setIntroFinished] = useState(false);
@@ -24,8 +27,6 @@ function AppStartup() {
 
     async function restoreLocalState() {
       try {
-        // A restauração é local e não prende a splash. O primeiro endpoint protegido
-        // valida o access token e aciona o refresh compartilhado somente após HTTP 401.
         const hasSession = await restoreSession();
         if (active) setHasLocalSession(hasSession);
       } catch {
@@ -60,19 +61,14 @@ function AppStartup() {
     if (redirected.current) return;
     redirected.current = true;
     if (hasLocalSession) router.replace("/home");
-    // Sem sessão, a rota inicial "/" já é a tela de login.
   }, [startupReady, introFinished, hasLocalSession, sessionExpiryCount]);
 
   return (
     <SafeAreaProvider>
       <View style={styles.root}>
-        <StatusBar barStyle="light-content" />
-        {/* Expo Router exige o navegador raiz montado desde a primeira renderização. */}
+        <StatusBar barStyle={name === "dark" ? "light-content" : "dark-content"} />
         <View
-          style={[
-            styles.navigationLayer,
-            !navigationRevealed && styles.navigationHidden,
-          ]}
+          style={[styles.navigationLayer, !navigationRevealed && styles.navigationHidden]}
           pointerEvents={navigationRevealed ? "auto" : "none"}
         >
           <Stack
@@ -86,7 +82,7 @@ function AppStartup() {
         </View>
         {!introFinished ? (
           <SplashIntro
-            ready={startupReady}
+            ready={startupReady && themeReady}
             onExitStart={() => setNavigationRevealed(true)}
             onFinish={() => setIntroFinished(true)}
           />
@@ -97,18 +93,15 @@ function AppStartup() {
 }
 
 export default function RootLayout() {
-  return <AppStartup />;
+  return (
+    <ThemeProvider>
+      <AppStartup />
+    </ThemeProvider>
+  );
 }
 
-const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
-  navigationLayer: {
-    flex: 1,
-  },
-  navigationHidden: {
-    opacity: 0,
-  },
+const makeStyles = (colors: ThemeColors) => StyleSheet.create({
+  root: { flex: 1, backgroundColor: colors.background },
+  navigationLayer: { flex: 1 },
+  navigationHidden: { opacity: 0 },
 });
