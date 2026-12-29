@@ -19,6 +19,8 @@ interface AuthFieldProps extends Omit<TextInputProps, "style"> {
 }
 
 function FieldGlyph({ kind }: { kind: IconKind }) {
+  const styles = useThemedStyles(makeStyles);
+  const { colors } = useTheme();
   if (kind === "mail") {
     return (
       <View style={styles.mailIcon}>
@@ -54,6 +56,8 @@ export function AuthField({
   error,
   ...inputProps
 }: AuthFieldProps) {
+  const styles = useThemedStyles(makeStyles);
+  const { colors } = useTheme();
   const [focused, setFocused] = useState(false);
   const [visible, setVisible] = useState(false);
 
