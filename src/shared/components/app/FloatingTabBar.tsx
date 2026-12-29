@@ -3,7 +3,7 @@ import type { ComponentProps } from "react";
 import { Animated, Platform, Pressable, StyleSheet, View } from "react-native";
 import { Ionicons } from "@react-native-vector-icons/ionicons";
 import * as Haptics from "expo-haptics";
-import { Tabs } from "expo-router";
+import { Tabs, useNavigation } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { ThemeColors } from "../../theme/colors";
 import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
@@ -28,7 +28,8 @@ function spring(value: Animated.Value, toValue: number) {
   });
 }
 
-export function FloatingTabBar({ state, descriptors, navigation }: TabBarProps) {
+export function FloatingTabBar({ state, descriptors }: TabBarProps) {
+  const navigation = useNavigation();
   const insets = useSafeAreaInsets();
   const styles = useThemedStyles(makeStyles);
   const [barWidth, setBarWidth] = useState(0);
