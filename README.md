@@ -1,7 +1,7 @@
 # VIGORA Mobile
 
 <div align="center">
-  <img src="assets/icon.png" alt="VIGORA" width="112" />
+  <img src="https://raw.githubusercontent.com/devEduLucas/VIGORA_Mobile/main/assets/vigora-logo.svg" alt="VIGORA — Fitness, nutrição, evolução e treino" width="420" />
   <h3>Treine com propósito. Evolua com consistência.</h3>
   <p>Aplicativo Android-first para organizar treinos, acompanhar a nutrição e visualizar a própria evolução.</p>
   <p>
