@@ -1,9 +1,12 @@
 import { Image, StyleSheet, Text, View } from "react-native";
-import { colors } from "../../../shared/theme/colors";
+import type { ThemeColors } from "../../../shared/theme/colors";
+import { useTheme, useThemedStyles } from "../../../shared/theme/ThemeProvider";
 
 const squatMuscleTargets = require("../../../../assets/exercises/f9909800-5f62-4e59-843a-6b48168769bb.webp");
 
 export function MuscleTargetMap() {
+  const styles = useThemedStyles(makeStyles);
+  const { colors } = useTheme();
   return (
     <View style={styles.card}>
       <Text style={styles.title}>Referência muscular provisória</Text>
@@ -32,7 +35,7 @@ export function MuscleTargetMap() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ThemeColors) => StyleSheet.create({
   card: {
     borderRadius: 18,
     borderWidth: 1,
