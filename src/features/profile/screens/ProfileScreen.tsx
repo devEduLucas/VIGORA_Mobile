@@ -17,7 +17,6 @@ import {
   ActionButton,
   AppCard,
   AppPage,
-  AppScreenHeader,
   ErrorNotice,
   LoadingState,
   ScreenEntrance,
@@ -209,7 +208,7 @@ export function ProfileScreen() {
   }
 
   return (
-    <AppPage stickyHeader={<AppScreenHeader title="Perfil" />}>
+    <AppPage contentStyle={{ gap: 20 }}>
       {error ? <ErrorNotice message={error} onRetry={load} /> : null}
       {loading ? <LoadingState label="Carregando seu perfil..." /> : (
         <ScreenEntrance>
