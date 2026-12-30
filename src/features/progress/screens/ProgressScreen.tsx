@@ -1,10 +1,10 @@
 import { useCallback, useRef, useState } from "react";
-import { KeyboardAvoidingView, Modal, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
-import { useFocusEffect } from "expo-router";
+import { KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { router, useFocusEffect } from "expo-router";
 import { Ionicons } from "@react-native-vector-icons/ionicons";
-import { ActionButton, AppCard, AppPage, AppScreenHeader, ErrorNotice, LoadingState, SectionHeading } from "../../../shared/components/app/AppUi";
+import { ActionButton, AppCard, AppPage, ErrorNotice, LoadingState, SectionHeading } from "../../../shared/components/app/AppUi";
 import { api, ApiError, toQuery } from "../../../shared/api/apiClient";
-import type { ApiPage, BodyMeasure, SessionSummary, UserObjective } from "../../../shared/api/models";
+import type { ApiPage, BodyMeasure, SessionDetail, SessionSummary, UserObjective } from "../../../shared/api/models";
 import { getStoredUser } from "../../../shared/auth/authService";
 import type { ThemeColors } from "../../../shared/theme/colors";
 import { useTheme, useThemedStyles } from "../../../shared/theme/ThemeProvider";
@@ -12,6 +12,8 @@ import { firstName, formatDate } from "../../../shared/utils/format";
 import { PressableScale, Reveal } from "../../home/screens/HomeParts";
 import { ActivityChart, Empty, Segmented, TrendChart } from "./ProgressParts";
 import { bestWeek, countBetween, dayStart, PAGE_SIZE, PERIODS, summarize, weekStreak } from "./progressData";
+import { flushPendingTrainingSessions } from "../../training/session/sessionSync";
+import { summarizeTrainingWeek } from "./trainingAnalytics";
 
 const METRICS = [
   { label: "Peso", key: "weightKg", unit: "kg" },
@@ -21,12 +23,19 @@ const METRICS = [
 const FIELDS = ["Peso (kg)", "Gordura corporal (%)", "Cintura (cm)"];
 const LIME = "#A8E063"; // o cartão de destaque é escuro nos dois temas
 
-type Data = { sessions: SessionSummary[] | null; measures: BodyMeasure[] | null; objectives: UserObjective[] | null };
+type Data = {
+  sessions: SessionSummary[] | null;
+  measures: BodyMeasure[] | null;
+  objectives: UserObjective[] | null;
+  weeklyDetails: SessionDetail[] | null;
+  weeklySessionCount: number;
+  weeklyLimited: boolean;
+};
 
 export function ProgressScreen() {
   const styles = useThemedStyles(makeStyles);
   const { colors } = useTheme();
-  const [data, setData] = useState<Data>({ sessions: null, measures: null, objectives: null });
+  const [data, setData] = useState<Data>({ sessions: null, measures: null, objectives: null, weeklyDetails: null, weeklySessionCount: 0, weeklyLimited: false });
   const [name, setName] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -43,6 +52,7 @@ export function ProgressScreen() {
   const load = useCallback(async () => {
     const request = ++latest.current;
     setError("");
+    await flushPendingTrainingSessions().catch(() => undefined);
     const [user, sessions, measures, objectives] = await Promise.allSettled([
       getStoredUser(),
       api.get<ApiPage<SessionSummary>>("/training-sessions" + toQuery({ page: 0, size: PAGE_SIZE })),
@@ -51,14 +61,40 @@ export function ProgressScreen() {
     ]);
     if (request !== latest.current) return;
     if (user.status === "fulfilled" && user.value?.nomeCompleto) setName(firstName(user.value.nomeCompleto));
+    const sessionList = sessions.status === "fulfilled" ? sessions.value.content || [] : null;
+    const recentCompleted = (sessionList || []).filter((item) =>
+      item.status === "CONCLUIDA" && Date.parse(item.startedAt) >= dayStart(6),
+    );
+    const recentForDetails = recentCompleted.slice(0, 20);
     setData((prev) => ({
-      sessions: sessions.status === "fulfilled" ? sessions.value.content || [] : prev.sessions,
+      sessions: sessionList ?? prev.sessions,
       measures: measures.status === "fulfilled" ? measures.value.content || [] : prev.measures,
       objectives: objectives.status === "fulfilled" ? objectives.value : prev.objectives,
+      weeklyDetails: sessions.status === "fulfilled" ? null : (prev.weeklyDetails ?? []),
+      weeklySessionCount: recentCompleted.length,
+      weeklyLimited: recentCompleted.length > recentForDetails.length,
     }));
     const failed = [sessions, measures, objectives].find((r): r is PromiseRejectedResult => r.status === "rejected");
     if (failed) setError(failed.reason instanceof ApiError ? failed.reason.message : "Parte da sua evolução não foi atualizada.");
     setLoading(false);
+
+    if (sessions.status === "fulfilled") {
+      if (!recentForDetails.length) {
+        if (request === latest.current) setData((prev) => ({ ...prev, weeklyDetails: [] }));
+        return;
+      }
+      const details: SessionDetail[] = [];
+      // Limita a concorrência para não disparar dezenas de consultas simultâneas no backend.
+      for (let offset = 0; offset < recentForDetails.length; offset += 5) {
+        const batch = recentForDetails.slice(offset, offset + 5);
+        const results = await Promise.allSettled(
+          batch.map((item) => api.get<SessionDetail>("/training-sessions/" + item.id)),
+        );
+        details.push(...results.flatMap((result) => result.status === "fulfilled" ? [result.value] : []));
+        if (request !== latest.current) return;
+      }
+      setData((prev) => ({ ...prev, weeklyDetails: details }));
+    }
   }, []);
 
   useFocusEffect(useCallback(() => { load(); }, [load]));
@@ -90,6 +126,8 @@ export function ProgressScreen() {
   const times = sessions.map((s) => Date.parse(s.startedAt));
   const week = summarize(times, 7, 1);
   const range = summarize(times, PERIODS[period].buckets, PERIODS[period].days);
+  const weeklyAnalytics = summarizeTrainingWeek(data.weeklyDetails || []);
+  const maxMuscleSets = Math.max(1, ...weeklyAnalytics.muscles.map((muscle) => muscle.sets));
   const streak = weekStreak(times);
   const mosaic = Array.from({ length: 28 }, (_, i) => countBetween(times, dayStart(27 - i), dayStart(26 - i)) > 0);
   const chosen = METRICS[metric];
@@ -111,7 +149,18 @@ export function ProgressScreen() {
           : "Um treino nesta semana já retoma o seu ritmo.";
 
   return (
-    <AppPage scroll contentStyle={{ gap: 24 }} stickyHeader={<AppScreenHeader title="Evolução" />}>
+    <AppPage scroll contentStyle={{ gap: 24 }}>
+      <View style={styles.progressMasthead}>
+        <View style={styles.progressArt}>
+          <Ionicons name="trending-up" size={30} color={colors.primary} />
+          <View style={styles.progressArtLine} />
+        </View>
+        <View style={styles.progressMastheadCopy}>
+          <Text style={styles.progressEyebrow}>EVOLUÇÃO CONTÍNUA</Text>
+          <Text style={styles.progressHeadline}>Seu progresso, sessão após sessão.</Text>
+          <Text style={styles.progressSupport}>Acompanhe sua consistência e a força que você está construindo.</Text>
+        </View>
+      </View>
       {error ? <ErrorNotice message={error} onRetry={load} /> : null}
       {loading ? <LoadingState label="Organizando seu histórico..." /> : (
         <>
@@ -146,6 +195,68 @@ export function ProgressScreen() {
           ) : null}
 
           <Reveal index={1}>
+            <SectionHeading title="Treino muscular · últimos 7 dias" />
+            <AppCard style={styles.card}>
+              {data.weeklyDetails === null ? (
+                <LoadingState label="Calculando suas séries e volume..." />
+              ) : data.weeklySessionCount === 0 ? (
+                <Empty icon="barbell-outline" title="Sem sessões nesta semana" description="Quando você concluir um treino, o volume e os músculos trabalhados aparecerão aqui." />
+              ) : (
+                <>
+                  <View style={styles.trainingMetrics}>
+                    <View style={styles.trainingMetric}>
+                      <Text style={styles.trainingMetricValue}>
+                        {weeklyAnalytics.volumeKg > 0 ? Math.round(weeklyAnalytics.volumeKg).toLocaleString("pt-BR") : "—"}
+                      </Text>
+                      <Text style={styles.trainingMetricLabel}>volume (kg)</Text>
+                    </View>
+                    <View style={styles.trainingMetric}>
+                      <Text style={styles.trainingMetricValue}>{weeklyAnalytics.completedSets}</Text>
+                      <Text style={styles.trainingMetricLabel}>séries</Text>
+                    </View>
+                    <View style={styles.trainingMetric}>
+                      <Text style={styles.trainingMetricValue}>{data.weeklySessionCount}</Text>
+                      <Text style={styles.trainingMetricLabel}>treinos</Text>
+                    </View>
+                  </View>
+                  {weeklyAnalytics.estimatedCalories == null ? null : (
+                    <View style={styles.calorieSummary}>
+                      <Ionicons name="flame-outline" size={16} color={colors.primary} />
+                      <Text style={styles.calorieSummaryText}>
+                        {Math.round(weeklyAnalytics.estimatedCalories).toLocaleString("pt-BR")} kcal estimadas em {weeklyAnalytics.calorieSessions} {weeklyAnalytics.calorieSessions === 1 ? "treino" : "treinos"}
+                      </Text>
+                    </View>
+                  )}
+                  <View style={styles.muscleSummaryHeading}>
+                    <Text style={styles.trainingMetricLabel}>SÉRIES POR GRUPO MUSCULAR</Text>
+                    <Text style={styles.trainingMetricLabel}>7 DIAS</Text>
+                  </View>
+                  {weeklyAnalytics.muscles.length ? (
+                    weeklyAnalytics.muscles.map((muscle) => (
+                      <View key={muscle.name} style={styles.muscleSummaryRow}>
+                        <View style={styles.muscleSummaryLabels}>
+                          <Text style={styles.muscleSummaryName}>{muscle.name}</Text>
+                          <Text style={styles.muscleSummaryCount}>{muscle.sets} {muscle.sets === 1 ? "série" : "séries"}</Text>
+                        </View>
+                        <View style={styles.muscleTrack}>
+                          <View style={[styles.muscleFill, { width: (muscle.sets / maxMuscleSets * 100) + "%" }]} />
+                        </View>
+                      </View>
+                    ))
+                  ) : (
+                    <Text style={styles.muted}>Os grupos musculares ainda não estão disponíveis no snapshot das sessões. As séries e o volume registrados continuam disponíveis.</Text>
+                  )}
+                  <Text style={styles.trainingFootnote}>
+                    Uma série pode contar para mais de um músculo quando ele atua como auxiliar.
+                    {data.weeklyLimited ? " O resumo considera as 20 sessões mais recentes desta semana." : ""}
+                    {data.weeklyDetails && data.weeklyDetails.length < Math.min(data.weeklySessionCount, 20) ? " Alguns detalhes de sessão não puderam ser carregados; a soma pode estar parcial." : ""}
+                  </Text>
+                </>
+              )}
+            </AppCard>
+          </Reveal>
+
+          <Reveal index={2}>
             <SectionHeading title="Atividade" />
             {data.sessions ? (
               <AppCard style={styles.card}>
@@ -158,7 +269,7 @@ export function ProgressScreen() {
             ) : <ErrorNotice message="Não foi possível carregar suas sessões." onRetry={load} />}
           </Reveal>
 
-          <Reveal index={2}>
+          <Reveal index={3}>
             <SectionHeading title="Medidas corporais" action="Registrar" onAction={() => setModal(true)} />
             {!data.measures ? (
               <ErrorNotice message="Não foi possível consultar suas medidas corporais." onRetry={load} />
@@ -192,7 +303,7 @@ export function ProgressScreen() {
             )}
           </Reveal>
 
-          <Reveal index={3}>
+          <Reveal index={4}>
             <SectionHeading title="Objetivos" />
             {!data.objectives ? (
               <ErrorNotice message="Não foi possível consultar seus objetivos." onRetry={load} />
@@ -222,19 +333,25 @@ export function ProgressScreen() {
             )}
           </Reveal>
 
-          <Reveal index={4}>
+          <Reveal index={5}>
             <SectionHeading title="Treinos recentes" />
             {!data.sessions ? null : (
               <AppCard style={styles.card}>
                 {sessions.length ? sessions.slice(0, allSessions ? undefined : 6).map((s) => (
-                  <View key={s.id} accessible style={styles.row}>
+                  <Pressable
+                    key={s.id}
+                    accessibilityRole="button"
+                    accessibilityLabel={"Abrir sessão " + (s.workoutName || "de treino") + " de " + formatDate(s.startedAt)}
+                    onPress={() => router.push({ pathname: "/(app)/session-history/[id]", params: { id: s.id } })}
+                    style={({ pressed }) => [styles.row, pressed && styles.sessionPressed]}
+                  >
                     <View style={styles.icon}><Ionicons name="barbell" size={20} color={colors.primary} /></View>
                     <View style={styles.flex}>
                       <Text style={styles.title}>{s.workoutName || "Sessão de treino"}</Text>
                       <Text style={styles.muted}>{s.dayName || "Treinamento"}, {formatDate(s.startedAt)}</Text>
                     </View>
-                    <Text style={styles.muted}>{s.status}</Text>
-                  </View>
+                    <Ionicons name="chevron-forward" size={17} color={colors.textSubtle} />
+                  </Pressable>
                 )) : <Empty icon="barbell-outline" title="Ainda sem sessões" description="Sincronize um treino para ver seu histórico." />}
                 {sessions.length > 6 ? (
                   <PressableScale onPress={() => setAllSessions(!allSessions)} style={styles.more}>
@@ -269,6 +386,28 @@ export function ProgressScreen() {
 }
 
 const makeStyles = (colors: ThemeColors) => StyleSheet.create({
+  progressMasthead: { minHeight: 112, flexDirection: "row", alignItems: "center", gap: 14, padding: 16, borderRadius: 24, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
+  progressArt: { width: 72, height: 72, borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: colors.primaryMuted, overflow: "hidden" },
+  progressArtLine: { position: "absolute", width: 72, height: 2, backgroundColor: colors.primary, opacity: 0.38, transform: [{ rotate: "-36deg" }] },
+  progressMastheadCopy: { flex: 1, gap: 4 },
+  progressEyebrow: { color: colors.primary, fontSize: 9, fontWeight: "900", letterSpacing: 1.6 },
+  progressHeadline: { color: colors.text, fontSize: 19, fontWeight: "900", letterSpacing: -0.5 },
+  progressSupport: { color: colors.textMuted, fontSize: 11, lineHeight: 16 },
+  trainingMetrics: { flexDirection: "row", paddingVertical: 5, borderBottomWidth: 1, borderBottomColor: colors.divider },
+  trainingMetric: { flex: 1, gap: 4 },
+  trainingMetricValue: { color: colors.text, fontSize: 22, fontWeight: "900", fontVariant: ["tabular-nums"] },
+  trainingMetricLabel: { color: colors.textSubtle, fontSize: 9, fontWeight: "900", letterSpacing: 0.8 },
+  calorieSummary: { flexDirection: "row", alignItems: "center", gap: 7, paddingVertical: 2 },
+  calorieSummaryText: { color: colors.textMuted, fontSize: 11, fontWeight: "700" },
+  muscleSummaryHeading: { flexDirection: "row", justifyContent: "space-between", marginTop: 5 },
+  muscleSummaryRow: { gap: 6 },
+  muscleSummaryLabels: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  muscleSummaryName: { color: colors.text, fontSize: 12, fontWeight: "700" },
+  muscleSummaryCount: { color: colors.primary, fontSize: 11, fontWeight: "900" },
+  muscleTrack: { height: 8, borderRadius: 5, overflow: "hidden", backgroundColor: colors.primaryMuted },
+  muscleFill: { height: "100%", borderRadius: 5, backgroundColor: colors.primary },
+  trainingFootnote: { color: colors.textSubtle, fontSize: 9, lineHeight: 14, marginTop: 5 },
+  sessionPressed: { opacity: 0.75 },
   hero: { padding: 22, gap: 10, borderRadius: 28, backgroundColor: "#0E1C12", borderWidth: 1, borderColor: "#2C4A33" },
   heroHello: { color: "#FFFFFF", fontSize: 18, fontWeight: "800" },
   heroNumber: { color: LIME, fontSize: 64, fontWeight: "900" },

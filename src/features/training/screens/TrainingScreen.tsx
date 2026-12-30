@@ -12,7 +12,6 @@ import { ApiPage, ExerciseSummary, WorkoutDetail, WorkoutSummary } from "../../.
 import {
   ActionButton,
   AppPage,
-  AppScreenHeader,
   ErrorNotice,
   LoadingState,
 } from "../../../shared/components/app/AppUi";
@@ -141,20 +140,25 @@ export function TrainingScreen() {
   const closeCreate = () => { setCreateVisible(false); setError(""); };
 
   return (
-    <AppPage
-      contentStyle={{ gap: 12 }}
-      stickyHeader={
-        <AppScreenHeader title="Treinamento">
-          <View style={styles.tabs}>
-            {([["workouts", "Minhas fichas"], ["catalog", "Exercícios"]] as const).map(([key, label]) => (
-              <Pressable key={key} accessibilityRole="tab" accessibilityState={{ selected: mode === key }} onPress={() => setMode(key)} style={[styles.tab, mode === key && styles.tabActive]}>
-                <Text style={[styles.tabText, mode === key && styles.tabTextActive]}>{label}</Text>
-              </Pressable>
-            ))}
-          </View>
-        </AppScreenHeader>
-      }
-    >
+    <AppPage contentStyle={{ gap: 12 }}>
+      <View style={styles.trainingMasthead}>
+        <View style={styles.trainingArt}>
+          <View style={styles.artDisc}><Ionicons name="barbell" size={30} color={colors.primary} /></View>
+          <View style={styles.artLine} />
+        </View>
+        <View style={styles.trainingCopy}>
+          <Text style={styles.mastheadEyebrow}>TREINO COM PROPÓSITO</Text>
+          <Text style={styles.mastheadTitle}>Construa sua força.</Text>
+          <Text style={styles.mastheadDescription}>Planeje, execute e acompanhe cada evolução.</Text>
+        </View>
+      </View>
+      <View style={styles.tabs}>
+        {([["workouts", "Minhas fichas"], ["catalog", "Exercícios"]] as const).map(([key, label]) => (
+          <Pressable key={key} accessibilityRole="tab" accessibilityState={{ selected: mode === key }} onPress={() => setMode(key)} style={[styles.tab, mode === key && styles.tabActive]}>
+            <Text style={[styles.tabText, mode === key && styles.tabTextActive]}>{label}</Text>
+          </Pressable>
+        ))}
+      </View>
       {error && !createVisible ? <ErrorNotice message={error} onRetry={() => mode === "workouts" ? loadWorkouts() : loadExercises(search)} /> : null}
 
       {mode === "workouts" ? (
@@ -230,7 +234,15 @@ export function TrainingScreen() {
 
 const makeStyles = (colors: ThemeColors) => StyleSheet.create({
   flex: { flex: 1, gap: 4 },
-  tabs: { flexDirection: "row", gap: 24, marginTop: 10, marginBottom: -14 },
+  trainingMasthead: { minHeight: 112, flexDirection: "row", alignItems: "center", gap: 14, padding: 16, borderRadius: 24, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
+  trainingArt: { width: 72, height: 72, alignItems: "center", justifyContent: "center", borderRadius: 22, backgroundColor: colors.primaryMuted, overflow: "hidden" },
+  artDisc: { width: 52, height: 52, borderRadius: 26, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: colors.primaryBorder },
+  artLine: { position: "absolute", right: -12, bottom: 8, width: 42, height: 4, borderRadius: 3, backgroundColor: colors.primary, opacity: 0.6, transform: [{ rotate: "-35deg" }] },
+  trainingCopy: { flex: 1, gap: 4 },
+  mastheadEyebrow: { color: colors.primary, fontSize: 9, fontWeight: "900", letterSpacing: 1.7 },
+  mastheadTitle: { color: colors.text, fontSize: 20, fontWeight: "900", letterSpacing: -0.5 },
+  mastheadDescription: { color: colors.textMuted, fontSize: 11, lineHeight: 16 },
+  tabs: { flexDirection: "row", gap: 24, marginTop: 2, marginBottom: 0 },
   tab: { paddingVertical: 12, borderBottomWidth: 3, borderBottomColor: "transparent" },
   tabActive: { borderBottomColor: colors.primary },
   tabText: { color: colors.textSubtle, fontSize: 14, fontWeight: "700" },

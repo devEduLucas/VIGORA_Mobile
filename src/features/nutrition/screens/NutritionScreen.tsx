@@ -17,7 +17,6 @@ import {
   ErrorNotice,
   LoadingState,
   MetricBar,
-  AppScreenHeader,
   SectionHeading,
 } from "../../../shared/components/app/AppUi";
 import { api, ApiError, toQuery } from "../../../shared/api/apiClient";
@@ -330,10 +329,22 @@ export function NutritionScreen() {
   }
 
   return (
-    <AppPage
-      contentStyle={{ gap: 18 }}
-      stickyHeader={<AppScreenHeader title="Nutrição" />}
-    >
+    <AppPage contentStyle={{ gap: 18 }}>
+      <View style={styles.nutritionMasthead}>
+        <View style={styles.plateIllustration}>
+          <View style={styles.plateOuter}>
+            <View style={styles.plateInner}>
+              <Ionicons name="leaf-outline" size={28} color={colors.primary} />
+            </View>
+          </View>
+          <View style={styles.plateAccent}><Ionicons name="sparkles" size={13} color={colors.primary} /></View>
+        </View>
+        <View style={styles.nutritionMastheadCopy}>
+          <Text style={styles.nutritionEyebrow}>NUTRIÇÃO E BEM-ESTAR</Text>
+          <Text style={styles.nutritionHeadline}>Alimente sua evolução.</Text>
+          <Text style={styles.nutritionSupport}>Energia e equilíbrio para o seu próximo passo.</Text>
+        </View>
+      </View>
       {error ? <ErrorNotice message={error} onRetry={load} /> : null}
 
       {loading ? (
@@ -668,6 +679,15 @@ export function NutritionScreen() {
 }
 
 const makeStyles = (colors: ThemeColors) => StyleSheet.create({
+  nutritionMasthead: { minHeight: 112, flexDirection: "row", alignItems: "center", gap: 14, padding: 15, borderRadius: 24, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
+  plateIllustration: { width: 78, height: 78, alignItems: "center", justifyContent: "center", borderRadius: 24, backgroundColor: colors.primaryMuted },
+  plateOuter: { width: 60, height: 60, alignItems: "center", justifyContent: "center", borderRadius: 30, borderWidth: 4, borderColor: colors.primaryBorder, backgroundColor: colors.surface },
+  plateInner: { width: 43, height: 43, alignItems: "center", justifyContent: "center", borderRadius: 22, borderWidth: 1, borderColor: colors.borderStrong },
+  plateAccent: { position: "absolute", right: 4, top: 5, width: 23, height: 23, alignItems: "center", justifyContent: "center", borderRadius: 12, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
+  nutritionMastheadCopy: { flex: 1, gap: 4 },
+  nutritionEyebrow: { color: colors.primary, fontSize: 9, fontWeight: "900", letterSpacing: 1.5 },
+  nutritionHeadline: { color: colors.text, fontSize: 20, fontWeight: "900", letterSpacing: -0.5 },
+  nutritionSupport: { color: colors.textMuted, fontSize: 11, lineHeight: 16 },
   dailyCard: {
     backgroundColor: "#13231A",
     borderColor: "rgba(168,242,61,0.28)",
