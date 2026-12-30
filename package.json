@@ -8,7 +8,9 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
-    "test": "node --experimental-strip-types --experimental-default-type=module --test"
+    "test": "node --experimental-strip-types --experimental-default-type=module --test",
+    "build:android:preview": "npx eas-cli@latest build --platform android --profile preview",
+    "build:android:production": "npx eas-cli@latest build --platform android --profile production"
   },
   "dependencies": {
     "@expo/metro-runtime": "~58.0.15",

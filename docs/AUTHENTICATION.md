@@ -22,24 +22,50 @@ O Google é uma exceção segura para confirmação: o backend aceita somente um
 
 ## Google Sign-In — Android
 
-O botão usa o módulo nativo `@react-native-google-signin/google-signin`. Ele não funciona no Expo Go. Gere uma nova development build, APK de preview ou AAB de produção após adicionar/configurar o módulo.
+O botão utiliza o módulo nativo `@react-native-google-signin/google-signin`. Ele não funciona no Expo Go; é necessário instalar uma build EAS que inclua o módulo.
 
 ### Google Cloud Console
 
 1. Configure a tela de consentimento OAuth e publique/teste o app conforme a política de acesso das contas.
-2. Crie um OAuth Client ID do tipo **Aplicativo da Web**. Esse ID é utilizado como `webClientId` pelo app para receber o ID Token.
+2. Crie um OAuth Client ID do tipo **Aplicativo da Web**. Esse ID é usado como `webClientId` para receber o ID Token.
 3. Crie um OAuth Client ID do tipo **Android**, com o pacote exato `com.vigora.mobile` e o SHA-1 do certificado que assina a build EAS.
-4. Registre os SHA-1 dos certificados que serão utilizados em desenvolvimento/preview e produção, caso sejam diferentes.
+4. Registre no cliente Android todos os SHA-1 que serão usados (por exemplo, preview e produção), caso os certificados sejam diferentes.
+
+### Vincular o projeto EAS
+
+Na raiz do repositório, entre na conta Expo correta e vincule o projeto uma única vez:
+
+```bash
+npx eas-cli@latest login
+npx eas-cli@latest init
+```
+
+O comando adiciona `extra.eas.projectId` à configuração Expo. Esse ID deve ser mantido no Git.
 
 ### Variáveis do mobile
 
-Configure nos ambientes EAS `preview` e `production`:
+Configure o Client ID Web nos ambientes EAS `preview` e `production`:
 
-- `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID`: Client ID OAuth do tipo Aplicativo da Web.
+```bash
+npx eas-cli@latest env:set --name EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID --value "SEU_WEB_CLIENT_ID.apps.googleusercontent.com" --environment preview --visibility plaintext
+npx eas-cli@latest env:set --name EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID --value "SEU_WEB_CLIENT_ID.apps.googleusercontent.com" --environment production --visibility plaintext
+```
+
+- `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID`: obrigatório para Google Sign-In Android.
 - `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID`: opcional, para habilitar iOS.
 - `EXPO_PUBLIC_GOOGLE_IOS_URL_SCHEME`: opcional, scheme reverso do Client ID iOS para registrar o callback nativo.
 
-Os Client IDs são identificadores públicos; não coloque Client Secret no app.
+Os Client IDs são identificadores públicos; não coloque Client Secret no aplicativo. A URL pública da API já está configurada nos perfis `preview` e `production` do `eas.json`.
+
+### Conferir o certificado de assinatura Android
+
+Depois que o EAS criar ou registrar o keystore do aplicativo, consulte as credenciais:
+
+```bash
+npx eas-cli@latest credentials --platform android
+```
+
+Consulte o SHA-1 do keystore utilizado no perfil Android e adicione-o ao OAuth Client Android no Google Cloud Console. Se preview e produção usarem keystores diferentes, registre ambos. Depois de salvar o SHA-1, gere novamente o APK para incorporar a configuração.
 
 ### Variável do backend
 
@@ -53,16 +79,10 @@ Não copie esse exemplo literalmente: utilize os IDs reais gerados no seu Google
 
 ### Gerar uma nova build
 
-Depois de salvar as variáveis do EAS:
+Depois de vincular o EAS e configurar as variáveis/certificado para Google:
 
 ```bash
-eas build --platform android --profile preview
+npm run build:android:preview
 ```
 
-Para a versão de loja:
-
-```bash
-eas build --platform android --profile production
-```
-
-A autenticação Google só poderá ser validada de ponta a ponta depois que o Client ID Web/Android e o SHA-1 de assinatura correspondentes estiverem cadastrados. A integração iOS requer também o Client ID iOS e o URL scheme reverso.
+O APK também pode ser construído antes da configuração do Google Sign-In; nesse caso, o login por e-mail e senha continua disponível e o botão Google informa que falta o Client ID Web. A autenticação Google só poderá ser validada de ponta a ponta depois que os Client IDs e o SHA-1 de assinatura correspondentes estiverem cadastrados.

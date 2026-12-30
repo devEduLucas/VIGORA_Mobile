@@ -122,7 +122,7 @@ Configure `EXPO_PUBLIC_API_URL` conforme o ambiente:
 | Ambiente | URL base sugerida |
 |---|---|
 | Android Emulator | `http://10.0.2.2:8082/api/v1` |
-| Android físico na mesma rede | `http://IP-DO-COMPUTADOR:8080/api/v1` |
+| Android físico na mesma rede | `http://IP-DO-COMPUTADOR:8082/api/v1` |
 | iOS Simulator | `http://localhost:8082/api/v1` |
 | Backend publicado | URL HTTPS do serviço, com ou sem `/api/v1` |
 
@@ -130,44 +130,65 @@ O cliente normaliza o sufixo `/api/v1`. Em dispositivo físico, use o IPv4 do co
 
 ### Builds Android com EAS
 
-O repositório possui dois perfis EAS:
+O `eas.json` já define dois perfis:
 
 | Perfil | Artefato | Uso |
 |---|---|---|
-| `preview` | APK | Instalação direta em dispositivos Android para testes. |
-| `production` | AAB | Publicação pela Google Play Store. |
+| `preview` | APK | Instalação direta em aparelhos Android para testes. |
+| `production` | AAB | Distribuição pela Google Play Store. |
 
-Antes do primeiro build, entre na conta Expo que será proprietária do VIGORA e vincule o repositório a um projeto EAS:
+Os dois perfis usam Node.js 22.13.0, gerenciamento remoto do número de build e a API publicada do VIGORA:
+
+`https://vigora-backend.onrender.com/api/v1`
+
+Essa URL pública fica definida no próprio `eas.json`; o build em nuvem não depende do `.env` local. O arquivo `.env` continua sendo usado somente no desenvolvimento local.
+
+#### Vincular o projeto Expo (uma única vez)
+
+Entre na conta Expo que será proprietária do projeto e vincule este repositório:
 
 ```bash
 npx eas-cli@latest login
 npx eas-cli@latest init
 ```
 
-O comando `init` vincula o projeto e registra `extra.eas.projectId` na configuração do Expo. Não reutilize o ID de outro aplicativo Expo.
+Durante o `init`, selecione a conta/organização correta. O comando cria ou vincula o projeto EAS e adiciona `extra.eas.projectId` à configuração Expo. **Mantenha esse identificador no Git**; ele não é segredo e é necessário para os próximos builds.
 
-Cadastre a URL pública do backend nas variáveis do projeto EAS. Use a URL HTTPS real do serviço Render, terminando em `/api/v1`:
+#### Configurar Google Sign-In para os builds
 
-```bash
-npx eas-cli@latest env:set --name EXPO_PUBLIC_API_URL --value "https://SEU-SERVICO.onrender.com/api/v1" --environment preview --visibility plaintext
-npx eas-cli@latest env:set --name EXPO_PUBLIC_API_URL --value "https://SEU-SERVICO.onrender.com/api/v1" --environment production --visibility plaintext
-```
-
-Substitua `https://SEU-SERVICO.onrender.com/api/v1` pelo endereço real do backend antes de executar os comandos. A URL é uma configuração pública do aplicativo, não uma senha.
-
-Para gerar o APK instalável:
+O login por e-mail e senha funciona sem configuração adicional. Para ativar o Google Sign-In no APK, cadastre o OAuth Client ID do tipo **Aplicativo da Web** nos ambientes EAS:
 
 ```bash
-npx eas-cli@latest build --platform android --profile preview
+npx eas-cli@latest env:set --name EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID --value "SEU_WEB_CLIENT_ID.apps.googleusercontent.com" --environment preview --visibility plaintext
+npx eas-cli@latest env:set --name EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID --value "SEU_WEB_CLIENT_ID.apps.googleusercontent.com" --environment production --visibility plaintext
 ```
+
+O Client ID é um identificador público, não um Client Secret. O OAuth Client Android também precisa do pacote `com.vigora.mobile` e do SHA-1 do certificado que assina o APK. Depois que o EAS criar/registrar o keystore no primeiro build, consulte o certificado com:
+
+```bash
+npx eas-cli@latest credentials --platform android
+```
+
+Cadastre o SHA-1 exibido no OAuth Client Android do Google Cloud e gere um novo APK. O passo a passo está em [docs/AUTHENTICATION.md](docs/AUTHENTICATION.md#google-sign-in--android).
+
+#### Gerar o APK de teste
+
+Na raiz do repositório:
+
+```bash
+npm install
+npm run build:android:preview
+```
+
+O comando envia o projeto ao EAS Build. Ao terminar, use o link/QR Code fornecido pelo EAS para baixar e instalar o APK no Android.
 
 Para gerar o AAB de publicação:
 
 ```bash
-npx eas-cli@latest build --platform android --profile production
+npm run build:android:production
 ```
 
-O arquivo local `.env` é utilizado no desenvolvimento. Os builds na nuvem usam as variáveis do ambiente EAS definido em cada perfil. O `.env` real permanece fora do Git.
+Os números de build são gerenciados remotamente pelo EAS e incrementados automaticamente em cada perfil. O `.env` real permanece ignorado pelo Git; mantenha somente o `.env.example` versionado.
 
 ### Executar no Expo Go
 
