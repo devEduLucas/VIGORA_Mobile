@@ -39,7 +39,7 @@ const ringXY = (index: number, count: number, radius: number) => {
   return {
     x: Math.cos(angle) * radius,
     y: Math.sin(angle) * radius,
-    degrees: `${(index / count) * 360}deg`,
+    degrees: ((index / count) * 360) + "deg",
   };
 };
 
@@ -49,7 +49,7 @@ export function TickRing({
   from,
   to,
   radius,
-  count = 36,
+  count = 24,
 }: ArtworkProps & { from: number; to: number; radius: number; count?: number }) {
   return (
     <View style={styles.center} pointerEvents="none">
@@ -101,8 +101,8 @@ export function Shockwave({ k, start }: ArtworkProps & { start: number }) {
 export function Burst({ k, start }: ArtworkProps & { start: number }) {
   return (
     <View style={styles.center} pointerEvents="none">
-      {Array.from({ length: 20 }, (_, index) => {
-        const point = ringXY(index, 20, index % 2 ? 130 : 190);
+      {Array.from({ length: 12 }, (_, index) => {
+        const point = ringXY(index, 12, index % 2 ? 116 : 168);
 
         return (
           <Animated.View
@@ -150,7 +150,7 @@ function Stroke({
         height: 100,
         borderRadius: 13,
         overflow: "hidden",
-        transform: [{ rotate: `${side * 23}deg` }],
+        transform: [{ rotate: side * 23 + "deg" }],
       }}
     >
       <Animated.View
@@ -213,7 +213,7 @@ export function Barbell({ k, start }: ArtworkProps & { start: number }) {
       <Animated.View
         style={[
           at(-30, 143, 360, 14, "#C9D6CB", 7),
-          { transform: [{ scaleX: k([start, start + 260], [0, 1]) }] },
+          { transform: [{ scaleX: k([start, start + 300], [0, 1]) }] },
         ]}
       />
 
@@ -234,12 +234,12 @@ export function Barbell({ k, start }: ArtworkProps & { start: number }) {
                 7,
               ),
               {
-                opacity: k([delay, delay + 80], [0, 1]),
+                opacity: k([delay, delay + 100], [0, 1]),
                 transform: [
                   {
                     translateX: k(
-                      [delay, delay + 250, delay + 320, delay + 380],
-                      [direction * 260, 0, direction * 8, 0],
+                      [delay, delay + 300, delay + 390, delay + 470],
+                      [direction * 240, 0, direction * 6, 0],
                     ),
                   },
                 ],
@@ -327,8 +327,6 @@ const BAR_HEIGHTS = [34, 52, 68, 92];
 function Progress({ k, start }: ArtworkProps & { start: number }) {
   return (
     <View style={styles.disc} pointerEvents="none">
-      <TickRing k={k} from={start} to={start + 600} radius={104} />
-
       {BAR_HEIGHTS.map((height, index) => {
         const begins = start + 80 + index * 100;
 
@@ -385,10 +383,29 @@ export function Disc({
   progress,
   end,
 }: ArtworkProps & { food: number; progress: number; end: number }) {
+  const CROSSFADE_MS = 200;
   const face = (from: number, to: number) => ({
-    opacity: k([from - 1, from, to, to + 1], [0, 1, 1, 0]),
+    opacity: k(
+      [
+        from - CROSSFADE_MS,
+        from + CROSSFADE_MS,
+        to - CROSSFADE_MS,
+        to + CROSSFADE_MS,
+      ],
+      [0, 1, 1, 0],
+    ),
     transform: [
-      { scaleX: k([from, from + 140, to - 140, to], [0.02, 1, 1, 0.02]) },
+      {
+        scaleX: k(
+          [
+            from - CROSSFADE_MS,
+            from + CROSSFADE_MS,
+            to - CROSSFADE_MS,
+            to + CROSSFADE_MS,
+          ],
+          [0.94, 1, 1, 0.94],
+        ),
+      },
     ],
   });
 
@@ -398,11 +415,11 @@ export function Disc({
         <Anilha />
       </Animated.View>
 
-      <Animated.View style={[styles.face, face(food + 1, progress)]}>
+      <Animated.View style={[styles.face, face(food, progress)]}>
         <Plate k={k} start={food + 120} />
       </Animated.View>
 
-      <Animated.View style={[styles.face, face(progress + 1, end)]}>
+      <Animated.View style={[styles.face, face(progress, end)]}>
         <Progress k={k} start={progress + 80} />
       </Animated.View>
     </View>

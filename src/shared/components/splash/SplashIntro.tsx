@@ -28,26 +28,26 @@ interface SplashIntroProps {
   onExitStart?: () => void;
 }
 
-// 5 s de conteúdo + 550 ms de transição: aproximadamente 5,55 s no total.
+// Cinco segundos de animação + 450 ms de saída: cerca de 5,45 s.
 const DURATION = 5000;
-const EXIT_MS = 550;
+const EXIT_MS = 450;
 const REDUCED_DURATION = 1200;
 
-const FOOD = 2100;
-const PROGRESS = 3050;
-const FINALE = 4050;
+const FOOD = 2150;
+const PROGRESS = 3300;
+const FINALE = 4350;
 
 const TITLES = [
-  { text: "Construa sua força", from: 1100, to: FOOD },
-  { text: "Alimente seu corpo", from: FOOD, to: PROGRESS },
-  { text: "Veja sua evolução", from: PROGRESS, to: FINALE },
+  { text: "Construa sua força", from: 1000, to: FOOD + 150 },
+  { text: "Alimente seu corpo", from: FOOD - 150, to: PROGRESS + 150 },
+  { text: "Veja sua evolução", from: PROGRESS - 150, to: FINALE },
 ];
 
-const EMBERS = Array.from({ length: 16 }, (_, i) => ({
-  left: `${(i * 37 + 7) % 100}%` as const,
-  top: `${25 + ((i * 53) % 75)}%` as const,
+const EMBERS = Array.from({ length: 8 }, (_, i) => ({
+  left: ((i * 37 + 7) % 100) + "%",
+  top: 25 + ((i * 53) % 75) + "%",
   size: 2 + (i % 3) * 2,
-  rise: 90 + (i % 4) * 90,
+  rise: 100 + (i % 4) * 75,
 }));
 
 export function SplashIntro({ ready, onFinish, onExitStart }: SplashIntroProps) {
@@ -132,6 +132,7 @@ export function SplashIntro({ ready, onFinish, onExitStart }: SplashIntroProps) 
 
   const fit = Math.max(0.65, Math.min(1, width / 390, height / 700));
   const portal = (Math.hypot(width, height) / 20) * 2.2;
+  const progressWidth = Math.min(320, Math.max(180, width - 56));
 
   return (
     <Animated.View
@@ -148,28 +149,18 @@ export function SplashIntro({ ready, onFinish, onExitStart }: SplashIntroProps) 
         },
       ]}
     >
-      {/* Luzes em camadas, respirando entre as cenas. */}
-      {[520, 380, 250].map((size) => (
-        <View key={size} pointerEvents="none" style={styles.center}>
-          <Animated.View
-            style={{
-              width: size,
-              height: size,
-              borderRadius: size / 2,
-              backgroundColor: GREEN,
-              opacity: k([0, 600], [0, 0.028]),
-              transform: [
-                {
-                  scale: k(
-                    [0, 600, 900, FOOD, FOOD + 400, PROGRESS, PROGRESS + 400, FINALE, 4600, DURATION],
-                    [0.3, 1, 0.85, 1.15, 0.85, 1.15, 0.85, 0.4, 1.3, 1.1],
-                  ),
-                },
-              ],
-            }}
-          />
-        </View>
-      ))}
+      {/* Um único halo suave substitui as três camadas de luz sobrepostas. */}
+      <View style={styles.center} pointerEvents="none">
+        <View
+          style={{
+            width: 380,
+            height: 380,
+            borderRadius: 190,
+            backgroundColor: GREEN,
+            opacity: 0.035,
+          }}
+        />
+      </View>
 
       {EMBERS.map((ember, i) => (
         <Animated.View
@@ -183,7 +174,7 @@ export function SplashIntro({ ready, onFinish, onExitStart }: SplashIntroProps) 
             height: ember.size,
             borderRadius: ember.size,
             backgroundColor: i % 4 ? GREEN : WHITE,
-            opacity: k([0, 500], [0, 0.4]),
+            opacity: k([0, 500], [0, 0.35]),
             transform: [{ translateY: k([0, DURATION], [0, -ember.rise]) }],
           }}
         />
@@ -205,13 +196,13 @@ export function SplashIntro({ ready, onFinish, onExitStart }: SplashIntroProps) 
       </Animated.View>
       <Shockwave k={k} start={250} />
 
-      {/* Treino → alimentação → evolução. */}
+      {/* Treino → alimentação → evolução, com crossfades entre as cenas. */}
       <Animated.View
         pointerEvents="none"
         style={[
           styles.center,
           {
-            opacity: k([899, 900, FINALE - 1, FINALE], [0, 1, 1, 0]),
+            opacity: k([820, 1050, FINALE - 250, FINALE], [0, 1, 1, 0]),
             transform: [{ scale: fit }],
           },
         ]}
@@ -221,11 +212,11 @@ export function SplashIntro({ ready, onFinish, onExitStart }: SplashIntroProps) 
             width: 300,
             height: 300,
             transform: [
-              { translateY: k([1500, 1700, 1900], [0, -40, 0]) },
+              { translateY: k([1450, 1750, 1950], [0, -24, 0]) },
               {
                 scale: k(
-                  [900, 1100, 1180, FINALE - 250, FINALE],
-                  [0.3, 1.08, 1, 1, 0],
+                  [820, 1050, 1180, FINALE - 250, FINALE],
+                  [0.94, 1.03, 1, 1, 0.94],
                 ),
               },
             ],
@@ -234,7 +225,7 @@ export function SplashIntro({ ready, onFinish, onExitStart }: SplashIntroProps) 
           <Animated.View
             style={{
               position: "absolute",
-              opacity: k([FOOD - 150, FOOD], [1, 0]),
+              opacity: k([FOOD - 250, FOOD], [1, 0]),
             }}
           >
             <Barbell k={k} start={1000} />
@@ -254,9 +245,9 @@ export function SplashIntro({ ready, onFinish, onExitStart }: SplashIntroProps) 
             styles.line,
             {
               top: height / 2 + 180 * fit,
-              opacity: k([from, from + 200, to - 150, to], [0, 1, 1, 0]),
+              opacity: k([from, from + 240, to - 240, to], [0, 1, 1, 0]),
               transform: [
-                { translateY: k([from, from + 250, to - 150, to], [24, 0, 0, -16]) },
+                { translateY: k([from, from + 280, to - 200, to], [20, 0, 0, -12]) },
               ],
             },
           ]}
@@ -267,7 +258,7 @@ export function SplashIntro({ ready, onFinish, onExitStart }: SplashIntroProps) 
         </Animated.View>
       ))}
 
-      {/* Encerramento: as partículas convergem e a marca se redesenha. */}
+      {/* Encerramento: menos partículas, com movimento mais limpo. */}
       <Burst k={k} start={FINALE} />
       <Animated.View
         pointerEvents="none"
@@ -278,41 +269,38 @@ export function SplashIntro({ ready, onFinish, onExitStart }: SplashIntroProps) 
       >
         <Mark k={k} draw={FINALE} />
       </Animated.View>
-      <Shockwave k={k} start={FINALE + 480} />
 
-      {[{ from: 300, to: 950 }, { from: FINALE + 300, to: DURATION + 1 }].map(
-        ({ from, to }) => (
-          <View
-            key={from}
-            pointerEvents="none"
-            style={[styles.line, styles.word, { top: height / 2 + 120 }]}
-          >
-            {"VIGORA".split("").map((letter, i) => {
-              const start = from + i * 40;
-              return (
-                <Animated.Text
-                  key={i}
-                  allowFontScaling={false}
-                  style={[
-                    styles.letter,
-                    {
-                      opacity: k(
-                        [start, start + 200, to - 150, to],
-                        [0, 1, 1, to > DURATION ? 1 : 0],
-                      ),
-                      transform: [
-                        { translateY: k([start, start + 250], [22, 0]) },
-                      ],
-                    },
-                  ]}
-                >
-                  {letter}
-                </Animated.Text>
-              );
-            })}
-          </View>
-        ),
-      )}
+      <Animated.Text
+        pointerEvents="none"
+        allowFontScaling={false}
+        style={[
+          styles.wordmark,
+          {
+            top: height / 2 + 120,
+            opacity: k([300, 560, 850, 1100], [0, 1, 1, 0]),
+            transform: [{ translateY: k([300, 560], [18, 0]) }],
+          },
+        ]}
+      >
+        VIGORA
+      </Animated.Text>
+
+      <Animated.Text
+        pointerEvents="none"
+        allowFontScaling={false}
+        style={[
+          styles.wordmark,
+          {
+            top: height / 2 + 120,
+            opacity: k([FINALE + 150, FINALE + 450], [0, 1]),
+            transform: [
+              { translateY: k([FINALE + 150, FINALE + 430], [18, 0]) },
+            ],
+          },
+        ]}
+      >
+        VIGORA
+      </Animated.Text>
 
       <Animated.View
         pointerEvents="none"
@@ -320,7 +308,7 @@ export function SplashIntro({ ready, onFinish, onExitStart }: SplashIntroProps) 
           styles.line,
           {
             top: height / 2 + 172,
-            opacity: k([FINALE + 550, FINALE + 800], [0, 1]),
+            opacity: k([FINALE + 250, FINALE + 520], [0, 1]),
           },
         ]}
       >
@@ -328,6 +316,32 @@ export function SplashIntro({ ready, onFinish, onExitStart }: SplashIntroProps) 
           Treino, nutrição e evolução
         </Text>
       </Animated.View>
+
+      {/* Progresso nativo: cresce da esquerda para a direita sem trabalho por frame no JS. */}
+      <View
+        pointerEvents="none"
+        style={[
+          styles.progressTrack,
+          {
+            width: progressWidth,
+            left: (width - progressWidth) / 2,
+            bottom: height < 680 ? 24 : 36,
+          },
+        ]}
+      >
+        <Animated.View
+          style={[
+            styles.progressFill,
+            {
+              width: progressWidth,
+              transform: [
+                { scaleX: k([0, DURATION], [0, 1]) },
+                { translateX: k([0, DURATION], [-progressWidth / 2, 0]) },
+              ],
+            },
+          ]}
+        />
+      </View>
 
       {/* O detalhe verde da marca se expande e revela o aplicativo. */}
       {!reduceMotion && (
@@ -378,15 +392,15 @@ const styles = StyleSheet.create({
     right: 20,
     alignItems: "center",
   },
-  word: {
-    flexDirection: "row",
-    justifyContent: "center",
-    gap: 8,
-  },
-  letter: {
+  wordmark: {
+    position: "absolute",
+    left: 20,
+    right: 20,
     color: WHITE,
     fontSize: 36,
     fontWeight: "900",
+    letterSpacing: 5,
+    textAlign: "center",
   },
   title: {
     color: WHITE,
@@ -399,6 +413,21 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: "700",
     letterSpacing: 0.5,
+  },
+  progressTrack: {
+    position: "absolute",
+    height: 3,
+    borderRadius: 2,
+    overflow: "hidden",
+    backgroundColor: "#26372D",
+  },
+  progressFill: {
+    position: "absolute",
+    left: 0,
+    top: 0,
+    bottom: 0,
+    borderRadius: 2,
+    backgroundColor: GREEN,
   },
   portal: {
     position: "absolute",
