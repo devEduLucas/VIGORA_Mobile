@@ -232,7 +232,7 @@ export function ProgressScreen() {
                     <Text style={styles.trainingMetricLabel}>7 DIAS</Text>
                   </View>
                   {weeklyAnalytics.muscles.length ? (
-                    weeklyAnalytics.muscles.slice(0, 7).map((muscle) => (
+                    weeklyAnalytics.muscles.map((muscle) => (
                       <View key={muscle.name} style={styles.muscleSummaryRow}>
                         <View style={styles.muscleSummaryLabels}>
                           <Text style={styles.muscleSummaryName}>{muscle.name}</Text>
