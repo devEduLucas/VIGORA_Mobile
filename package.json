@@ -8,7 +8,9 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
-    "test": "node --experimental-strip-types --experimental-default-type=module --test"
+    "test": "node --experimental-strip-types --experimental-default-type=module --test",
+    "build:android:preview": "npx eas-cli@latest build --platform android --profile preview",
+    "build:android:production": "npx eas-cli@latest build --platform android --profile production"
   },
   "dependencies": {
     "@expo/metro-runtime": "~58.0.15",
@@ -44,7 +46,8 @@
   },
   "private": true,
   "overrides": {
-    "minimatch": "11.0.10",
-    "node-forge": "1.6.0"
+    "minimatch": "11.0.25",
+    "node-forge": "1.6.0",
+    "@isaacs/nonrecursive-glob-match": "1.1.13"
   }
 }

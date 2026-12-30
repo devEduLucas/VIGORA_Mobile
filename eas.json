@@ -1,8 +1,17 @@
 {
+  "cli": {
+    "version": ">= 16.0.0",
+    "appVersionSource": "remote"
+  },
   "build": {
     "preview": {
       "distribution": "internal",
       "environment": "preview",
+      "node": "22.13.0",
+      "autoIncrement": true,
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://vigora-backend.onrender.com/api/v1"
+      },
       "android": {
         "buildType": "apk"
       }
@@ -10,6 +19,11 @@
     "production": {
       "distribution": "store",
       "environment": "production",
+      "node": "22.13.0",
+      "autoIncrement": true,
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://vigora-backend.onrender.com/api/v1"
+      },
       "android": {
         "buildType": "app-bundle"
       }
