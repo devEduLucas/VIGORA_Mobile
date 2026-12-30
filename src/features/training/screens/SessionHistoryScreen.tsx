@@ -73,15 +73,17 @@ export function SessionHistoryScreen() {
         try {
           const history = await api.get<ApiPage<SessionSummary>>("/training-sessions?page=0&size=50");
           const currentTime = Date.parse(current.startedAt);
-          const candidate = history.content
-            .filter((item) =>
-              item.id !== current.id &&
-              item.status === "CONCLUIDA" &&
-              item.workoutName === current.workoutName &&
-              item.dayName === current.dayName &&
-              Date.parse(item.startedAt) < currentTime,
-            )
-            .sort((a, b) => Date.parse(b.startedAt) - Date.parse(a.startedAt))[0];
+          const candidate = current.workoutName && current.dayName
+            ? history.content
+              .filter((item) =>
+                item.id !== current.id &&
+                item.status === "CONCLUIDA" &&
+                item.workoutName === current.workoutName &&
+                item.dayName === current.dayName &&
+                Date.parse(item.startedAt) < currentTime,
+              )
+              .sort((a, b) => Date.parse(b.startedAt) - Date.parse(a.startedAt))[0]
+            : undefined;
           if (candidate) {
             const prior = await api.get<SessionDetail>("/training-sessions/" + candidate.id);
             if (active) setPrevious(prior);
@@ -118,8 +120,12 @@ export function SessionHistoryScreen() {
       volume,
       weightedSets: weightedSets.length,
       muscles: [...muscles.entries()].map(([name, role]) => ({ name, role })),
+      progressions: session.exercises.filter((exercise) => {
+        const prior = previous?.exercises.find((item) => item.variationId === exercise.variationId);
+        return !!prior && maxLoad(prior) > 0 && maxLoad(exercise) > maxLoad(prior);
+      }).length,
     };
-  }, [session]);
+  }, [session, previous]);
 
   if (loading) {
     return <AppPage><LoadingState label="Abrindo detalhes do treino..." /></AppPage>;
@@ -161,6 +167,11 @@ export function SessionHistoryScreen() {
               <Text style={styles.metricValue}>{formatDuration(session.startedAt, session.finishedAt)}</Text>
               <Text style={styles.metricLabel}>Duração</Text>
             </AppCard>
+            <AppCard style={styles.metricCard}>
+              <Ionicons name="trending-up" size={18} color={colors.primary} />
+              <Text style={styles.metricValue}>{metrics.progressions}</Text>
+              <Text style={styles.metricLabel}>Progressões vs. anterior</Text>
+            </AppCard>
             {session.estimatedCalories != null ? (
               <AppCard style={styles.metricCard}>
                 <Ionicons name="flame-outline" size={18} color={colors.primary} />
@@ -194,7 +205,9 @@ export function SessionHistoryScreen() {
 
           {session.exercises.map((exercise, index) => {
             const prior = previous?.exercises.find((item) => item.variationId === exercise.variationId);
-            const increase = prior ? maxLoad(exercise) - maxLoad(prior) : 0;
+            const previousMax = prior ? maxLoad(prior) : 0;
+            const currentMax = maxLoad(exercise);
+            const increase = previousMax > 0 ? currentMax - previousMax : 0;
             return (
               <AppCard key={exercise.id} style={styles.exerciseCard}>
                 <View style={styles.exerciseTop}>
@@ -207,7 +220,7 @@ export function SessionHistoryScreen() {
                   {increase > 0 ? (
                     <View style={styles.progressBadge}>
                       <Ionicons name="trending-up" size={13} color={colors.primary} />
-                      <Text style={styles.progressText}>+{formatLoad(increase)} kg</Text>
+                      <Text style={styles.progressText}>+{formatLoad(increase)} kg vs. anterior</Text>
                     </View>
                   ) : null}
                 </View>
@@ -225,6 +238,7 @@ export function SessionHistoryScreen() {
                     </View>
                   );
                 })}
+                {currentMax > 0 ? <Text style={styles.exerciseNote}>Maior carga nesta sessão: {formatLoad(currentMax)} kg</Text> : null}
                 {exercise.notes ? <Text style={styles.exerciseNote}>“{exercise.notes}”</Text> : null}
               </AppCard>
             );

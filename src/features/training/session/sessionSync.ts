@@ -17,6 +17,11 @@ function readNumber(value: string): number | null {
   return Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
 }
 
+function readInteger(value: string): number | null {
+  const parsed = readNumber(value);
+  return parsed == null ? null : Math.round(parsed);
+}
+
 async function readPending(): Promise<PendingTrainingSession[]> {
   const stored = await AsyncStorage.getItem(PENDING_KEY);
   if (!stored) return [];
@@ -66,10 +71,10 @@ export function buildSessionSyncRequest({
         id: values.id || createSessionId(),
         order: setIndex + 1,
         type: "NORMAL" as const,
-        reps: readNumber(values.reps),
+        reps: readInteger(values.reps),
         loadKg: readNumber(values.load),
         restSeconds: prescription.restSeconds ?? null,
-        durationSeconds: readNumber(values.seconds) ?? prescription.durationSeconds ?? null,
+        durationSeconds: readInteger(values.seconds) ?? prescription.durationSeconds ?? null,
         distanceMeters: null,
         rpe: null,
         rir: null,

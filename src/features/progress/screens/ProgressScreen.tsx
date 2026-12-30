@@ -1,7 +1,6 @@
 import { useCallback, useRef, useState } from "react";
 import { KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
-import { router } from "expo-router";
-import { useFocusEffect } from "expo-router";
+import { router, useFocusEffect } from "expo-router";
 import { Ionicons } from "@react-native-vector-icons/ionicons";
 import { ActionButton, AppCard, AppPage, ErrorNotice, LoadingState, SectionHeading } from "../../../shared/components/app/AppUi";
 import { api, ApiError, toQuery } from "../../../shared/api/apiClient";
@@ -245,6 +244,7 @@ export function ProgressScreen() {
                   <Text style={styles.trainingFootnote}>
                     Uma série pode contar para mais de um músculo quando ele atua como auxiliar.
                     {data.weeklyLimited ? " O resumo considera as 20 sessões mais recentes desta semana." : ""}
+                    {data.weeklyDetails && data.weeklyDetails.length < data.weeklySessionCount ? " Alguns detalhes ainda não foram sincronizados e podem não entrar nesta soma." : ""}
                   </Text>
                 </>
               )}
