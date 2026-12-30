@@ -370,7 +370,7 @@ export function WorkoutDetailScreen() {
         visible={deleteVisible}
         transparent
         animationType="fade"
-        onRequestClose={() => !deletingWorkout && setDeleteVisible(false)}
+        onRequestClose={() => { if (!deletingWorkout) setDeleteVisible(false); }}
       >
         <View style={styles.confirmBackdrop}>
           <View style={styles.confirmSheet}>
