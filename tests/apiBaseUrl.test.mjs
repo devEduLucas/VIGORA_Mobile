@@ -16,10 +16,17 @@ test("does not duplicate an existing /api/v1 prefix", () => {
   );
 });
 
-test("uses platform fallback when the environment variable is empty", () => {
+test("uses the deployed API fallback when no local environment variable is set", () => {
   assert.equal(
-    normalizeApiBaseUrl("  ", "http://10.0.2.2:8082"),
-    "http://10.0.2.2:8082/api/v1",
+    normalizeApiBaseUrl("  ", "https://vigora-backend.onrender.com"),
+    "https://vigora-backend.onrender.com/api/v1",
+  );
+});
+
+test("allows an explicit LAN URL for a physical device using a local backend", () => {
+  assert.equal(
+    normalizeApiBaseUrl("http://192.168.1.20:8082/api/v1", "https://vigora-backend.onrender.com"),
+    "http://192.168.1.20:8082/api/v1",
   );
 });
 

@@ -53,7 +53,7 @@ export function GoogleAuthButton({
     if (Constants.expoGoConfig != null) {
       Alert.alert(
         "Google indisponível no Expo Go",
-        "O Expo Go não inclui o módulo nativo necessário para autenticação com Google. Continue usando seu e-mail e senha no Expo Go; o Google Sign-In permanece disponível nas versões instaladas do VIGORA que incluam esse módulo."
+        "Esse aviso não é uma falha do OAuth nem das credenciais do Google: no Expo Go o módulo nativo não está instalado, então nenhuma autenticação foi iniciada. Para testar o Google, instale o APK de preview do VIGORA gerado pelo EAS. No Expo Go, use e-mail e senha."
       );
       return;
     }
