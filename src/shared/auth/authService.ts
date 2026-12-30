@@ -1,4 +1,4 @@
-import { API_REQUEST_TIMEOUT_MS } from "../api/timeouts";
+import { API_REQUEST_TIMEOUT_MS } from "../api/timeouts.ts";
 import * as SecureStore from "expo-secure-store";
 import { Platform } from "react-native";
 import { API_BASE_URL } from "../api/config";

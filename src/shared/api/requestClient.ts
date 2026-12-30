@@ -1,4 +1,4 @@
-import { API_REQUEST_TIMEOUT_MS } from "./timeouts";
+import { API_REQUEST_TIMEOUT_MS } from "./timeouts.ts";
 
 export type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
