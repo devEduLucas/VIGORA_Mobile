@@ -124,7 +124,7 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
   },
   inputShellFocused: {
     borderColor: colors.primary,
-    backgroundColor: "#142019",
+    backgroundColor: colors.surfaceInput,
   },
   inputShellError: { borderColor: colors.danger },
   iconSlot: {
