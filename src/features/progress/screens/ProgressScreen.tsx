@@ -83,11 +83,16 @@ export function ProgressScreen() {
         if (request === latest.current) setData((prev) => ({ ...prev, weeklyDetails: [] }));
         return;
       }
-      const results = await Promise.allSettled(
-        recentForDetails.map((item) => api.get<SessionDetail>("/training-sessions/" + item.id)),
-      );
-      if (request !== latest.current) return;
-      const details = results.flatMap((result) => result.status === "fulfilled" ? [result.value] : []);
+      const details: SessionDetail[] = [];
+      // Limita a concorrência para não disparar dezenas de consultas simultâneas no backend.
+      for (let offset = 0; offset < recentForDetails.length; offset += 5) {
+        const batch = recentForDetails.slice(offset, offset + 5);
+        const results = await Promise.allSettled(
+          batch.map((item) => api.get<SessionDetail>("/training-sessions/" + item.id)),
+        );
+        details.push(...results.flatMap((result) => result.status === "fulfilled" ? [result.value] : []));
+        if (request !== latest.current) return;
+      }
       setData((prev) => ({ ...prev, weeklyDetails: details }));
     }
   }, []);
@@ -244,7 +249,7 @@ export function ProgressScreen() {
                   <Text style={styles.trainingFootnote}>
                     Uma série pode contar para mais de um músculo quando ele atua como auxiliar.
                     {data.weeklyLimited ? " O resumo considera as 20 sessões mais recentes desta semana." : ""}
-                    {data.weeklyDetails && data.weeklyDetails.length < data.weeklySessionCount ? " Alguns detalhes ainda não foram sincronizados e podem não entrar nesta soma." : ""}
+                    {data.weeklyDetails && data.weeklyDetails.length < Math.min(data.weeklySessionCount, 20) ? " Alguns detalhes de sessão não puderam ser carregados; a soma pode estar parcial." : ""}
                   </Text>
                 </>
               )}
