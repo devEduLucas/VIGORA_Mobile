@@ -14,7 +14,8 @@ import type { ThemeColors } from "../../../shared/theme/colors";
 import { useTheme, useThemedStyles } from "../../../shared/theme/ThemeProvider";
 import { BigButton } from "../session/BigButton";
 import { Countdown } from "../session/Countdown";
-import { DoneSet, Draft, emptyDraft, nextPending, SessionExercise, setKey, setsOf, toNumber } from "../session/sessionState";
+import { createSessionId, DoneSet, Draft, emptyDraft, nextPending, SessionExercise, setKey, setsOf, toNumber } from "../session/sessionState";
+import { buildSessionSyncRequest, queueAndSyncTrainingSession } from "../session/sessionSync";
 
 type Timer = { kind: "rest" | "work"; endsAt: number; total: number };
 const startTimer = (kind: Timer["kind"], total: number): Timer => ({ kind, total, endsAt: Date.now() + total * 1000 });
@@ -37,6 +38,7 @@ export function WorkoutExecutionScreen() {
   const [showNotes, setShowNotes] = useState(false);
   const [finished, setFinished] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [syncStatus, setSyncStatus] = useState<"synced" | "pending" | null>(null);
 
   const load = useCallback(async () => {
     setError("");
@@ -48,11 +50,25 @@ export function WorkoutExecutionScreen() {
       const exercises = (day.exercises || []) as SessionExercise[];
       // Falha ao ler o rascunho aborta a abertura, para não sobrescrever o que está salvo.
       const stored = await AsyncStorage.getItem(storageKey);
-      const saved: Draft = stored ? { ...emptyDraft, ...JSON.parse(stored) } : emptyDraft;
+      const parsed = stored ? JSON.parse(stored) as Partial<Draft> : {};
+      const saved: Draft = {
+        ...emptyDraft,
+        ...parsed,
+        done: parsed.done || {},
+        notes: parsed.notes || {},
+        sessionId: parsed.sessionId || createSessionId(),
+        startedAt: parsed.startedAt || new Date().toISOString(),
+        exerciseSessionIds: parsed.exerciseSessionIds || {},
+      };
+      // IDs são mantidos no rascunho para que retries offline permaneçam idempotentes.
+      const exerciseSessionIds = { ...saved.exerciseSessionIds };
+      for (const item of exercises) {
+        if (!exerciseSessionIds[item.id]) exerciseSessionIds[item.id] = createSessionId();
+      }
       // A ficha pode ter mudado desde o rascunho.
       const ex = Math.max(0, Math.min(saved.ex, exercises.length - 1));
       const set = exercises[ex] ? Math.min(saved.set, setsOf(exercises[ex]).length - 1) : 0;
-      setDraft({ ...saved, ex, set });
+      setDraft({ ...saved, exerciseSessionIds, ex, set });
       setDayName(day.name);
       setList(exercises);
     } catch (reason) {
@@ -98,8 +114,14 @@ export function WorkoutExecutionScreen() {
     if (!list || !exercise) return;
     const done = { ...draft.done };
     // Reinsere no fim para o "desfazer" pegar a última registrada.
-    delete done[setKey(exercise.id, draft.set)];
-    done[setKey(exercise.id, draft.set)] = values;
+    const currentKey = setKey(exercise.id, draft.set);
+    const previous = done[currentKey];
+    delete done[currentKey];
+    done[currentKey] = {
+      ...values,
+      id: previous?.id || createSessionId(),
+      completedAt: previous?.completedAt || new Date().toISOString(),
+    };
     const next = nextPending(list, done, draft.ex);
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     setShowNotes(false);
@@ -127,19 +149,34 @@ export function WorkoutExecutionScreen() {
     setDraft({ ...draft, done, ex: Math.max(0, list.findIndex((item) => item.id === exerciseId)), set: Number(set) });
   }
 
-  // Sem endpoint de sessão no app ainda: o treino fica na fila local até a sincronização existir.
   async function finish(done: Draft["done"] = draft.done) {
     setSaving(true);
+    setStorageError("");
+    const finishedAt = draft.finishedAt || new Date().toISOString();
+    const finalizedDraft = { ...draft, done, finishedAt };
     try {
-      const pending = JSON.parse((await AsyncStorage.getItem("sessions:pending")) || "[]");
-      pending.push({ workoutId: id, dayId, finishedAt: new Date().toISOString(), done, notes: draft.notes });
-      await AsyncStorage.setItem("sessions:pending", JSON.stringify(pending));
+      // Primeiro persiste o payload local. Se a rede falhar, ele permanece na fila de retry.
+      await AsyncStorage.setItem(storageKey, JSON.stringify(finalizedDraft));
+      const request = buildSessionSyncRequest({
+        workoutId: id,
+        dayId,
+        exercises: list || [],
+        draft: finalizedDraft,
+        done,
+      });
+      if (!request.exercises.length) {
+        setStorageError("Registre ao menos uma série antes de salvar o treino.");
+        return;
+      }
+      const synced = await queueAndSyncTrainingSession(request, finishedAt);
       await AsyncStorage.removeItem(storageKey);
+      setDraft(finalizedDraft);
+      setSyncStatus(synced ? "synced" : "pending");
       setStorageError("");
       setFinished(true);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     } catch {
-      setStorageError("Não foi possível salvar o treino. Toque em Encerrar para tentar de novo.");
+      setStorageError("Não foi possível salvar o treino no aparelho. Mantenha esta tela aberta e tente novamente.");
     } finally {
       setSaving(false);
     }
@@ -191,7 +228,11 @@ export function WorkoutExecutionScreen() {
           <Text style={styles.variation}>{dayName}</Text>
           <Text style={styles.summaryStat}>{done.length} séries</Text>
           <Text style={styles.summaryStat}>{Math.round(volume).toLocaleString("pt-BR")} kg de volume</Text>
-          <Text style={styles.variation}>Salvo neste aparelho.</Text>
+          <Text style={styles.variation}>
+            {syncStatus === "synced"
+              ? "Treino sincronizado com sua evolução."
+              : "Treino salvo neste aparelho. A sincronização será retomada quando houver conexão."}
+          </Text>
         </Animated.View>
         <BigButton label="Voltar à ficha" onPress={() => router.back()} />
       </SafeAreaView>
