@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import {
+  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -42,6 +43,10 @@ export function WorkoutDetailScreen() {
   const [sets, setSets] = useState<string[]>([""]);
   const [loadingExercise, setLoadingExercise] = useState(false);
   const [savingExercise, setSavingExercise] = useState(false);
+  const [activatingWorkout, setActivatingWorkout] = useState(false);
+  const [deleteVisible, setDeleteVisible] = useState(false);
+  const [deletingWorkout, setDeletingWorkout] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
 
   const load = useCallback(async () => {
     if (!id) return;
@@ -60,6 +65,39 @@ export function WorkoutDetailScreen() {
   useEffect(() => {
     load();
   }, [load]);
+
+  async function activateWorkout() {
+    if (!workout || workout.active) return;
+    setActivatingWorkout(true);
+    setError("");
+    try {
+      const updated = await api.patch<WorkoutDetail>("/workouts/" + workout.id, {
+        name: workout.name,
+        description: workout.description,
+        active: true,
+      });
+      setWorkout(updated);
+    } catch (reason) {
+      setError(reason instanceof ApiError ? reason.message : "Não foi possível ativar esta ficha.");
+    } finally {
+      setActivatingWorkout(false);
+    }
+  }
+
+  async function deleteWorkout() {
+    if (!workout || deletingWorkout) return;
+    setDeletingWorkout(true);
+    setDeleteError("");
+    try {
+      await api.delete<void>("/workouts/" + workout.id);
+      setDeleteVisible(false);
+      router.back();
+    } catch (reason) {
+      setDeleteError(reason instanceof ApiError ? reason.message : "Não foi possível excluir a ficha.");
+    } finally {
+      setDeletingWorkout(false);
+    }
+  }
 
   async function createDay() {
     if (!workout || dayName.trim().length < 2) return;
@@ -164,9 +202,20 @@ export function WorkoutDetailScreen() {
         {error && !dayModal && !exerciseDayId ? <ErrorNotice message={error} onRetry={load} /> : null}
         {workout ? (
           <ScreenEntrance>
-            <Text style={[styles.status, !workout.active && styles.statusOff]}>{workout.active ? "Ficha ativa" : "Ficha arquivada"}</Text>
+            {workout.active ? <Text style={styles.status}>Ficha ativa</Text> : null}
             <Text style={styles.title}>{workout.name}</Text>
             {workout.description ? <Text style={styles.description}>{workout.description}</Text> : null}
+            {!workout.active ? (
+              <Pressable
+                accessibilityRole="button"
+                onPress={activateWorkout}
+                disabled={activatingWorkout}
+                style={({ pressed }) => [styles.activateButton, pressed && styles.pressed]}
+              >
+                <Ionicons name="checkmark-circle-outline" size={17} color={colors.primary} />
+                <Text style={styles.activateText}>{activatingWorkout ? "Ativando..." : "Ativar esta ficha"}</Text>
+              </Pressable>
+            ) : null}
 
             <View style={styles.stats}>
               {[[days.length, days.length === 1 ? "dia" : "dias"], [total, total === 1 ? "exercício" : "exercícios"], [workout.version, "versão"]].map(([value, label]) => (
@@ -231,8 +280,11 @@ export function WorkoutDetailScreen() {
 
       {workout ? (
         <View style={styles.footer}>
-          {/* Pendente: ligar ao endpoint de exclusão. */}
-          <Pressable accessibilityRole="button" onPress={() => {}} style={({ pressed }) => [styles.remove, pressed && styles.pressed]}>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => { setDeleteError(""); setDeleteVisible(true); }}
+            style={({ pressed }) => [styles.remove, pressed && styles.pressed]}
+          >
             <Ionicons name="trash-outline" size={17} color={colors.danger} />
             <Text style={styles.removeText}>Excluir treino</Text>
           </Pressable>
@@ -313,6 +365,42 @@ export function WorkoutDetailScreen() {
           </Pressable>
         ))}
       </BottomSheet>
+
+      <Modal
+        visible={deleteVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => !deletingWorkout && setDeleteVisible(false)}
+      >
+        <View style={styles.confirmBackdrop}>
+          <View style={styles.confirmSheet}>
+            <View style={styles.confirmIcon}>
+              <Ionicons name="trash-outline" size={24} color={colors.danger} />
+            </View>
+            <Text style={styles.confirmTitle}>Excluir ficha de treino?</Text>
+            <Text style={styles.confirmDescription}>
+              A ficha “{workout?.name}” deixará de aparecer nas suas fichas. O histórico das sessões concluídas será preservado.
+            </Text>
+            {deleteError ? <Text accessibilityRole="alert" style={styles.deleteError}>{deleteError}</Text> : null}
+            <Pressable
+              accessibilityRole="button"
+              onPress={deleteWorkout}
+              disabled={deletingWorkout}
+              style={({ pressed }) => [styles.confirmDelete, pressed && styles.pressed, deletingWorkout && styles.disabled]}
+            >
+              <Text style={styles.confirmDeleteText}>{deletingWorkout ? "Excluindo..." : "Excluir ficha"}</Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => setDeleteVisible(false)}
+              disabled={deletingWorkout}
+              style={styles.cancelDelete}
+            >
+              <Text style={styles.cancelDeleteText}>Cancelar</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -325,7 +413,8 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
   navTitle: { color: colors.textMuted, fontSize: 14, fontWeight: "700" },
   content: { paddingHorizontal: 20, paddingTop: 8, paddingBottom: 28, gap: 12 },
   status: { color: colors.primary, fontSize: 12, fontWeight: "800" },
-  statusOff: { color: colors.textSubtle },
+  activateButton: { alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: 7, paddingHorizontal: 13, paddingVertical: 9, borderRadius: 14, borderWidth: 1, borderColor: colors.primary, backgroundColor: colors.primaryMuted },
+  activateText: { color: colors.primary, fontSize: 12, fontWeight: "800" },
   title: { color: colors.text, fontSize: 30, fontWeight: "900", letterSpacing: -0.8, marginTop: 4 },
   description: { color: colors.textMuted, fontSize: 13, lineHeight: 19, marginTop: 4 },
   stats: { flexDirection: "row", marginVertical: 20, paddingVertical: 14, borderTopWidth: 1, borderBottomWidth: 1, borderColor: colors.border },
@@ -353,6 +442,17 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
   footer: { paddingHorizontal: 20, paddingVertical: 12, borderTopWidth: 1, borderTopColor: colors.border },
   remove: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, minHeight: 46, borderRadius: 14, borderWidth: 1, borderColor: colors.danger, backgroundColor: colors.dangerBackground },
   removeText: { color: colors.danger, fontSize: 14, fontWeight: "800" },
+  confirmBackdrop: { flex: 1, justifyContent: "center", padding: 22, backgroundColor: colors.overlay },
+  confirmSheet: { padding: 22, gap: 13, borderRadius: 23, backgroundColor: colors.backgroundElevated, borderWidth: 1, borderColor: colors.border },
+  confirmIcon: { width: 48, height: 48, borderRadius: 16, alignItems: "center", justifyContent: "center", backgroundColor: colors.dangerBackground },
+  confirmTitle: { color: colors.text, fontSize: 20, fontWeight: "900" },
+  confirmDescription: { color: colors.textMuted, fontSize: 12, lineHeight: 18 },
+  deleteError: { color: colors.danger, fontSize: 12, lineHeight: 18 },
+  confirmDelete: { minHeight: 48, alignItems: "center", justifyContent: "center", borderRadius: 14, backgroundColor: colors.danger },
+  confirmDeleteText: { color: colors.white, fontSize: 13, fontWeight: "900" },
+  cancelDelete: { minHeight: 42, alignItems: "center", justifyContent: "center" },
+  cancelDeleteText: { color: colors.textMuted, fontSize: 12, fontWeight: "800" },
+  disabled: { opacity: 0.55 },
   pressed: { opacity: 0.75 },
   notes: { minHeight: 80, paddingTop: 14, textAlignVertical: "top" },
   option: { flexDirection: "row", alignItems: "center", gap: 12, padding: 14, borderRadius: 14, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
