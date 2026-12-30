@@ -1,3 +1,5 @@
+import { API_REQUEST_TIMEOUT_MS } from "./timeouts.ts";
+
 export type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
 export class ApiError extends Error {
@@ -90,7 +92,7 @@ async function executeRequest(
   } catch {
     throw new ApiError(
       controller.signal.aborted
-        ? "O servidor demorou para responder. Tente novamente."
+        ? "O servidor ainda pode estar iniciando ou demorou para responder. Tente novamente."
         : "Não foi possível conectar ao VIGORA. Verifique sua conexão.",
       controller.signal.aborted ? 408 : 0,
     );
@@ -138,7 +140,7 @@ async function executeAuthenticatedRequest<T>(
     body,
     session,
     fetchImpl = fetch,
-    timeoutMs = 20_000,
+    timeoutMs = API_REQUEST_TIMEOUT_MS,
   } = options;
 
   let token: string | null;

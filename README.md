@@ -121,12 +121,12 @@ Configure `EXPO_PUBLIC_API_URL` conforme o ambiente:
 
 | Ambiente | URL base sugerida |
 |---|---|
-| Android Emulator | `http://10.0.2.2:8082/api/v1` |
-| Android físico na mesma rede | `http://IP-DO-COMPUTADOR:8082/api/v1` |
-| iOS Simulator | `http://localhost:8082/api/v1` |
-| Backend publicado | URL HTTPS do serviço, com ou sem `/api/v1` |
+| Android físico / Expo Go com API publicada | `https://vigora-backend.onrender.com/api/v1` |
+| Android Emulator com backend local | `http://10.0.2.2:8082/api/v1` |
+| Android físico com backend local | `http://IP-DO-COMPUTADOR:8082/api/v1` |
+| iOS Simulator com backend local | `http://localhost:8082/api/v1` |
 
-O cliente normaliza o sufixo `/api/v1`. Em dispositivo físico, use o IPv4 do computador na rede local; `10.0.2.2` é específico do emulador Android. Para ambientes publicados, utilize HTTPS.
+O `.env.example` usa por padrão a API HTTPS publicada para que o teste em um celular físico não tente acessar `10.0.2.2`. Esse endereço é específico do emulador Android. Se você já possui um `.env` criado anteriormente, atualize manualmente `EXPO_PUBLIC_API_URL` para a URL HTTPS acima e reinicie o Metro com `npx expo start --clear`. Para usar o backend Docker local, escolha a URL adequada da tabela. O cliente normaliza o sufixo `/api/v1`.
 
 ### Builds Android com EAS
 

@@ -89,6 +89,16 @@ export function RegisterScreen() {
         );
       }
     } catch (reason) {
+      if (reason instanceof AuthApiError && reason.code === "EMAIL_VERIFICATION_PENDING") {
+        // The email belongs to an existing pending registration. Never create a
+        // second account or overwrite its password; resume the email verification flow.
+        router.replace({
+          pathname: "/verify-email",
+          params: { email: email.trim().toLowerCase() },
+        });
+        return;
+      }
+
       const next: RegisterFieldErrors = {};
       if (reason instanceof AuthApiError) {
         const errors = reason.fieldErrors;

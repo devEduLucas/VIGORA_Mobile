@@ -1,3 +1,4 @@
+import { API_REQUEST_TIMEOUT_MS } from "../api/timeouts.ts";
 import * as SecureStore from "expo-secure-store";
 import { Platform } from "react-native";
 import { API_BASE_URL } from "../api/config";
@@ -94,7 +95,7 @@ async function saveAuthResponse(response: AuthResponse): Promise<void> {
 
 async function postJson<T>(path: string, body: unknown): Promise<T> {
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 20000);
+  const timeout = setTimeout(() => controller.abort(), API_REQUEST_TIMEOUT_MS);
 
   try {
     const response = await fetch(API_BASE_URL + path, {
@@ -136,7 +137,7 @@ async function postJson<T>(path: string, body: unknown): Promise<T> {
   } catch (error) {
     if (error instanceof AuthApiError) throw error;
     if (controller.signal.aborted) {
-      throw new AuthApiError("O servidor demorou para responder. Tente novamente.", 408);
+      throw new AuthApiError("O servidor ainda pode estar iniciando ou demorou para responder. Tente novamente.", 408);
     }
     throw new AuthApiError(
       "Não foi possível conectar ao VIGORA. Verifique sua conexão e se o back-end está ativo.",

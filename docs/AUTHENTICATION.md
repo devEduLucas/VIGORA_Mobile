@@ -22,7 +22,7 @@ O Google é uma exceção segura para confirmação: o backend aceita somente um
 
 ## Google Sign-In — Android
 
-O botão utiliza o módulo nativo `@react-native-google-signin/google-signin`. Ele não funciona no Expo Go; é necessário instalar uma build EAS que inclua o módulo.
+O botão utiliza o módulo nativo `@react-native-google-signin/google-signin`. Ele não funciona no Expo Go; é necessário instalar uma build EAS que inclua o módulo. Quando o botão é pressionado dentro do Expo Go, o aviso exibido pelo VIGORA é esperado e nenhuma solicitação OAuth é enviada. Esse aviso não indica que o Client ID esteja errado.
 
 ### Google Cloud Console
 
@@ -86,3 +86,5 @@ npm run build:android:preview
 ```
 
 O APK também pode ser construído antes da configuração do Google Sign-In; nesse caso, o login por e-mail e senha continua disponível e o botão Google informa que falta o Client ID Web. A autenticação Google só poderá ser validada de ponta a ponta depois que os Client IDs e o SHA-1 de assinatura correspondentes estiverem cadastrados.
+
+**Importante:** o `webClientId` informado ao `GoogleSignin.configure()` precisa ser o OAuth Client ID do tipo **Aplicativo da Web**, nunca o Client ID Android. Cadastre esse mesmo Client ID Web como `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` no ambiente EAS `preview` (e também em `production` quando necessário). O Client ID Android deve usar o pacote `com.vigora.mobile` e o SHA-1 do certificado que assina o APK. No backend, `GOOGLE_OAUTH_CLIENT_IDS` deve aceitar os Client IDs Web e Android, separados por vírgula. Não é necessário colocar Client Secret ou API Key no aplicativo mobile.
