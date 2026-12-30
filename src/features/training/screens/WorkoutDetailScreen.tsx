@@ -195,21 +195,36 @@ export function WorkoutDetailScreen() {
                 {day.notes ? <Text style={styles.description}>{day.notes}</Text> : null}
 
                 {day.exercises?.length ? day.exercises.map((exercise, index) => {
-                  const count = exercise.prescriptions?.length || 0;
-                  const values = (exercise.prescriptions ?? []).map((item) =>
-                    item.repsMin && item.repsMax && item.repsMax !== item.repsMin ? item.repsMin + "–" + item.repsMax : String(item.repsMin ?? "-"));
-                  const same = values.every((value) => value === values[0]);
-                  const hasReps = exercise.prescriptions?.some((item) => item.repsMin);
+                  const prescriptions = exercise.prescriptions ?? [];
                   return (
                     <View key={exercise.id} style={styles.row}>
                       <Text style={styles.index}>{index + 1}</Text>
-                      <View style={styles.flex}>
+                      <View style={[styles.flex, styles.exerciseBody]}>
                         <Text style={styles.exerciseName}>{exercise.exerciseName}</Text>
                         <Text style={styles.meta}>{exercise.variationName}</Text>
-                      </View>
-                      <View style={styles.sets}>
-                        <Text style={styles.setsValue}>{!hasReps ? count : same ? count + " × " + values[0] : values.join(" / ")}</Text>
-                        <Text style={styles.meta}>{!hasReps ? "séries" : same ? "séries × reps" : "reps por série"}</Text>
+                        <View style={styles.prescriptionChips}>
+                          {prescriptions.map((prescription, setIndex) => {
+                            const reps = prescription.repsMin != null
+                              ? prescription.repsMax != null && prescription.repsMax !== prescription.repsMin
+                                ? prescription.repsMin + "–" + prescription.repsMax
+                                : String(prescription.repsMax ?? prescription.repsMin)
+                              : null;
+                            const load = prescription.targetLoadKg != null
+                              ? Number(prescription.targetLoadKg).toLocaleString("pt-BR", { maximumFractionDigits: 2 }) + " kg"
+                              : null;
+                            const target = load && reps ? load + " × " + reps
+                              : load || (reps ? reps + " reps" : prescription.durationSeconds != null
+                                ? prescription.durationSeconds + " s"
+                                : prescription.distanceMeters != null ? prescription.distanceMeters + " m" : "Livre");
+                            return (
+                              <View key={setIndex} style={styles.prescriptionChip}>
+                                <Text style={styles.prescriptionOrder}>S{setIndex + 1}</Text>
+                                <Text style={styles.prescriptionText}>{target}</Text>
+                              </View>
+                            );
+                          })}
+                        </View>
+                        <Text style={styles.meta}>{prescriptions.length} {prescriptions.length === 1 ? "série planejada" : "séries planejadas"}</Text>
                       </View>
                     </View>
                   );
@@ -342,8 +357,12 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
   dayName: { color: colors.text, fontSize: 19, fontWeight: "800" },
   row: { flexDirection: "row", alignItems: "center", gap: 14, paddingVertical: 15, borderBottomWidth: 1, borderBottomColor: colors.border },
   index: { width: 22, color: colors.primary, fontSize: 14, fontWeight: "800" },
-  exerciseName: { color: colors.text, fontSize: 15, fontWeight: "700" },
-  sets: { maxWidth: "42%", alignItems: "flex-end", gap: 3 },
+  exerciseName: { color: colors.text, fontSize: 15, fontWeight: "800" },
+  exerciseBody: { gap: 5, paddingVertical: 2 },
+  prescriptionChips: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 4 },
+  prescriptionChip: { flexDirection: "row", alignItems: "center", gap: 5, minHeight: 27, paddingHorizontal: 8, borderRadius: 9, backgroundColor: colors.primaryMuted },
+  prescriptionOrder: { color: colors.primary, fontSize: 9, fontWeight: "900" },
+  prescriptionText: { color: colors.text, fontSize: 10, fontWeight: "800", fontVariant: ["tabular-nums"] },
   setGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   setBox: { width: 100, gap: 4 },
   setInput: { textAlign: "center", paddingHorizontal: 4 },

@@ -57,12 +57,14 @@ export function SessionHistoryScreen() {
   const [previous, setPrevious] = useState<SessionDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let active = true;
     async function load() {
       setLoading(true);
       setError("");
+      setPrevious(null);
       try {
         const current = await api.get<SessionDetail>("/training-sessions/" + id);
         if (!active) return;
@@ -97,7 +99,7 @@ export function SessionHistoryScreen() {
     }
     load();
     return () => { active = false; };
-  }, [id]);
+  }, [id, attempt]);
 
   const metrics = useMemo(() => {
     if (!session) return null;
@@ -133,7 +135,7 @@ export function SessionHistoryScreen() {
       </View>
 
       {error || !session || !metrics ? (
-        <ErrorNotice message={error || "Sessão não encontrada."} onRetry={() => router.replace("/(app)/(tabs)/progress")} />
+        <ErrorNotice message={error || "Sessão não encontrada."} onRetry={() => setAttempt((value) => value + 1)} />
       ) : (
         <>
           <View style={styles.intro}>

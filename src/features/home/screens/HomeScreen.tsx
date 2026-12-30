@@ -154,14 +154,17 @@ export function HomeScreen() {
               <Text style={styles.empty}>Seu histórico aparece após o primeiro treino sincronizado.</Text>
             ) : (
               sessions.slice(0, 3).map((session, index) => (
-                <View
+                <PressableScale
                   key={session.startedAt + "-" + index}
-                  accessible
+                  onPress={() => router.push({ pathname: "/(app)/session-history/[id]", params: { id: session.id } })}
                   style={[styles.session, index > 0 && styles.divider]}
                 >
-                  <Text style={styles.sessionName}>{session.workoutName || "Sessão de treino"}</Text>
-                  <Text style={styles.sessionDate}>{formatDate(session.startedAt)}</Text>
-                </View>
+                  <View style={{ flex: 1, gap: 3 }}>
+                    <Text style={styles.sessionName}>{session.workoutName || "Sessão de treino"}</Text>
+                    <Text style={styles.sessionDate}>{formatDate(session.startedAt)}</Text>
+                  </View>
+                  <Ionicons name="chevron-forward" size={16} color={colors.textSubtle} />
+                </PressableScale>
               ))
             )}
           </AppCard>
