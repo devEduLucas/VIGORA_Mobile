@@ -1,6 +1,8 @@
 import type { ConfigContext, ExpoConfig } from "expo/config";
 
 const GOOGLE_SIGN_IN_PLUGIN = "@react-native-google-signin/google-signin";
+const BRAND_ICON = "./assets/splash-icon.png";
+const BRAND_BACKGROUND = "#07100B";
 
 export default ({ config }: ConfigContext): ExpoConfig => {
   const iosUrlScheme = process.env.EXPO_PUBLIC_GOOGLE_IOS_URL_SCHEME?.trim();
@@ -23,6 +25,19 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     ...config,
     name: config.name ?? "VIGORA",
     slug: config.slug ?? "vigora-mobile",
+    icon: BRAND_ICON,
+    android: {
+      ...config.android,
+      adaptiveIcon: {
+        backgroundColor: BRAND_BACKGROUND,
+        foregroundImage: BRAND_ICON,
+        monochromeImage: BRAND_ICON,
+      },
+    },
+    web: {
+      ...config.web,
+      favicon: BRAND_ICON,
+    },
     plugins,
   };
 };
