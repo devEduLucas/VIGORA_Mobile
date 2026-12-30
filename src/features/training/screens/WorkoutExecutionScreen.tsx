@@ -59,6 +59,8 @@ export function WorkoutExecutionScreen() {
         sessionId: parsed.sessionId || createSessionId(),
         startedAt: parsed.startedAt || new Date().toISOString(),
         exerciseSessionIds: parsed.exerciseSessionIds || {},
+        exerciseStartedAt: parsed.exerciseStartedAt || {},
+        exerciseFinishedAt: parsed.exerciseFinishedAt || {},
       };
       // IDs são mantidos no rascunho para que retries offline permaneçam idempotentes.
       const exerciseSessionIds = { ...saved.exerciseSessionIds };
@@ -112,6 +114,7 @@ export function WorkoutExecutionScreen() {
 
   function completeSet(values: DoneSet = input) {
     if (!list || !exercise) return;
+    const now = new Date().toISOString();
     const done = { ...draft.done };
     // Reinsere no fim para o "desfazer" pegar a última registrada.
     const currentKey = setKey(exercise.id, draft.set);
@@ -120,19 +123,25 @@ export function WorkoutExecutionScreen() {
     done[currentKey] = {
       ...values,
       id: previous?.id || createSessionId(),
-      completedAt: previous?.completedAt || new Date().toISOString(),
+      completedAt: previous?.completedAt || now,
     };
+    const exerciseStartedAt = {
+      ...draft.exerciseStartedAt,
+      [exercise.id]: draft.exerciseStartedAt[exercise.id] || now,
+    };
+    const exerciseFinishedAt = { ...draft.exerciseFinishedAt, [exercise.id]: now };
     const next = nextPending(list, done, draft.ex);
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     setShowNotes(false);
     if (!next) {
       setTimer(null);
-      setDraft({ ...draft, done });
-      finish(done);
+      const finalized = { ...draft, done, exerciseStartedAt, exerciseFinishedAt };
+      setDraft(finalized);
+      finish(done, finalized);
       return;
     }
     setDirection(1);
-    setDraft({ ...draft, done, ex: next.ex, set: next.set });
+    setDraft({ ...draft, done, exerciseStartedAt, exerciseFinishedAt, ex: next.ex, set: next.set });
     const rest = target.restSeconds ?? 60;
     setTimer(rest > 0 ? startTimer("rest", rest) : null);
     if (rest > 0) setTimeout(() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy), 250);
@@ -149,11 +158,11 @@ export function WorkoutExecutionScreen() {
     setDraft({ ...draft, done, ex: Math.max(0, list.findIndex((item) => item.id === exerciseId)), set: Number(set) });
   }
 
-  async function finish(done: Draft["done"] = draft.done) {
+  async function finish(done: Draft["done"] = draft.done, draftOverride: Draft = draft) {
     setSaving(true);
     setStorageError("");
-    const finishedAt = draft.finishedAt || new Date().toISOString();
-    const finalizedDraft = { ...draft, done, finishedAt };
+    const finishedAt = draftOverride.finishedAt || new Date().toISOString();
+    const finalizedDraft = { ...draftOverride, done, finishedAt };
     try {
       // Primeiro persiste o payload local. Se a rede falhar, ele permanece na fila de retry.
       await AsyncStorage.setItem(storageKey, JSON.stringify(finalizedDraft));

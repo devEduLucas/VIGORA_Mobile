@@ -30,6 +30,8 @@ export type Draft = {
   sessionId: string;
   startedAt: string;
   exerciseSessionIds: Record<string, string>;
+  exerciseStartedAt: Record<string, string>;
+  exerciseFinishedAt: Record<string, string>;
   finishedAt?: string;
 };
 
@@ -50,6 +52,8 @@ export const emptyDraft: Draft = {
   sessionId: "",
   startedAt: "",
   exerciseSessionIds: {},
+  exerciseStartedAt: {},
+  exerciseFinishedAt: {},
 };
 
 export const setKey = (exerciseId: string, set: number) => exerciseId + ":" + set;

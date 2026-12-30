@@ -22,7 +22,18 @@ async function readPending(): Promise<PendingTrainingSession[]> {
   if (!stored) return [];
   try {
     const parsed: unknown = JSON.parse(stored);
-    return Array.isArray(parsed) ? parsed as PendingTrainingSession[] : [];
+    if (!Array.isArray(parsed)) return [];
+    const valid = parsed.filter((item): item is PendingTrainingSession =>
+      !!item && typeof item === "object" &&
+      typeof (item as PendingTrainingSession).request?.id === "string" &&
+      typeof (item as PendingTrainingSession).finishedAt === "string",
+    );
+    const legacy = parsed.filter((item) => !valid.includes(item as PendingTrainingSession));
+    if (legacy.length) {
+      await AsyncStorage.setItem("sessions:pending:legacy", JSON.stringify(legacy));
+      await AsyncStorage.setItem(PENDING_KEY, JSON.stringify(valid));
+    }
+    return valid;
   } catch {
     return [];
   }
@@ -72,8 +83,8 @@ export function buildSessionSyncRequest({
       workoutExerciseId: exercise.id,
       variationId: exercise.variationId,
       order: exerciseIndex + 1,
-      startedAt: startedAt,
-      finishedAt: null,
+      startedAt: draft.exerciseStartedAt[exercise.id] || startedAt,
+      finishedAt: draft.exerciseFinishedAt[exercise.id] || null,
       notes: draft.notes[exercise.id]?.trim() || null,
       sets: completedSets,
     }];
