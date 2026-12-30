@@ -46,7 +46,8 @@
   },
   "private": true,
   "overrides": {
-    "minimatch": "11.0.10",
-    "node-forge": "1.6.0"
+    "minimatch": "11.0.25",
+    "node-forge": "1.6.0",
+    "@isaacs/nonrecursive-glob-match": "1.1.13"
   }
 }
