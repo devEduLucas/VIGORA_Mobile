@@ -5,23 +5,25 @@
     "scheme": "vigora",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/splash-icon.png",
+    "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "ios": {
+      "icon": "./assets/icon.png",
       "supportsTablet": true,
       "bundleIdentifier": "com.vigora.mobile"
     },
     "android": {
       "package": "com.vigora.mobile",
+      "icon": "./assets/icon.png",
       "adaptiveIcon": {
         "backgroundColor": "#07100B",
-        "foregroundImage": "./assets/splash-icon.png",
-        "monochromeImage": "./assets/splash-icon.png"
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": true
     },
     "web": {
-      "favicon": "./assets/splash-icon.png"
+      "favicon": "./assets/favicon.png"
     },
     "plugins": [
       "expo-system-ui",
