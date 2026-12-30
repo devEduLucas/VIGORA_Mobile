@@ -54,7 +54,15 @@ export function hasExerciseDemo(slug: string): slug is ExerciseDemoSlug {
 }
 
 export function ExerciseDemo({ slug }: { slug: string }) {
-  if (!hasExerciseDemo(slug)) return null;
+  if (!hasExerciseDemo(slug)) {
+    return (
+      <View
+        accessible
+        accessibilityLabel="Área reservada para a futura demonstração deste exercício."
+        style={styles.frame}
+      />
+    );
+  }
 
   return (
     <ExerciseVideo

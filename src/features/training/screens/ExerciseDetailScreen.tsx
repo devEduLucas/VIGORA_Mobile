@@ -44,7 +44,7 @@ export function ExerciseDetailScreen() {
               title={exercise.name}
               description={exercise.description || "Consulte as variações e escolha a opção adequada para sua ficha."}
             />
-            {hasExerciseDemo(exercise.slug) ? (
+            {hasExerciseDemo(exercise.slug) || exercise.category === "FORCA" ? (
               <View style={styles.demoSection}>
                 <ExerciseDemo slug={exercise.slug} />
                 <MuscleTargetMap />

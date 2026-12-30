@@ -6,7 +6,7 @@ import {
   TextInput,
   View,
 } from "react-native";
-import { router } from "expo-router";
+import { router, useFocusEffect } from "expo-router";
 import { api, ApiError, toQuery } from "../../../shared/api/apiClient";
 import { ApiPage, ExerciseSummary, WorkoutDetail, WorkoutSummary } from "../../../shared/api/models";
 import {
@@ -69,7 +69,7 @@ export function TrainingScreen() {
     setCatalogUnavailable(false);
     try {
       const page = await api.get<ApiPage<ExerciseSummary>>(
-        "/exercises" + toQuery({ q: query.trim(), page: 0, size: 30 })
+        "/exercises" + toQuery({ q: query.trim(), page: 0, size: 100 })
       );
       if (requestId === catalogRequest.current) setExercises(page.content || []);
     } catch (reason) {
@@ -82,9 +82,11 @@ export function TrainingScreen() {
     }
   }, []);
 
-  useEffect(() => {
-    loadWorkouts();
-  }, [loadWorkouts]);
+  useFocusEffect(
+    useCallback(() => {
+      loadWorkouts();
+    }, [loadWorkouts])
+  );
 
   useEffect(() => {
     if (mode !== "catalog") return;
@@ -105,7 +107,7 @@ export function TrainingScreen() {
         name,
         description: description.trim() || null,
       });
-      setWorkouts((current) => [created, ...current]);
+      setWorkouts((current) => [created, ...current.map((item) => ({ ...item, active: false }))]);
       setWorkoutName("");
       setDescription("");
       setCreateVisible(false);
@@ -124,7 +126,7 @@ export function TrainingScreen() {
     setError("");
     try {
       let created = await api.post<WorkoutDetail>("/workouts", { name: template.name, description: template.description });
-      setWorkouts((list) => [created, ...list]);
+      setWorkouts((list) => [created, ...list.map((item) => ({ ...item, active: false }))]);
       for (const name of template.days) {
         created = await api.post<WorkoutDetail>("/workouts/" + created.id + "/days", { name, notes: null });
       }
