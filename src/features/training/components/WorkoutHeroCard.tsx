@@ -30,7 +30,7 @@ export function WorkoutHeroCard({ workout }: { workout: WorkoutSummary }) {
       <Ionicons name="barbell" size={170} color={colors.primary} style={styles.watermark} />
       <Pressable accessibilityRole="button" accessibilityLabel={"Abrir ficha " + workout.name} onPress={open} style={({ pressed }) => [styles.head, pressed && styles.pressed]}>
         <View style={styles.flex}>
-          <Text style={styles.status}>{workout.active ? "● ATIVA" : "ARQUIVADA"}</Text>
+          {workout.active ? <Text style={styles.status}>● ATIVA</Text> : null}
           <Text style={styles.name}>{workout.name}</Text>
           <Text style={styles.meta}>
             {detail ? days.length + (days.length === 1 ? " dia · " : " dias · ") + total + (total === 1 ? " exercício · " : " exercícios · ") : ""}Versão {detail?.version ?? workout.version}
