@@ -88,8 +88,9 @@ export function buildSessionSyncRequest({
       workoutExerciseId: exercise.id,
       variationId: exercise.variationId,
       order: exerciseIndex + 1,
-      startedAt: draft.exerciseStartedAt[exercise.id] || startedAt,
-      finishedAt: draft.exerciseFinishedAt[exercise.id] || null,
+      // Uma única série cronometrada usa durationSeconds; timestamps iguais fariam a API calcular 0s.
+      startedAt: completedSets.length > 1 ? draft.exerciseStartedAt[exercise.id] || startedAt : null,
+      finishedAt: completedSets.length > 1 ? draft.exerciseFinishedAt[exercise.id] || null : null,
       notes: draft.notes[exercise.id]?.trim() || null,
       sets: completedSets,
     }];
