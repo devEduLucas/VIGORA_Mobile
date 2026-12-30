@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { ActivityIndicator, ImageBackground, StyleSheet, Text, View } from "react-native";
 import { router } from "expo-router";
 import { Ionicons } from "@react-native-vector-icons/ionicons";
@@ -9,16 +10,16 @@ import {
   LoadingState,
   MetricBar,
   SectionHeading,
-  AppScreenHeader,
 } from "../../../shared/components/app/AppUi";
 import type { ThemeColors } from "../../../shared/theme/colors";
 import { useTheme, useThemedStyles } from "../../../shared/theme/ThemeProvider";
-import { firstName, formatDateLong, formatDate } from "../../../shared/utils/format";
+import { firstName, formatDate } from "../../../shared/utils/format";
+import { VigoraLogo } from "../../../shared/components/VigoraLogo";
 import { CalorieSummary, PressableScale, QuickAction, Reveal } from "./HomeParts";
 import { useHomeData } from "./useHomeData";
 
-function greeting(): string {
-  const hour = new Date().getHours();
+function greeting(now: Date): string {
+  const hour = now.getHours();
   if (hour < 12) return "Bom dia";
   if (hour < 18) return "Boa tarde";
   return "Boa noite";
@@ -32,6 +33,12 @@ export function HomeScreen() {
   const styles = useThemedStyles(makeStyles);
   const { colors } = useTheme();
   const { user, profile, workouts, sessions, nutrition, loading, refreshing, error, load } = useHomeData();
+  const [now, setNow] = useState(() => new Date());
+
+  useEffect(() => {
+    const interval = setInterval(() => setNow(new Date()), 60_000);
+    return () => clearInterval(interval);
+  }, []);
 
   const workout = workouts?.find((item) => item.active) || workouts?.[0];
   const name = firstName(profile?.fullName || user?.nomeCompleto);
@@ -50,15 +57,19 @@ export function HomeScreen() {
       : goTraining();
 
   return (
-    <AppPage
-      contentStyle={{ gap: 24 }}
-      scroll
-      stickyHeader={<AppScreenHeader title="Início" />}
-    >
+    <AppPage contentStyle={{ gap: 24 }} scroll>
       <Reveal index={0}>
-        <View>
-          <Text style={styles.date}>{formatDateLong()}</Text>
-          <Text accessibilityRole="header" style={styles.greeting}>{greeting()}, {name}.</Text>
+        <View style={styles.homeMasthead}>
+          <View style={styles.brandRow}>
+            <VigoraLogo compact />
+            <View style={styles.timeBadge}>
+              <Ionicons name="time-outline" size={14} color={colors.primary} />
+              <Text style={styles.timeText}>{now.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}</Text>
+            </View>
+          </View>
+          <Text style={styles.date}>{now.toLocaleDateString("pt-BR", { weekday: "long", day: "2-digit", month: "long" })}</Text>
+          <Text accessibilityRole="header" style={styles.greeting}>{greeting(now)}, {name || "atleta"}.</Text>
+          <Text style={styles.motivation}>Sua constância de hoje constrói a evolução de amanhã.</Text>
         </View>
       </Reveal>
 
@@ -161,8 +172,13 @@ export function HomeScreen() {
 }
 
 const makeStyles = (colors: ThemeColors) => StyleSheet.create({
-  date: { color: colors.textMuted, fontSize: 13, fontWeight: "600", textTransform: "capitalize" },
-  greeting: { color: colors.text, fontSize: 26, fontWeight: "900", marginTop: 4 },
+  homeMasthead: { gap: 5, paddingTop: 4, paddingBottom: 2 },
+  brandRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 10 },
+  timeBadge: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 32, paddingHorizontal: 11, borderRadius: 16, backgroundColor: colors.primaryMuted },
+  timeText: { color: colors.text, fontSize: 12, fontWeight: "800", fontVariant: ["tabular-nums"] },
+  date: { color: colors.textMuted, fontSize: 12, fontWeight: "700", textTransform: "capitalize" },
+  greeting: { color: colors.text, fontSize: 27, fontWeight: "900", marginTop: 1, letterSpacing: -0.6 },
+  motivation: { color: colors.textMuted, fontSize: 12, lineHeight: 18 },
   hero: { minHeight: 260, borderRadius: 24, overflow: "hidden", justifyContent: "flex-end", backgroundColor: "#18291D" },
   heroImage: { borderRadius: 24 },
   heroOverlay: { ...StyleSheet.absoluteFill, backgroundColor: "rgba(3,10,5,0.62)" },
