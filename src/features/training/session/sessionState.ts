@@ -5,17 +5,52 @@ export type Prescription = {
   restSeconds?: number | null;
   durationSeconds?: number | null;
 };
+
 export type SessionExercise = {
   id: string;
+  variationId: string;
   exerciseName: string;
   variationName: string;
   prescriptions?: Prescription[];
 };
-export type DoneSet = { load: string; reps: string; seconds: string };
-export type Draft = { done: Record<string, DoneSet>; notes: Record<string, string>; ex: number; set: number };
+
+export type DoneSet = {
+  load: string;
+  reps: string;
+  seconds: string;
+  id?: string;
+  completedAt?: string;
+};
+
+export type Draft = {
+  done: Record<string, DoneSet>;
+  notes: Record<string, string>;
+  ex: number;
+  set: number;
+  sessionId: string;
+  startedAt: string;
+  exerciseSessionIds: Record<string, string>;
+  finishedAt?: string;
+};
+
 export type Position = { ex: number; set: number };
 
-export const emptyDraft: Draft = { done: {}, notes: {}, ex: 0, set: 0 };
+export const createSessionId = () =>
+  "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (character) => {
+    const random = Math.floor(Math.random() * 16);
+    const value = character === "x" ? random : (random & 0x3) | 0x8;
+    return value.toString(16);
+  });
+
+export const emptyDraft: Draft = {
+  done: {},
+  notes: {},
+  ex: 0,
+  set: 0,
+  sessionId: "",
+  startedAt: "",
+  exerciseSessionIds: {},
+};
 
 export const setKey = (exerciseId: string, set: number) => exerciseId + ":" + set;
 

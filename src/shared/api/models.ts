@@ -116,6 +116,87 @@ export interface SessionSummary {
   estimatedCalories: number | null;
 }
 
+export interface SessionSetDetail {
+  id: string;
+  order: number;
+  type: string;
+  reps: number | null;
+  loadKg: number | null;
+  restSeconds: number | null;
+  durationSeconds: number | null;
+  distanceMeters: number | null;
+  rpe: number | null;
+  rir: number | null;
+  completedAt: string | null;
+  notes: string | null;
+}
+
+export interface SessionExerciseDetail {
+  id: string;
+  variationId: string;
+  order: number;
+  exerciseNameSnapshot: string;
+  variationNameSnapshot: string;
+  equipmentSnapshot: string | null;
+  metSnapshot: number | null;
+  muscleGroupsSnapshot?: string | null;
+  startedAt: string | null;
+  finishedAt: string | null;
+  notes: string | null;
+  sets: SessionSetDetail[];
+}
+
+export interface SessionDetail {
+  id: string;
+  status: string;
+  startedAt: string;
+  finishedAt: string | null;
+  timeZone: string;
+  notes: string | null;
+  perceivedEffort: number | null;
+  workoutName: string | null;
+  dayName: string | null;
+  weightKgSnapshot: number | null;
+  estimatedCalories: number | null;
+  exercises: SessionExerciseDetail[];
+}
+
+export interface SessionSetInput {
+  id: string;
+  order: number;
+  type: "NORMAL" | "AQUECIMENTO" | "DROP_SET" | "REST_PAUSE" | "FALHA" | "OUTRA";
+  reps: number | null;
+  loadKg: number | null;
+  restSeconds: number | null;
+  durationSeconds: number | null;
+  distanceMeters: number | null;
+  rpe: number | null;
+  rir: number | null;
+  completedAt: string;
+  notes: string | null;
+}
+
+export interface SessionExerciseInput {
+  id: string;
+  workoutExerciseId: string | null;
+  variationId: string;
+  order: number;
+  startedAt: string | null;
+  finishedAt: string | null;
+  notes: string | null;
+  sets: SessionSetInput[];
+}
+
+export interface SessionSyncRequest {
+  id: string;
+  workoutId: string;
+  workoutDayId: string;
+  timeZone: string;
+  startedAt: string;
+  notes: string | null;
+  exercises: SessionExerciseInput[];
+}
+
 export interface NutritionGoal {
   id: string;
   caloriesKcal: number | null;
