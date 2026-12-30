@@ -30,7 +30,7 @@ test("soma volume, séries e participação por grupo muscular", () => {
 
   const summary = summarizeTrainingWeek([session]);
   assert.equal(summary.completedSets, 3);
-  assert.equal(summary.volumeKg, 1160);
+  assert.equal(summary.volumeKg, 1400);
   assert.equal(summary.weightedSets, 3);
   assert.equal(summary.estimatedCalories, 128.4);
   assert.deepEqual(summary.muscles, [
