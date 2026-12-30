@@ -452,7 +452,7 @@ export function ProfileScreen() {
         </KeyboardAvoidingView>
       </Modal>
 
-      <Modal visible={deleteVisible} animationType="fade" transparent onRequestClose={() => !deletingAccount && setDeleteVisible(false)}>
+      <Modal visible={deleteVisible} animationType="fade" transparent onRequestClose={() => { if (!deletingAccount) setDeleteVisible(false); }}>
         <View style={[styles.modalBackdrop, styles.confirmBackdrop]}>
           <View style={styles.confirmSheet}>
             <View style={styles.confirmIcon}>
