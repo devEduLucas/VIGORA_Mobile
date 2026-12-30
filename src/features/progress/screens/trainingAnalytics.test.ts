@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { SessionDetail } from "../../../shared/api/models";
-import { parseMuscleGroupsSnapshot, summarizeTrainingWeek } from "./trainingAnalytics";
+import { parseMuscleGroupsSnapshot, summarizeTrainingWeek } from "./trainingAnalytics.ts";
 
 test("soma volume, séries e participação por grupo muscular", () => {
   const session = {
