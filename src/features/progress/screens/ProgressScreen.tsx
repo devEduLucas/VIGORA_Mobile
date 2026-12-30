@@ -70,7 +70,7 @@ export function ProgressScreen() {
       sessions: sessionList ?? prev.sessions,
       measures: measures.status === "fulfilled" ? measures.value.content || [] : prev.measures,
       objectives: objectives.status === "fulfilled" ? objectives.value : prev.objectives,
-      weeklyDetails: sessions.status === "fulfilled" ? null : prev.weeklyDetails,
+      weeklyDetails: sessions.status === "fulfilled" ? null : (prev.weeklyDetails ?? []),
       weeklySessionCount: recentCompleted.length,
       weeklyLimited: recentCompleted.length > recentForDetails.length,
     }));
