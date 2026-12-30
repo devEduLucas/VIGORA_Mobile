@@ -12,6 +12,7 @@ import {
   View,
 } from "react-native";
 import { router } from "expo-router";
+import Constants from "expo-constants";
 import { Ionicons } from "@react-native-vector-icons/ionicons";
 import {
   ActionButton,
@@ -24,7 +25,7 @@ import {
   SectionHeading,
 } from "../../../shared/components/app/AppUi";
 import { api, ApiError } from "../../../shared/api/apiClient";
-import { getStoredUser, signOut, VigoraUser } from "../../../shared/auth/authService";
+import { clearSession, getStoredUser, signOut, VigoraUser } from "../../../shared/auth/authService";
 import type { BodyMeasure, ProfileUpdate, UserObjective, UserProfile } from "../../../shared/api/models";
 import { darkColors, lightColors } from "../../../shared/theme/colors";
 import type { ThemeColors } from "../../../shared/theme/colors";
@@ -80,6 +81,10 @@ export function ProfileScreen() {
   const [confirmVisible, setConfirmVisible] = useState(false);
   const [saving, setSaving] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
+  const [deleteVisible, setDeleteVisible] = useState(false);
+  const [deletingAccount, setDeletingAccount] = useState(false);
+  const [deletePassword, setDeletePassword] = useState("");
+  const [deleteError, setDeleteError] = useState("");
   const [birthDate, setBirthDate] = useState("");
   const [height, setHeight] = useState("");
   const [activityLevel, setActivityLevel] = useState<ProfileUpdate["activityLevel"]>("MODERADO");
@@ -192,6 +197,62 @@ export function ProfileScreen() {
       setFormError(reason instanceof ApiError ? reason.message : "Não foi possível atualizar seu perfil.");
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function submitAccountDeletion(password?: string, googleIdToken?: string) {
+    setDeletingAccount(true);
+    setDeleteError("");
+    try {
+      await api.delete<void>("/users/me", {
+        password: password || null,
+        googleIdToken: googleIdToken || null,
+      });
+      await clearSession();
+      router.replace("/");
+    } catch (reason) {
+      setDeleteError(reason instanceof ApiError ? reason.message : "Não foi possível excluir sua conta.");
+    } finally {
+      setDeletingAccount(false);
+    }
+  }
+
+  async function handleDeleteWithGoogle() {
+    if (Platform.OS === "web") {
+      setDeleteError("A confirmação com Google está disponível no aplicativo Android. Use sua senha para excluir a conta pelo navegador.");
+      return;
+    }
+    if (Constants.expoGoConfig != null) {
+      setDeleteError("A confirmação com Google exige o APK de preview. Use sua senha no Expo Go.");
+      return;
+    }
+
+    setDeletingAccount(true);
+    setDeleteError("");
+    try {
+      const webClientId = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID?.trim();
+      if (!webClientId) {
+        throw new Error("O Client ID OAuth do tipo Aplicativo da Web não está configurado nesta build.");
+      }
+      const { GoogleSignin } = await import("@react-native-google-signin/google-signin");
+      GoogleSignin.configure({
+        webClientId,
+        iosClientId: process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID?.trim() || undefined,
+        offlineAccess: false,
+        scopes: ["openid", "email", "profile"],
+      });
+      await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
+      const result = await GoogleSignin.signIn();
+      if (!result.idToken) throw new Error("O Google não retornou um ID Token para confirmar sua identidade.");
+      await api.delete<void>("/users/me", { password: null, googleIdToken: result.idToken });
+      await clearSession();
+      router.replace("/");
+    } catch (reason) {
+      setDeleteError(reason instanceof ApiError ? reason.message : reason instanceof Error
+        ? reason.message
+        : "Não foi possível confirmar sua identidade com o Google.");
+    } finally {
+      setDeletingAccount(false);
     }
   }
 
@@ -347,6 +408,15 @@ export function ProfileScreen() {
               <AppCard style={styles.card}>
                 <RecordRow icon="shield-checkmark-outline" title="Sessão protegida" detail="Seus tokens são armazenados no espaço seguro do dispositivo." />
                 <ActionButton title={signingOut ? "Saindo..." : "Sair da conta"} onPress={() => setConfirmVisible(true)} variant="ghost" disabled={signingOut} />
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => { setDeleteError(""); setDeletePassword(""); setDeleteVisible(true); }}
+                  disabled={deletingAccount}
+                  style={({ pressed }) => [styles.deleteAccountButton, pressed && styles.pressed]}
+                >
+                  <Ionicons name="person-remove-outline" size={17} color={colors.danger} />
+                  <Text style={styles.deleteAccountText}>Excluir conta</Text>
+                </Pressable>
               </AppCard>
             </View>
 
@@ -380,6 +450,47 @@ export function ProfileScreen() {
             </ScrollView>
           </View>
         </KeyboardAvoidingView>
+      </Modal>
+
+      <Modal visible={deleteVisible} animationType="fade" transparent onRequestClose={() => !deletingAccount && setDeleteVisible(false)}>
+        <View style={[styles.modalBackdrop, styles.confirmBackdrop]}>
+          <View style={styles.confirmSheet}>
+            <View style={styles.confirmIcon}>
+              <Ionicons name="person-remove-outline" size={25} color={colors.danger} />
+            </View>
+            <Text style={styles.modalTitle}>Excluir sua conta?</Text>
+            <Text style={styles.confirmDescription}>
+              Esta ação é permanente. Seus dados pessoais, fichas, exercícios particulares, refeições e demais registros associados à conta serão excluídos.
+            </Text>
+            {deleteError ? <ErrorNotice message={deleteError} /> : null}
+            <Text style={styles.fieldLabel}>Confirme com sua senha</Text>
+            <TextInput
+              accessibilityLabel="Senha para confirmar a exclusão da conta"
+              value={deletePassword}
+              onChangeText={setDeletePassword}
+              placeholder="Digite sua senha"
+              placeholderTextColor={colors.placeholder}
+              secureTextEntry
+              autoCapitalize="none"
+              style={styles.input}
+              editable={!deletingAccount}
+            />
+            <ActionButton
+              title={deletingAccount ? "Excluindo..." : "Confirmar e excluir conta"}
+              onPress={() => submitAccountDeletion(deletePassword)}
+              disabled={deletingAccount || !deletePassword}
+            />
+            <Pressable
+              accessibilityRole="button"
+              onPress={handleDeleteWithGoogle}
+              disabled={deletingAccount}
+              style={({ pressed }) => [styles.googleDeleteButton, pressed && styles.pressed, deletingAccount && styles.disabled]}
+            >
+              <Text style={styles.googleDeleteText}>Confirmar com Google</Text>
+            </Pressable>
+            <ActionButton title="Cancelar" onPress={() => setDeleteVisible(false)} variant="ghost" disabled={deletingAccount} />
+          </View>
+        </View>
       </Modal>
 
       <Modal visible={confirmVisible} animationType="fade" transparent onRequestClose={() => setConfirmVisible(false)}>
@@ -508,4 +619,9 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
   confirmSheet: { padding: 22, gap: 13, borderRadius: 23, backgroundColor: colors.backgroundElevated, borderWidth: 1, borderColor: colors.border },
   confirmIcon: { width: 48, height: 48, borderRadius: 16, alignItems: "center", justifyContent: "center", backgroundColor: colors.dangerBackground },
   confirmDescription: { color: colors.textMuted, fontSize: 12, lineHeight: 18 },
+  deleteAccountButton: { minHeight: 46, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, borderRadius: 14, borderWidth: 1, borderColor: colors.danger, backgroundColor: colors.dangerBackground },
+  deleteAccountText: { color: colors.danger, fontSize: 13, fontWeight: "800" },
+  googleDeleteButton: { minHeight: 44, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: colors.borderStrong, borderRadius: 14, backgroundColor: colors.surface },
+  googleDeleteText: { color: colors.text, fontSize: 12, fontWeight: "800" },
+  disabled: { opacity: 0.55 },
 });
