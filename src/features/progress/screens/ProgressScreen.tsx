@@ -223,7 +223,7 @@ export function ProgressScreen() {
                     <View style={styles.calorieSummary}>
                       <Ionicons name="flame-outline" size={16} color={colors.primary} />
                       <Text style={styles.calorieSummaryText}>
-                        {Math.round(weeklyAnalytics.estimatedCalories).toLocaleString("pt-BR")} kcal estimadas
+                        {Math.round(weeklyAnalytics.estimatedCalories).toLocaleString("pt-BR")} kcal estimadas em {weeklyAnalytics.calorieSessions} {weeklyAnalytics.calorieSessions === 1 ? "treino" : "treinos"}
                       </Text>
                     </View>
                   )}

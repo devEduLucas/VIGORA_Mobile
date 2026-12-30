@@ -33,6 +33,7 @@ test("soma volume, séries e participação por grupo muscular", () => {
   assert.equal(summary.volumeKg, 1400);
   assert.equal(summary.weightedSets, 3);
   assert.equal(summary.estimatedCalories, 128.4);
+  assert.equal(summary.calorieSessions, 1);
   assert.deepEqual(summary.muscles, [
     { name: "Tríceps", sets: 3, primarySets: 1 },
     { name: "Peitoral", sets: 2, primarySets: 2 },
@@ -50,6 +51,7 @@ test("não inventa calorias quando nenhuma sessão tem estimativa", () => {
   } as unknown as SessionDetail]);
 
   assert.equal(summary.estimatedCalories, null);
+  assert.equal(summary.calorieSessions, 0);
   assert.equal(summary.volumeKg, 0);
   assert.equal(summary.completedSets, 1);
   assert.deepEqual(summary.muscles, []);

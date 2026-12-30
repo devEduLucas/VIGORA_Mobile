@@ -11,6 +11,7 @@ export interface WeeklyTrainingSummary {
   volumeKg: number;
   weightedSets: number;
   estimatedCalories: number | null;
+  calorieSessions: number;
   muscles: MuscleSetSummary[];
 }
 
@@ -68,6 +69,7 @@ export function summarizeTrainingWeek(sessions: SessionDetail[]): WeeklyTraining
     volumeKg,
     weightedSets,
     estimatedCalories: calorieSessions ? estimatedCalories : null,
+    calorieSessions,
     muscles: [...muscles.values()].sort((a, b) => b.sets - a.sets || a.name.localeCompare(b.name, "pt-BR")),
   };
 }

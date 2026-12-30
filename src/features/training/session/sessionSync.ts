@@ -19,7 +19,7 @@ function readNumber(value: string): number | null {
 
 function readInteger(value: string): number | null {
   const parsed = readNumber(value);
-  return parsed == null ? null : Math.round(parsed);
+  return parsed != null && Number.isInteger(parsed) ? parsed : null;
 }
 
 async function readPending(): Promise<PendingTrainingSession[]> {
