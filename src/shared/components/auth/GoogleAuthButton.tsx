@@ -50,10 +50,13 @@ export function GoogleAuthButton({
       return;
     }
 
-    if (Constants.expoGoConfig != null) {
+    if (
+      Constants.executionEnvironment === "storeClient" &&
+      Constants.appOwnership === "expo"
+    ) {
       Alert.alert(
         "Google indisponível no Expo Go",
-        "Esse aviso não é uma falha do OAuth nem das credenciais do Google: no Expo Go o módulo nativo não está instalado, então nenhuma autenticação foi iniciada. Para testar o Google, instale o APK de preview do VIGORA gerado pelo EAS. No Expo Go, use e-mail e senha."
+        "O Expo Go não inclui o módulo nativo do Google Sign-In. Instale uma build APK do VIGORA para utilizar essa opção."
       );
       return;
     }
@@ -72,9 +75,14 @@ export function GoogleAuthButton({
     try {
       // Load the native module only after excluding Expo Go. A static import
       // crashes Expo Go before the authentication screen can even render.
-      const { GoogleSignin, statusCodes } = await import(
+      const googleSignIn = await import(
         "@react-native-google-signin/google-signin"
-      );
+      ).catch(() => {
+        throw new Error(
+          "Esta build não contém o módulo nativo do Google Sign-In. Gere um novo APK de preview/produção pelo EAS."
+        );
+      });
+      const { GoogleSignin, statusCodes } = googleSignIn;
       signInCancelledCode = statusCodes.SIGN_IN_CANCELLED;
 
       GoogleSignin.configure({
@@ -88,8 +96,12 @@ export function GoogleAuthButton({
         showPlayServicesUpdateDialog: true,
       });
 
-      const user = await GoogleSignin.signIn();
-      const idToken = user.idToken;
+      const response = await GoogleSignin.signIn();
+      if (response.type !== "success") {
+        return;
+      }
+
+      const idToken = response.data.idToken;
       if (!idToken) {
         throw new Error(
           "O Google não retornou um ID Token. Confira o Client ID OAuth do tipo Aplicativo da Web configurado nesta build."
