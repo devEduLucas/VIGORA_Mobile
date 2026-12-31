@@ -23,11 +23,18 @@ function firstParam(value?: string | string[]): string {
 export function VerifyEmailScreen() {
   const styles = useThemedStyles(makeStyles);
   const { colors } = useTheme();
-  const params = useLocalSearchParams<{ email?: string | string[]; token?: string | string[] }>();
+  const params = useLocalSearchParams<{
+    email?: string | string[];
+    token?: string | string[];
+    verified?: string | string[];
+  }>();
   const initialEmail = firstParam(params.email);
   const token = firstParam(params.token);
+  const alreadyVerified = firstParam(params.verified) === "true";
   const [email, setEmail] = useState(initialEmail);
-  const [status, setStatus] = useState<VerificationStatus>(token ? "verifying" : "idle");
+  const [status, setStatus] = useState<VerificationStatus>(
+    token ? "verifying" : alreadyVerified ? "verified" : "idle"
+  );
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const started = useRef("");
