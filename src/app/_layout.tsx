@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { Stack, router } from "expo-router";
 import { SafeAreaProvider } from "react-native-safe-area-context";
-import { StatusBar, StyleSheet, View } from "react-native";
+import { StatusBar, StyleSheet, Text, View } from "react-native";
 import * as SplashScreen from "expo-splash-screen";
 import { restoreSession } from "../shared/auth/authService";
+import { UI_PREVIEW_MODE } from "../shared/preview/uiPreview";
 import {
   onEmailVerificationRequired,
   onSessionExpired,
@@ -54,7 +55,17 @@ function AppStartup() {
       );
     });
 
-    restoreLocalState();
+    if (UI_PREVIEW_MODE) {
+
+      setHasLocalSession(true);
+
+      setStartupReady(true);
+
+    } else {
+
+      restoreLocalState();
+
+    }
 
     return () => {
       active = false;
@@ -96,6 +107,13 @@ function AppStartup() {
           ]}
           pointerEvents={navigationRevealed ? "auto" : "none"}
         >
+          {UI_PREVIEW_MODE && introFinished ? (
+            <View style={[styles.previewBanner, { backgroundColor: colors.primaryMuted, borderBottomColor: colors.primaryBorder }]}>
+              <Text style={[styles.previewBannerText, { color: colors.primary }]}>
+                MODO VISUALIZAÇÃO · DADOS FICTÍCIOS · SOMENTE LEITURA
+              </Text>
+            </View>
+          ) : null}
           <Stack
             screenOptions={{
               headerShown: false,
@@ -137,5 +155,16 @@ const makeStyles = (colors: ThemeColors) =>
     },
     navigationHidden: {
       opacity: 0,
+    },
+    previewBanner: {
+      minHeight: 27,
+      alignItems: "center",
+      justifyContent: "center",
+      borderBottomWidth: StyleSheet.hairlineWidth,
+    },
+    previewBannerText: {
+      fontSize: 9,
+      fontWeight: "900",
+      letterSpacing: 1.1,
     },
   });
