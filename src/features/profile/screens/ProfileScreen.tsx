@@ -30,6 +30,7 @@ import { darkColors, lightColors } from "../../../shared/theme/colors";
 import type { ThemeColors } from "../../../shared/theme/colors";
 import { useTheme, useThemedStyles } from "../../../shared/theme/ThemeProvider";
 import { formatActivityLevel, formatDate } from "../../../shared/utils/format";
+import { UI_PREVIEW_MODE } from "../../../shared/preview/uiPreview";
 
 const ACTIVITY_LEVELS: Array<{ value: NonNullable<ProfileUpdate["activityLevel"]>; label: string }> = [
   { value: "SEDENTARIO", label: "Sedentário" },
@@ -257,6 +258,10 @@ export function ProfileScreen() {
 
   async function handleSignOut() {
     setConfirmVisible(false);
+    if (UI_PREVIEW_MODE) {
+      setError("A visualização está em modo somente leitura. Você permanece nesta sessão demonstrativa.");
+      return;
+    }
     setSigningOut(true);
     try {
       await signOut();

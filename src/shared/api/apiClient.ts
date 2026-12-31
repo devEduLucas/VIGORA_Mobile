@@ -11,6 +11,7 @@ import {
   refreshAccessToken,
 } from "../auth/authService";
 import { notifyEmailVerificationRequired } from "../auth/sessionEvents";
+import { getUiPreviewApiResponse, UI_PREVIEW_MODE } from "../preview/uiPreview";
 
 export { ApiError };
 
@@ -30,6 +31,27 @@ const session = {
 };
 
 async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  if (UI_PREVIEW_MODE) {
+    const method = options.method ?? "GET";
+    if (method === "GET" || (method === "POST" && path.split("?")[0] === "/nutrition/ai/analyze")) {
+      try {
+        return getUiPreviewApiResponse(path, method) as T;
+      } catch (error) {
+        throw new ApiError(
+          error instanceof Error ? error.message : "Não foi possível carregar os dados demonstrativos.",
+          404,
+          "UI_PREVIEW_FIXTURE_MISSING",
+        );
+      }
+    }
+
+    throw new ApiError(
+      "O modo de visualização é somente leitura. Esta ação não foi enviada ao back-end.",
+      403,
+      "UI_PREVIEW_READ_ONLY",
+    );
+  }
+
   return authenticatedRequest<T>({
     baseUrl: API_BASE_URL,
     path,

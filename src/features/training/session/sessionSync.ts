@@ -3,6 +3,7 @@ import { api } from "../../../shared/api/apiClient";
 import type { SessionDetail, SessionSyncRequest } from "../../../shared/api/models";
 import type { Draft, SessionExercise } from "./sessionState";
 import { createSessionId, setKey, setsOf } from "./sessionState";
+import { UI_PREVIEW_MODE } from "../../../shared/preview/uiPreview";
 
 const PENDING_KEY = "sessions:pending";
 
@@ -141,6 +142,7 @@ async function syncOne(item: PendingTrainingSession): Promise<boolean> {
 
 /** Keeps unfinished uploads on-device and retries them whenever a screen regains focus. */
 export async function flushPendingTrainingSessions(): Promise<void> {
+  if (UI_PREVIEW_MODE) return;
   const pending = await readPending();
   if (!pending.length) return;
 
@@ -161,6 +163,7 @@ export async function queueAndSyncTrainingSession(
   request: SessionSyncRequest,
   finishedAt: string,
 ): Promise<boolean> {
+  if (UI_PREVIEW_MODE) return false;
   const pending = await readPending();
   const existing = pending.find((item) => item.request.id === request.id);
   if (!existing) pending.push({ request, finishedAt });
