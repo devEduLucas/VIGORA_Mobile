@@ -96,12 +96,8 @@ export function GoogleAuthButton({
         showPlayServicesUpdateDialog: true,
       });
 
-      const response = await GoogleSignin.signIn();
-      if (response.type !== "success") {
-        return;
-      }
-
-      const idToken = response.data.idToken;
+      const user = await GoogleSignin.signIn();
+      const idToken = user.idToken;
       if (!idToken) {
         throw new Error(
           "O Google não retornou um ID Token. Confira o Client ID OAuth do tipo Aplicativo da Web configurado nesta build."
