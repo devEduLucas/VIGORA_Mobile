@@ -4,6 +4,7 @@ import { Platform } from "react-native";
 import { API_BASE_URL } from "../api/config";
 import { SessionManager } from "./sessionManager";
 import { notifySessionExpired } from "./sessionEvents";
+import { PREVIEW_USER, UI_PREVIEW_MODE } from "../preview/uiPreview";
 
 export interface VigoraUser {
   id: string;
@@ -247,6 +248,7 @@ export async function confirmEmailVerification(token: string): Promise<void> {
 }
 
 export async function getStoredUser(): Promise<VigoraUser | null> {
+  if (UI_PREVIEW_MODE) return PREVIEW_USER;
   const raw = await readSecret(USER_KEY);
   if (!raw) return null;
   try {
@@ -267,6 +269,7 @@ export async function getRefreshToken(): Promise<string | null> {
 
 /** Checks local credentials only; it never contacts the API. */
 export async function hasStoredSession(): Promise<boolean> {
+  if (UI_PREVIEW_MODE) return true;
   const [accessToken, refreshToken, user] = await Promise.all([
     getAccessToken(),
     getRefreshToken(),
@@ -297,6 +300,7 @@ export async function refreshAccessToken(
 }
 
 export async function restoreSession(): Promise<boolean> {
+  if (UI_PREVIEW_MODE) return true;
   return sessionManager.restoreSession();
 }
 
@@ -305,6 +309,7 @@ export async function expireSession(): Promise<void> {
 }
 
 export async function signOut(): Promise<void> {
+  if (UI_PREVIEW_MODE) return;
   const refreshToken = await readSecret(REFRESH_TOKEN_KEY);
   try {
     if (refreshToken) await postJson<null>("/auth/logout", { refreshToken });
