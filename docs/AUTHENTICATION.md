@@ -13,10 +13,13 @@ A entrega depende de `BREVO_API_KEY`, do remetente verificado e de `PASSWORD_RES
 ## Confirmação de e-mail
 
 1. Após o cadastro com e-mail/senha, o app abre `verify-email` e solicita o envio de um link.
-2. O backend utiliza a API transacional Brevo para enviar `vigora://verify-email?token=...`.
-3. Ao abrir o link, a tela envia o token para `POST /api/v1/auth/email/verification/confirm`.
-4. Após a confirmação, o app rotaciona o refresh token para receber um JWT com `email_verified=true`.
-5. O login por senha e as rotas privadas ficam bloqueados enquanto a conta não tiver e-mail confirmado.
+2. O backend utiliza a API transacional Brevo para enviar um e-mail HTML com identidade visual do VIGORA e um botão com URL HTTPS, configurada em `EMAIL_VERIFICATION_URL`.
+3. A URL HTTPS abre uma página hospedada pelo próprio backend. O token não é consumido no carregamento: o usuário precisa tocar em **Confirmar meu e-mail**, evitando que scanners automáticos de links consumam o token.
+4. A página envia o token por formulário para `POST /api/v1/auth/email/verification/link`. Após a confirmação, mostra uma página de sucesso com o botão **Abrir VIGORA**.
+5. O botão utiliza o deep link `vigora://verify-email?verified=true`; o app abre a tela de confirmação e rotaciona o refresh token para receber um JWT com `email_verified=true`.
+6. O login por senha e as rotas privadas ficam bloqueados enquanto a conta não tiver e-mail confirmado.
+
+No Render, configure `EMAIL_VERIFICATION_URL=https://vigora-backend.onrender.com/api/v1/auth/email/verification/link`. A URL precisa ser HTTPS; o endereço `vigora://` é usado somente no retorno da página web para o aplicativo.
 
 O Google é uma exceção segura para confirmação: o backend aceita somente um ID Token assinado pelo Google, com audiência válida e `email_verified=true`, antes de marcar o endereço como confirmado.
 
