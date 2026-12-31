@@ -45,6 +45,17 @@
           }
         }
       ]
-    ]
+    ],
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "11786ad0-c647-44fc-9414-5aed2c318a00"
+      }
+    },
+    "owner": "devedulucas"
   }
 }
