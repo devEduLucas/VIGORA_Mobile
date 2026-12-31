@@ -56,15 +56,10 @@ function AppStartup() {
     });
 
     if (UI_PREVIEW_MODE) {
-
       setHasLocalSession(true);
-
       setStartupReady(true);
-
     } else {
-
       restoreLocalState();
-
     }
 
     return () => {
